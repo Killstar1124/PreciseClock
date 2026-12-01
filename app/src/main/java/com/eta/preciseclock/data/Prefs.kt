@@ -1,0 +1,418 @@
+package com.eta.preciseclock.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * 统一配置中心：SharedPreferences 持久化 + Compose 状态驱动界面刷新。
+ *
+ * 关键设计：SharedPreferences 本身不是 Compose 状态，读取它不会让界面重组。
+ * 所以这里维护一个 Compose 可观察的 [tick]：
+ *  - 每个读取函数都先读一次 tick，任何读过配置的组合都因此订阅了配置变化；
+ *  - 每个写入函数写完后 tick+1，读过该配置的界面立即重组。
+ * 同时 [revision] 这个 Flow 继续给后台服务（自动同步、悬浮窗）用。
+ */
+class Prefs private constructor(ctx: Context) {
+
+    private val sp: SharedPreferences =
+        ctx.applicationContext.getSharedPreferences("precise_clock", Context.MODE_PRIVATE)
+
+    /** 只在内存里的读缓存：保证读写立刻一致，不受磁盘异步影响 */
+    private val cache = HashMap<String, Any?>()
+
+    private val tick = mutableIntStateOf(0)
+
+    private val _revision = MutableStateFlow(0L)
+    val revision: MutableStateFlow<Long> = _revision
+
+    fun bump() {
+        tick.intValue = tick.intValue + 1
+        _revision.value = _revision.value + 1
+    }
+
+    /** 读取一次 tick，使当前组合订阅配置变化 */
+    private fun <T> tracked(value: () -> T): T {
+        tick.intValue
+        return value()
+    }
+
+    private fun <T : Any> put(k: String, v: T) {
+        // 值没变就不要写盘、也不要触发重组（拖动滑块时大量重复回调会走到这里）
+        if (cache[k] == v) return
+        cache[k] = v
+        val e = sp.edit()
+        when (v) {
+            is String -> e.putString(k, v)
+            is Int -> e.putInt(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Float -> e.putFloat(k, v)
+            else -> e.putString(k, v.toString())
+        }
+        e.apply()
+        bump()
+    }
+
+    private fun s(k: String, d: String): String = tracked {
+        @Suppress("UNCHECKED_CAST")
+        (cache[k] as? String) ?: sp.getString(k, d) ?: d
+    }
+
+    private fun i(k: String, d: Int): Int = tracked {
+        (cache[k] as? Int) ?: sp.getInt(k, d)
+    }
+
+    private fun b(k: String, d: Boolean): Boolean = tracked {
+        (cache[k] as? Boolean) ?: sp.getBoolean(k, d)
+    }
+
+    private fun f(k: String, d: Float): Float = tracked {
+        (cache[k] as? Float) ?: sp.getFloat(k, d)
+    }
+
+    init {
+        migrateSplitToggles()
+    }
+
+    /**
+     * 1.19 起「展示目标」拆成「悬浮窗 / 超级岛」两个独立开关。
+     * 老配置里的 display_mode 在第一次启动时翻译成这两个开关，之后不再读写它。
+     */
+    private fun migrateSplitToggles() {
+        if (sp.getBoolean("split_toggles_migrated", false)) return
+        val mode = sp.getString("display_mode", "overlay") ?: "overlay"
+        cache["overlay_window"] = mode != "island"
+        cache["island_on"] = mode == "island" || mode == "both"
+        sp.edit()
+            .putBoolean("overlay_window", mode != "island")
+            .putBoolean("island_on", mode == "island" || mode == "both")
+            .putBoolean("split_toggles_migrated", true)
+            .apply()
+    }
+
+    // ---------- 外观 ----------
+    /** system / light / dark */
+    var themeMode: String
+        get() = s("theme_mode", "system")
+        set(v) = put("theme_mode", v)
+
+    /** 是否使用取色（Monet） */
+    var monet: Boolean
+        get() = b("monet", false)
+        set(v) = put("monet", v)
+
+    /**
+     * 界面缩放：1.0 表示完全跟随系统（默认）。
+     * 高 dpi 屏上如果觉得偏大，可以在「主题 → 界面缩放」里调小。
+     */
+    var uiScale: Float
+        get() = f("ui_scale", 1.0f)
+        set(v) = put("ui_scale", v)
+
+    /** 悬浮底栏：使用 Apple 风格的悬浮底栏（关闭则用系统风格的贴底导航栏） */
+    var floatingBar: Boolean
+        get() = b("floating_bar", true)
+        set(v) = put("floating_bar", v)
+
+    /** 液态玻璃：启用悬浮底栏的液态玻璃效果（需先打开悬浮底栏） */
+    var glassBar: Boolean
+        get() = b("glass_bar", true)
+        set(v) = put("glass_bar", v)
+
+    // ---------- 超级岛通知样式 ----------
+    /** 岛上图标：clock / calendar / globe / custom */
+    var islandIcon: String
+        get() = s("island_icon", "clock")
+        set(v) = put("island_icon", v)
+
+    /** 自定义图标：复制到应用私有目录后的绝对路径 */
+    var islandIconPath: String
+        get() = s("island_icon_path", "")
+        set(v) = put("island_icon_path", v)
+
+    /** 自定义通知内容开关 */
+    var islandContentOn: Boolean
+        get() = b("island_content_on", false)
+        set(v) = put("island_content_on", v)
+
+    /** 岛左侧的自定义文字（图标旁边那句） */
+    var islandLeftText: String
+        get() = s("island_left_text", "")
+        set(v) = put("island_left_text", v)
+
+    /** 岛右侧的时间格式串（如 HH:mm:ss），留空显示 Live Clock */
+    var islandRightPattern: String
+        get() = s("island_right_pattern", "")
+        set(v) = put("island_right_pattern", v)
+
+    /** 模糊效果总开关 */
+    var blurEnabled: Boolean
+        get() = b("blur_enabled", true)
+        set(v) = put("blur_enabled", v)
+
+    /** 模糊强度（dp） */
+    var blurRadius: Int
+        get() = i("blur_radius", 12)
+        set(v) = put("blur_radius", v)
+
+    /** 预测返回手势中页面的最大横移距离（屏幕宽度百分比） */
+    var backDistance: Int
+        get() = i("back_distance", 50)
+        set(v) = put("back_distance", v)
+
+    /** 背景样式：theme / gray / dark / gradient */
+    var wallpaper: String
+        get() = s("wallpaper", "theme")
+        set(v) = put("wallpaper", v)
+
+    /**
+     * 悬浮窗：独立开关。总开关（[overlayOn]）打开后才有效。
+     * 和超级岛互不影响，可以只开一个，也可以两个都开。
+     */
+    var overlayWindow: Boolean
+        get() = b("overlay_window", true)
+        set(v) = put("overlay_window", v)
+
+    /**
+     * 超级岛：独立开关。
+     * 只在离开本应用之后才出现（回到应用里会自动收起），前提是总开关也开着。
+     */
+    var islandOn: Boolean
+        get() = b("island_on", false)
+        set(v) = put("island_on", v)
+
+    /** 原生上岛：直接写 miui.focus.param 交给系统渲染，不再经 HyperIsland 代理转发。 */
+    var nativeIsland: Boolean
+        get() = b("native_island", true)
+        set(v) = put("native_island", v)
+
+    /** 移动模式：穿透样式下临时让悬浮窗可拖动 */
+    var overlayMoving: Boolean
+        get() = b("overlay_moving", false)
+        set(v) = put("overlay_moving", v)
+
+    /** 悬浮窗样式：pill 透明穿透胶囊 / glass 深色玻璃胶囊 / dot 点阵数字 */
+    var overlayStyle: String
+        get() = s("overlay_style", "glass").takeIf { it in setOf("pill", "glass", "dot") } ?: "glass"
+        set(v) = put("overlay_style", v.takeIf { it in setOf("pill", "glass", "dot") } ?: "glass")
+
+    // ---------- 时间源 ----------
+    var sourceId: String
+        get() = s("source_id", "taobao")
+        set(v) = put("source_id", v)
+
+    var rememberSource: Boolean
+        get() = b("remember_source", true)
+        set(v) = put("remember_source", v)
+
+    var autoIntervalSec: Int
+        get() = i("auto_interval", 60)
+        set(v) = put("auto_interval", v)
+
+    // ---------- 悬浮窗外观 ----------
+    var overlayOn: Boolean
+        get() = b("overlay_on", false)
+        set(v) = put("overlay_on", v)
+
+    var fontSize: Int
+        get() = i("font_size", 22)
+        set(v) = put("font_size", v.coerceIn(12, 40))
+
+    /** Shared font family and weight used by both the home clock and overlay. */
+    var clockFont: String
+        get() = s("clock_font", "system").takeIf { it in setOf("system", "sans", "serif", "mono", "custom") } ?: "system"
+        set(v) = put("clock_font", v.takeIf { it in setOf("system", "sans", "serif", "mono", "custom") } ?: "system")
+
+    var customFontFile: String
+        get() = s("custom_font_file", "")
+        set(v) = put("custom_font_file", v.takeIf { it.matches(Regex("[A-Za-z0-9._-]{1,120}")) } ?: "")
+
+    var clockWeight: String
+        get() = s("clock_weight", "normal").takeIf { it in setOf("normal", "medium", "bold") } ?: "normal"
+        set(v) = put("clock_weight", v.takeIf { it in setOf("normal", "medium", "bold") } ?: "normal")
+
+    var bgColor: Int
+        get() = i("bg_color", 0xCC1F1F1F.toInt())
+        set(v) = put("bg_color", v)
+
+    var textColor: Int
+        get() = i("text_color", 0xFFFFFFFF.toInt())
+        set(v) = put("text_color", v)
+
+    var format: String
+        get() = s("time_format", "HH:mm:ss.SSS")
+        set(v) = put("time_format", v)
+
+    var showSourceName: Boolean
+        get() = b("show_source", true)
+        set(v) = put("show_source", v)
+
+    var showRtt: Boolean
+        get() = b("show_rtt", true)
+        set(v) = put("show_rtt", v)
+
+    var showCloseButton: Boolean
+        get() = b("show_close", true)
+        set(v) = put("show_close", v)
+
+    var clickToApp: Boolean
+        get() = b("click_to_app", true)
+        set(v) = put("click_to_app", v)
+
+    var lockPosition: Boolean
+        get() = b("lock_position", false)
+        set(v) = put("lock_position", v)
+
+    var rememberPosition: Boolean
+        get() = b("remember_position", true)
+        set(v) = put("remember_position", v)
+
+    var posX: Int
+        get() = i("pos_x", -1)
+        set(v) = put("pos_x", v)
+
+    var posY: Int
+        get() = i("pos_y", -1)
+        set(v) = put("pos_y", v)
+
+    var keepScreenOn: Boolean
+        get() = b("keep_screen_on", false)
+        set(v) = put("keep_screen_on", v)
+
+    // ---------- 校时 ----------
+    var compensateDelay: Boolean
+        get() = b("compensate", false)
+        set(v) = put("compensate", v)
+
+    var customOffsetMs: Int
+        get() = i("custom_offset", 0)
+        set(v) = put("custom_offset", v)
+
+    var haptic: Boolean
+        get() = b("haptic", true)
+        set(v) = put("haptic", v)
+
+    // ---------- 其他 ----------
+    var hideFromRecents: Boolean
+        get() = b("hide_recents", false)
+        set(v) = put("hide_recents", v)
+
+    fun resetAll() {
+        cache.clear()
+        sp.edit().clear().apply()
+        bump()
+    }
+
+    /**
+     * 导出成 JSON 用的扁平表。
+     * schema 用来标记备份格式版本：以后字段增删可以按它决定怎么读，
+     * 老备份里没有这个键（当作 schema = 1）也不会炸。
+     */
+    fun export(): Map<String, Any?> = mapOf(
+        "schema" to SCHEMA,
+        "app_version" to com.eta.preciseclock.BuildConfig.VERSION_NAME,
+        "theme_mode" to themeMode,
+        "monet" to monet,
+        "ui_scale" to uiScale,
+        "floating_bar" to floatingBar,
+        "glass_bar" to glassBar,
+        "blur_enabled" to blurEnabled,
+        "blur_radius" to blurRadius,
+        "back_distance" to backDistance,
+        "wallpaper" to wallpaper,
+        "overlay_window" to overlayWindow,
+        "island_on" to islandOn,
+        "native_island" to nativeIsland,
+        "overlay_style" to overlayStyle,
+        "overlay_moving" to overlayMoving,
+        "source_id" to sourceId,
+        "remember_source" to rememberSource,
+        "auto_interval" to autoIntervalSec,
+        "font_size" to fontSize,
+        "clock_font" to clockFont,
+        "custom_font_file" to customFontFile,
+        "clock_weight" to clockWeight,
+        "bg_color" to bgColor,
+        "text_color" to textColor,
+        "time_format" to format,
+        "show_source" to showSourceName,
+        "show_rtt" to showRtt,
+        "show_close" to showCloseButton,
+        "click_to_app" to clickToApp,
+        "lock_position" to lockPosition,
+        "remember_position" to rememberPosition,
+        "keep_screen_on" to keepScreenOn,
+        "compensate" to compensateDelay,
+        "custom_offset" to customOffsetMs,
+        "haptic" to haptic,
+        "hide_recents" to hideFromRecents,
+        "island_icon" to islandIcon,
+        "island_icon_path" to islandIconPath,
+        "island_content_on" to islandContentOn,
+        "island_left_text" to islandLeftText,
+        "island_right_pattern" to islandRightPattern
+    )
+
+    fun import(map: Map<String, Any?>) {
+        map["theme_mode"]?.let { themeMode = it.toString() }
+        (map["monet"] as? Boolean)?.let { monet = it }
+        (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat() }
+        (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
+        (map["glass_bar"] as? Boolean)?.let { glassBar = it }
+        (map["blur_enabled"] as? Boolean)?.let { blurEnabled = it }
+        (map["blur_radius"] as? Number)?.let { blurRadius = it.toInt() }
+        (map["back_distance"] as? Number)?.let { backDistance = it.toInt() }
+        map["wallpaper"]?.let { wallpaper = it.toString() }
+        (map["overlay_window"] as? Boolean)?.let { overlayWindow = it }
+        (map["island_on"] as? Boolean)?.let { islandOn = it }
+        // 老备份只有 display_mode，按同样规则翻译一次
+        map["display_mode"]?.let { m ->
+            if (map["overlay_window"] == null) overlayWindow = m.toString() != "island"
+            if (map["island_on"] == null) islandOn = m.toString() == "island" || m.toString() == "both"
+        }
+        (map["native_island"] as? Boolean)?.let { nativeIsland = it }
+        map["overlay_style"]?.let { overlayStyle = it.toString() }
+        (map["overlay_moving"] as? Boolean)?.let { overlayMoving = it }
+        map["source_id"]?.let { sourceId = it.toString() }
+        (map["remember_source"] as? Boolean)?.let { rememberSource = it }
+        (map["auto_interval"] as? Number)?.let { autoIntervalSec = it.toInt() }
+        (map["font_size"] as? Number)?.let { fontSize = it.toInt() }
+        map["clock_font"]?.let { clockFont = it.toString() }
+        map["custom_font_file"]?.let { customFontFile = it.toString() }
+        map["clock_weight"]?.let { clockWeight = it.toString() }
+        (map["bg_color"] as? Number)?.let { bgColor = it.toInt() }
+        (map["text_color"] as? Number)?.let { textColor = it.toInt() }
+        map["time_format"]?.let { format = it.toString() }
+        (map["show_source"] as? Boolean)?.let { showSourceName = it }
+        (map["show_rtt"] as? Boolean)?.let { showRtt = it }
+        (map["show_close"] as? Boolean)?.let { showCloseButton = it }
+        (map["click_to_app"] as? Boolean)?.let { clickToApp = it }
+        (map["lock_position"] as? Boolean)?.let { lockPosition = it }
+        (map["remember_position"] as? Boolean)?.let { rememberPosition = it }
+        (map["keep_screen_on"] as? Boolean)?.let { keepScreenOn = it }
+        (map["compensate"] as? Boolean)?.let { compensateDelay = it }
+        (map["custom_offset"] as? Number)?.let { customOffsetMs = it.toInt() }
+        (map["haptic"] as? Boolean)?.let { haptic = it }
+        (map["hide_recents"] as? Boolean)?.let { hideFromRecents = it }
+        map["island_icon"]?.let { islandIcon = it.toString() }
+        map["island_icon_path"]?.let { islandIconPath = it.toString() }
+        (map["island_content_on"] as? Boolean)?.let { islandContentOn = it }
+        map["island_left_text"]?.let { islandLeftText = it.toString() }
+        map["island_right_pattern"]?.let { islandRightPattern = it.toString() }
+        bump()
+    }
+
+    companion object {
+        /** 备份格式版本：2 起带 schema 字段 */
+        const val SCHEMA = 2
+
+        @Volatile
+        private var instance: Prefs? = null
+
+        fun get(ctx: Context): Prefs =
+            instance ?: synchronized(this) {
+                instance ?: Prefs(ctx).also { instance = it }
+            }
+    }
+}

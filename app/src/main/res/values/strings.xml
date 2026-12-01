@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">精准时间</string>
+    <string name="channel_name">悬浮时钟</string>
+    <string name="channel_desc">保持悬浮时钟运行</string>
+    <string name="channel_island_name">超级岛时钟</string>
+    <string name="channel_island_desc">通过通知在超级岛显示时间</string>
+    <string name="overlay_notify_title">悬浮时钟运行中</string>
+    <string name="overlay_notify_text">点击回到应用</string>
+    <string name="overlay_action_close">关闭悬浮窗</string>
+</resources>

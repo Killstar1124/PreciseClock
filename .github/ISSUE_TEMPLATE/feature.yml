@@ -1,0 +1,20 @@
+name: 功能建议
+description: 想要的新能力或体验改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 描述场景，而不是直接给方案——场景更能说明需求
+      placeholder: 抢购时要在两个页面之间来回切，看不到秒数…
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望的解决方式
+  - type: input
+    id: device
+    attributes:
+      label: 机型与系统（可选）
