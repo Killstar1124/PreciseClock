@@ -1,0 +1,106 @@
+package com.eta.preciseclock.ui
+
+// Miuix 0.9.5-rc02 自带 OverlayDialog（miuix-ui 内的 overlay 包），
+// 单独一行输入的二级页面没必要再进一页：直接用这种悬浮卡片，
+// 标题 + 输入框 + 取消/保存，和 HyperOS 的「自动消失」弹窗一致。
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 单值输入弹窗。
+ *
+ * @param onConfirm 返回 true 表示已保存并关闭；false 时留在弹窗并提示格式错误。
+ */
+@Composable
+fun InputDialog(
+    title: String,
+    initial: String,
+    label: String,
+    onDismiss: () -> Unit,
+    singleLine: Boolean = true,
+    summary: String? = null,
+    confirmText: String = "保存",
+    errorText: String = "内容格式不正确",
+    onConfirm: (String) -> Boolean
+) {
+    val ctx = LocalContext.current
+    val scheme = MiuixTheme.colorScheme
+    val styles = MiuixTheme.textStyles
+    val state = rememberTextFieldState(initialText = initial)
+
+    OverlayDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss
+    ) {
+        // 键盘弹起或长文本时，内容自己滚动，避免卡片被挤出屏幕。
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantSummary
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            TextField(
+                state = state,
+                label = label,
+                useLabelAsPlaceholder = true,
+                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
+                else TextFieldLineLimits.MultiLine(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = {
+                        if (onConfirm(state.text.toString())) {
+                            onDismiss()
+                        } else {
+                            toast(ctx, errorText)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(confirmText)
+                }
+            }
+        }
+    }
+}

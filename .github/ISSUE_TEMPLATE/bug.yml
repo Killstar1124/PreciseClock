@@ -1,0 +1,44 @@
+name: Bug 反馈
+description: 功能异常、闪退、显示错位等
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量把信息填全，尤其是系统版本和复现步骤——这个应用的很多问题跟机型/ROM 强相关。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: 关于页里的「版本 x.xx · build xxx」
+      placeholder: 1.02 · build 102
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 机型与系统
+      placeholder: 小米 15 / HyperOS 3.0 (Android 16)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开「时间」页
+        2. 点击时间源
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图（可选）
+      description: 截图可直接拖进来；有 logcat 更好，可用 `adb logcat -s PreciseClock` 过滤

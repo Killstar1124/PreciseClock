@@ -1,0 +1,250 @@
+package com.eta.preciseclock.ui
+
+// 时间源管理（二级页）：
+//   · 所有时间源同一张表，长按整行拖动排序；列表用的是页面级的 LazyColumn，
+//     所以拖到屏幕边缘时会自动滚动，源多到一屏放不下也能一路拖到底；
+//   · 「系统」是基准源，钉在第一位，不可拖动、不可移除；
+//   · 右上角「编辑 / 完成」切换删除模式，编辑态每行出现删除按钮；
+//   · 顺序与删除都写进 Sources 的 source_order，其它页面读的是同一份数据。
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.data.Prefs
+import com.eta.preciseclock.time.Clock
+import com.eta.preciseclock.time.Sources
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyColumnState
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 顶栏右侧动作的载体。
+ *
+ * 页面内容在 Scaffold 的 content 里，顶栏在 Scaffold 的 topBar 里，两者不是同一层
+ * composition，所以不能靠 CompositionLocal 传 lambda（provider 写在内容里顶栏读不到）。
+ * 这里传一个可变容器：页面往里写，外壳顶栏读它的 content。
+ */
+internal class TopBarActionsHolder {
+    var content: (@Composable RowScope.() -> Unit)? by mutableStateOf(null)
+}
+
+internal val LocalTopBarActions = compositionLocalOf<TopBarActionsHolder?> { null }
+
+@Composable
+fun TimeSourcePage(
+    prefs: Prefs,
+    onAddCustom: () -> Unit,
+    onOpenSync: () -> Unit,
+    contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior
+) {
+    val ctx = LocalContext.current
+    val scheme = MiuixTheme.colorScheme
+    var rev by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf(false) }
+
+    val allSources = remember(rev) { Sources.visible(ctx) }
+
+    val holder = LocalTopBarActions.current
+    SideEffect {
+        holder?.content = {
+            // 与左侧返回箭头完全同款：Miuix 的 GlassIconButton（圆形玻璃底 + 边缘高光）
+            GlassIconButton(
+                onClick = { editing = !editing },
+                modifier = Modifier.padding(end = 12.dp)
+            ) {
+                Icon(
+                    imageVector = if (editing) AppIcons.check else AppIcons.edit,
+                    contentDescription = if (editing) "完成" else "编辑",
+                    modifier = Modifier.size(22.dp),
+                    tint = if (editing) scheme.primary else scheme.onSurface
+                )
+            }
+        }
+    }
+
+    val listState = rememberLazyListState()
+    // 页面级拖拽：key 就是源的 id，所以中间夹着标题/卡片这些非源条目也不会算错位置。
+    // 拖到边缘自动滚动由这个 state 自己处理（它持有 LazyListState 和滚动器）。
+    val reorderState = rememberReorderableLazyColumnState(listState) { from, to ->
+        val dragged = from.key as? String
+        val target = to.key as? String
+        if (dragged != null && target != null) {
+            if (Sources.moveIdTo(ctx, dragged, target)) rev++
+        }
+    }
+
+    // 与 Miuix Card 的默认圆角一致（CardDefaults 的 cornerRadius 是 16dp），
+    // 行与行拼起来就是一张完整的卡片
+    val corner = 16.dp
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        item { Spacer(Modifier.height(8.dp)) }
+        item { SmallTitle("全部时间源") }
+
+        // 每一行都在页面级 LazyColumn 里，视觉上靠「首尾圆角 + 相同底色」拼成一张卡片
+        items(allSources, key = { it.id }) { endpoint ->
+            val index = allSources.indexOfFirst { it.id == endpoint.id }
+            val isFirst = index == 0
+            val isLast = index == allSources.lastIndex
+            val rowShape: Shape = RoundedCornerShape(
+                topStart = if (isFirst) corner else 0.dp,
+                topEnd = if (isFirst) corner else 0.dp,
+                bottomStart = if (isLast) corner else 0.dp,
+                bottomEnd = if (isLast) corner else 0.dp
+            )
+            val canDrag = endpoint.id != Sources.SYSTEM.id
+
+            ReorderableItem(reorderState, key = endpoint.id) { dragging ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = if (isLast) 12.dp else 0.dp)
+                        .graphicsLayer {
+                            if (dragging) {
+                                scaleX = 1.02f
+                                scaleY = 1.02f
+                                shadowElevation = 8.dp.toPx()
+                                this.shape = RoundedCornerShape(corner)
+                                clip = true
+                            }
+                        }
+                        .clip(if (dragging) RoundedCornerShape(corner) else rowShape)
+                        .background(scheme.surfaceContainer)
+                ) {
+                    val selected = endpoint.id == prefs.sourceId
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (canDrag) Modifier.longPressDraggableHandle() else Modifier
+                            )
+                    ) {
+                        BasicComponent(
+                            title = endpoint.label,
+                            summary = buildString {
+                                append(
+                                    if (endpoint.id == Sources.SYSTEM.id) "基准：本机系统时间，不发起网络请求"
+                                    else endpoint.url.ifBlank { "本机系统时间，不发起网络请求" }
+                                )
+                                if (selected) append(" · 当前")
+                            },
+                            insideMargin = PaddingValues(18.dp, 12.dp),
+                            onClick = {
+                                prefs.sourceId = endpoint.id
+                                Clock.select(endpoint.id)
+                            },
+                            endActions = if (editing && canDrag) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            Sources.hide(ctx, endpoint.id)
+                                            // 删源就一并清掉它的校准记录，别让残留 offset 跟着备份走
+                                            Clock.forget(endpoint.id)
+                                            if (selected) {
+                                                prefs.sourceId = "system"
+                                                Clock.select("system")
+                                            }
+                                            rev++
+                                        },
+                                        modifier = Modifier.size(44.dp),
+                                        minWidth = 44.dp,
+                                        minHeight = 44.dp,
+                                        cornerRadius = 22.dp
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.x,
+                                            contentDescription = "移除 ${endpoint.label}",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = scheme.error
+                                        )
+                                    }
+                                }
+                            } else null
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 12.dp)
+                    .padding(bottom = 12.dp)
+            ) {
+                ArrowPreference(
+                    title = "新增自定义时间源",
+                    summary = "填一个返回服务器时间的 URL，可选正则提取秒数",
+                    startAction = { LeadingIcon(AppIcons.upload) },
+                    onClick = onAddCustom
+                )
+                ArrowPreference(
+                    title = "同步设置",
+                    summary = "自动同步间隔、延迟补偿、自定义时差",
+                    startAction = { LeadingIcon(AppIcons.refresh) },
+                    onClick = onOpenSync
+                )
+            }
+        }
+
+        item {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+                val styles = MiuixTheme.textStyles
+                top.yukonga.miuix.kmp.basic.Text(
+                    text = "长按整行可拖动排序；「系统」是基准，固定在第一位。",
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantSummary
+                )
+            }
+        }
+    }
+}
