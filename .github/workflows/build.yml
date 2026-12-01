@@ -18,6 +18,10 @@ jobs:
           java-version: '21'
 
       - uses: android-actions/setup-android@v3
+        with:
+          # 新版 cmdline-tools 已移除 legacy "tools" 包，
+          # 默认 packages 会执行 sdkmanager tools 而报 Failed to find package 'tools'
+          packages: platform-tools
 
       - uses: gradle/actions/setup-gradle@v4
 
