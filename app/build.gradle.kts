@@ -88,18 +88,18 @@ kotlin {
 
 dependencies {
     // MiuiX（HyperOS 风格组件库），Android 专用构件
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc03")
 
     // Kyant Backdrop：用于 iOS 26 风格真实背景采样与镜头折射
 
     // 液态玻璃（Glass）与模糊管线：官方 miuix-glass / miuix-blur
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc03")
     // 上游示例用到的 EdgeStroke / 倾斜传感器 / RuntimeShader 工具
-    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc03")
 
     // 统一图标：Material Symbols Rounded（官方图标集，粗细一致，全靠 ImageVector，无外部资源）
     implementation(compose.materialIconsExtended)
@@ -114,4 +114,11 @@ dependencies {
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)
     implementation(compose.foundation)
+
+    // 第三方线性图标集（社区转译的 KMP ImageVector）：Lucide / Tabler / Heroicons，可在设置里切换
+    implementation("com.composables:icons-lucide-cmp-android:2.2.1")
+    implementation("com.composables:icons-tabler-cmp-android:2.2.1")
+    implementation("com.composables:icons-tabler-outline-cmp-android:2.2.1")
+    implementation("com.composables:icons-heroicons-cmp-android:2.2.1")
+    implementation("com.composables:icons-heroicons-outline-cmp-android:2.2.1")
 }

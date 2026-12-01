@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
 import org.json.JSONObject
@@ -22,8 +23,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 按组织合并后的一条：org 名称 + 模块数 + 主页 */
@@ -43,7 +42,8 @@ private data class LibItem(
     val version: String,
     val license: String,
     val url: String,
-    val group: String
+    val group: String,
+    val uniqueId: String
 )
 
 @Composable
@@ -57,20 +57,21 @@ fun CreditsPage(
     val libraries = remember { readLibraries(ctx) }
 
     val orgs = remember { groupByOrg(libraries) }
+    val tReferenced = stringResource(R.string.group_referenced)
+    val tDependencies = stringResource(R.string.group_dependencies, libraries.size)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 18.dp)) {
                 Text(
-                    text = "PreciseClock 开发过程中参考或引用了以下项目的部分或全部内容，" +
-                        "感谢这些项目提供的支持。",
+                    text = stringResource(R.string.credits_intro),
                     style = styles.body2,
                     color = scheme.onSurfaceVariantSummary
                 )
             }
         }
 
-        groupTitle("参考项目")
+        groupTitle(tReferenced)
         groupCard {
             REFERENCED.forEach { (name, url, _note) ->
                 BasicComponent(
@@ -85,14 +86,12 @@ fun CreditsPage(
         }
 
         // 依赖清单按组织合并：androidx.* 几十个模块合成一行，不再一个模块占一行刷屏。
-        groupTitle("依赖 · 按组织合并（${
-            libraries.size
-        } 个模块）")
+        groupTitle(tDependencies)
         groupCard {
             orgs.forEach { org ->
                 BasicComponent(
                     title = org.org,
-                    summary = "${org.count} 个模块",
+                    summary = stringResource(R.string.credits_modules, org.count),
                     modifier = Modifier.fillMaxWidth(),
                     insideMargin = PaddingValues(18.dp, 12.dp),
                     onClick = if (org.url.isBlank()) null else { { openUrl(ctx, org.url) } },
@@ -108,7 +107,7 @@ fun CreditsPage(
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
                 Text(
-                    text = "清单由 AboutLibraries 在构建期扫描依赖生成；许可信息里多数为 Apache-2.0 / MIT，允许闭源分发。",
+                    text = stringResource(R.string.credits_footer),
                     style = styles.footnote2,
                     color = scheme.onSurfaceVariantSummary
                 )
@@ -130,7 +129,10 @@ private fun openUrl(ctx: Context, url: String) {
 private fun groupByOrg(list: List<LibItem>): List<OrgItem> {
     val byOrg = LinkedHashMap<String, MutableList<LibItem>>()
     list.forEach { lib ->
-        val raw = lib.group.ifBlank { lib.url }.ifBlank { lib.name }
+        // AboutLibraries 15.x 的 JSON 不再单独给 group 字段，组织前缀在 uniqueId
+        // 的冒号前半段（androidx.activity:activity → androidx.activity）。
+        val groupPart = lib.group.ifBlank { lib.uniqueId.substringBefore(':') }
+        val raw = groupPart.ifBlank { lib.url }.ifBlank { lib.name }
         val org = raw.substringBefore(':')
             .split('.').take(2).joinToString(".")
             .ifBlank { raw.substringBefore(':') }
@@ -149,7 +151,8 @@ private fun readLibraries(ctx: Context): List<LibItem> = runCatching {
     val list = ArrayList<LibItem>(arr.length())
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
-        val name = o.optString("name").ifBlank { o.optString("uniqueId") }
+        val uniqueId = o.optString("uniqueId")
+        val name = o.optString("name").ifBlank { uniqueId }
         if (name.isBlank()) continue
         val licenses = o.optJSONArray("licenses")
         val license = if (licenses == null) "" else buildList {
@@ -157,8 +160,7 @@ private fun readLibraries(ctx: Context): List<LibItem> = runCatching {
         }.joinToString(", ")
         val website = o.optString("website").ifBlank {
             // 没有官网时退化为 Maven 坐标链接，至少点得动
-            val uid = o.optString("uniqueId")
-            if (uid.isBlank()) "" else "https://mvnrepository.com/artifact/$uid"
+            if (uniqueId.isBlank()) "" else "https://mvnrepository.com/artifact/$uniqueId"
         }
         list.add(
             LibItem(
@@ -166,7 +168,8 @@ private fun readLibraries(ctx: Context): List<LibItem> = runCatching {
                 version = o.optString("artifactVersion"),
                 license = license,
                 url = website,
-                group = o.optString("group")
+                group = uniqueId.substringBefore(':'),
+                uniqueId = uniqueId
             )
         )
     }

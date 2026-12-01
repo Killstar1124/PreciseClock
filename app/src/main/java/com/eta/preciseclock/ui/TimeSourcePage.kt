@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
@@ -93,7 +95,7 @@ fun TimeSourcePage(
             ) {
                 Icon(
                     imageVector = if (editing) AppIcons.check else AppIcons.edit,
-                    contentDescription = if (editing) "完成" else "编辑",
+                    contentDescription = if (editing) stringResource(R.string.common_done) else stringResource(R.string.common_edit),
                     modifier = Modifier.size(22.dp),
                     tint = if (editing) scheme.primary else scheme.onSurface
                 )
@@ -125,7 +127,7 @@ fun TimeSourcePage(
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         item { Spacer(Modifier.height(8.dp)) }
-        item { SmallTitle("全部时间源") }
+        item { SmallTitle(stringResource(R.string.sources_all)) }
 
         // 每一行都在页面级 LazyColumn 里，视觉上靠「首尾圆角 + 相同底色」拼成一张卡片
         items(allSources, key = { it.id }) { endpoint ->
@@ -170,10 +172,10 @@ fun TimeSourcePage(
                             title = endpoint.label,
                             summary = buildString {
                                 append(
-                                    if (endpoint.id == Sources.SYSTEM.id) "基准：本机系统时间，不发起网络请求"
-                                    else endpoint.url.ifBlank { "本机系统时间，不发起网络请求" }
+                                    if (endpoint.id == Sources.SYSTEM.id) stringResource(R.string.source_system_base)
+                                    else endpoint.url.ifBlank { stringResource(R.string.source_local_fallback) }
                                 )
-                                if (selected) append(" · 当前")
+                                if (selected) append(stringResource(R.string.source_current))
                             },
                             insideMargin = PaddingValues(18.dp, 12.dp),
                             onClick = {
@@ -200,7 +202,7 @@ fun TimeSourcePage(
                                     ) {
                                         Icon(
                                             imageVector = AppIcons.x,
-                                            contentDescription = "移除 ${endpoint.label}",
+                                            contentDescription = stringResource(R.string.source_remove, endpoint.label),
                                             modifier = Modifier.size(20.dp),
                                             tint = scheme.error
                                         )
@@ -222,14 +224,14 @@ fun TimeSourcePage(
                     .padding(bottom = 12.dp)
             ) {
                 ArrowPreference(
-                    title = "新增自定义时间源",
-                    summary = "填一个返回服务器时间的 URL，可选正则提取秒数",
+                    title = stringResource(R.string.source_add_title),
+                    summary = stringResource(R.string.source_add_summary),
                     startAction = { LeadingIcon(AppIcons.upload) },
                     onClick = onAddCustom
                 )
                 ArrowPreference(
-                    title = "同步设置",
-                    summary = "自动同步间隔、延迟补偿、自定义时差",
+                    title = stringResource(R.string.source_sync_title),
+                    summary = stringResource(R.string.source_sync_summary),
                     startAction = { LeadingIcon(AppIcons.refresh) },
                     onClick = onOpenSync
                 )
@@ -240,7 +242,7 @@ fun TimeSourcePage(
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
                 val styles = MiuixTheme.textStyles
                 top.yukonga.miuix.kmp.basic.Text(
-                    text = "长按整行可拖动排序；「系统」是基准，固定在第一位。",
+                    text = stringResource(R.string.source_reorder_hint),
                     style = styles.footnote1,
                     color = scheme.onSurfaceVariantSummary
                 )

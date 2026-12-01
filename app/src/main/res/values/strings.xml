@@ -8,4 +8,354 @@
     <string name="overlay_notify_title">悬浮时钟运行中</string>
     <string name="overlay_notify_text">点击回到应用</string>
     <string name="overlay_action_close">关闭悬浮窗</string>
+
+    <!-- 底栏与页面路由标题 -->
+    <string name="nav_time">时间</string>
+    <string name="nav_display">显示</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_about">关于</string>
+    <string name="route_overlay_window">悬浮窗</string>
+    <string name="route_island">超级岛</string>
+    <string name="route_appearance">外观与样式</string>
+    <string name="route_sync">时间源与同步</string>
+    <string name="route_custom_source">自定义时间源</string>
+    <string name="route_time_source">时间源管理</string>
+    <string name="route_backup">备份与恢复</string>
+    <string name="route_credits">引用项目</string>
+    <string name="route_changelog">更新日志</string>
+    <string name="route_privacy">隐私协议</string>
+
+    <!-- 更新日志分类 -->
+    <string name="changelog_cat_added">新增</string>
+    <string name="changelog_cat_fixed">修复</string>
+    <string name="changelog_cat_improved">优化</string>
+    <string name="changelog_cat_changed">变更</string>
+    <string name="changelog_cat_removed">移除</string>
+
+    <!-- 通用按钮与操作 -->
+    <string name="common_cancel">取消</string>
+    <string name="common_save">保存</string>
+    <string name="common_close">关闭</string>
+    <string name="common_back">返回</string>
+    <string name="common_copy">复制</string>
+    <string name="common_edit">编辑</string>
+    <string name="common_done">完成</string>
+    <string name="common_delete">删除</string>
+    <string name="common_import">导入</string>
+
+    <!-- 崩溃记录弹窗 -->
+    <string name="crash_title">上次崩溃记录</string>
+
+    <!-- 更新弹窗 -->
+    <string name="update_title">发现新版本</string>
+    <string name="update_summary">%1$s · 当前 %2$s</string>
+    <string name="update_later">稍后再说</string>
+    <string name="update_view">查看更新</string>
+
+    <!-- 输入弹窗 -->
+    <string name="input_invalid">内容格式不正确</string>
+
+    <!-- 捐赠弹窗 -->
+    <string name="donate_title">支持作者</string>
+    <string name="donate_summary">欢迎通过微信或支付宝支持作者</string>
+    <string name="donate_wechat">微信支付</string>
+    <string name="donate_alipay">支付宝</string>
+    <string name="donate_copied">链接已复制，请手动打开</string>
+
+    <!-- 关于页 -->
+    <string name="about_developer">开发者</string>
+    <string name="about_project">项目</string>
+    <string name="about_changelog_summary">每个版本的变化</string>
+    <string name="about_credits_summary">本应用用到的开源库</string>
+    <string name="about_privacy_summary">本应用如何处理数据</string>
+    <string name="about_feedback">问题反馈</string>
+    <string name="about_feedback_summary">反馈机型、系统版本与复现步骤</string>
+    <string name="about_footer">时间来源为各平台公开接口，仅用于校准本机时钟。</string>
+    <string name="about_version">版本 %1$s · build %2$s</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_checking">正在向 GitHub 查询…</string>
+    <string name="about_current_version">当前版本 %1$s</string>
+    <string name="about_update_failed">检查更新失败：%1$s</string>
+    <string name="about_network_error">网络异常</string>
+    <string name="about_new_version">发现新版本 %1$s</string>
+    <string name="about_view">查看</string>
+    <string name="about_latest">已是最新版本（%1$s）</string>
+    <string name="settings_auto_update_title">自动检查更新</string>
+    <string name="settings_auto_update_summary">每次启动检查一次正式版本</string>
+
+    <!-- 分组标题 -->
+    <string name="group_appearance">外观</string>
+    <string name="group_bar">顶栏与底栏</string>
+    <string name="group_data">数据</string>
+    <string name="group_time_source">时间源</string>
+    <string name="group_actions">操作</string>
+    <string name="group_window">悬浮窗</string>
+    <string name="group_island">超级岛</string>
+    <string name="group_content">显示内容</string>
+    <string name="group_screen">屏幕</string>
+    <string name="group_style">样式</string>
+    <string name="group_font">字体</string>
+    <string name="group_interaction">交互</string>
+    <string name="group_position">位置</string>
+    <string name="group_referenced">参考项目</string>
+    <string name="group_dependencies">依赖 · 按组织合并（%1$d 个模块）</string>
+
+    <!-- 设置页 -->
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_theme_summary">浅色 / 深色 / 跟随系统</string>
+    <string name="settings_mount_title">Mount 主题</string>
+    <string name="settings_mount_summary">用壁纸里的颜色生成界面配色</string>
+    <string name="settings_wallpaper_title">页面背景样式</string>
+    <string name="settings_wallpaper_summary">只改应用里的页面底色，不影响悬浮窗</string>
+    <string name="settings_scale_title">界面缩放</string>
+    <string name="settings_scale_summary">觉得太大可以调小，1 格 5%</string>
+    <string name="settings_floating_bar_title">悬浮底栏</string>
+    <string name="settings_floating_bar_summary">底栏浮在内容上方，带玻璃质感</string>
+    <string name="settings_glass_title">液态玻璃</string>
+    <string name="settings_glass_summary">底栏的液态玻璃折射效果</string>
+    <string name="settings_blur_title">模糊效果</string>
+    <string name="settings_blur_summary">顶栏和底栏的毛玻璃，关掉后两处都变成实心底色</string>
+    <string name="settings_backup_summary">导出成一段文本，或从文本恢复</string>
+    <string name="settings_current_theme">当前主题：%1$s</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+
+    <!-- 时间页 -->
+    <string name="time_stat_offset">时差</string>
+    <string name="time_stat_rtt">网络延迟</string>
+    <string name="time_stat_last_sync">上次同步</string>
+    <string name="time_source_summary">当前：%1$s</string>
+    <string name="time_sync_title">立即同步</string>
+    <string name="time_sync_idle">重新拉取服务器时间</string>
+    <string name="time_syncing">同步中…</string>
+    <string name="time_synced">已同步 · %1$dms</string>
+    <string name="time_sync_failed">同步失败：%1$s</string>
+    <string name="time_overlay_title">悬浮时钟</string>
+    <string name="time_overlay_summary_on">在其他应用上层显示时间</string>
+    <string name="time_overlay_summary_perm">需要先授予悬浮窗权限</string>
+    <string name="cd_up">上移</string>
+    <string name="cd_down">下移</string>
+    <string name="grp_system">系统</string>
+    <string name="grp_ecommerce">电商平台</string>
+    <string name="grp_bank">银行</string>
+    <string name="grp_custom">自定义</string>
+
+    <!-- 显示总览页 -->
+    <string name="overlay_window_summary">浮在其它应用上面，可拖动、可锁定位置</string>
+    <string name="overlay_island_summary">离开本应用后，把时间挂到状态栏的岛上</string>
+    <string name="overlay_format_summary">当前 %1$s · 超级岛只显示到秒</string>
+    <string name="overlay_format_title">时间格式</string>
+    <string name="overlay_show_source_title">显示时间源</string>    <string name="overlay_show_source_summary">在时间下方标出正在用的源</string>
+    <string name="overlay_show_rtt_title">显示网络延迟</string>
+    <string name="overlay_show_rtt_summary">在时间下方标出本次往返延迟</string>
+    <string name="overlay_keep_on_title">保持常亮</string>
+    <string name="overlay_keep_on_summary">显示期间不让屏幕自动熄灭</string>
+    <string name="fmt_summary">用 SimpleDateFormat 语法，例如 HH:mm:ss.SSS。超级岛会自动省略毫秒。</string>
+
+    <!-- 超级岛页 -->
+    <string name="island_enable_title">启用超级岛</string>
+    <string name="island_enable_on">已开启：离开本应用后出现，回到这里自动收起</string>
+    <string name="island_enable_system">正在超级岛显示（系统自己绘制）</string>
+    <string name="island_enable_module">已交给 HyperIsland 模块，需在模块里勾选本应用</string>
+    <string name="island_enable_fallback">本机没有开放焦点通知，只会显示一条常驻通知</string>
+    <string name="island_native_title">原生上岛</string>
+    <string name="island_native_unsupported">本机没有开放焦点通知，只能走模块或普通通知</string>
+    <string name="island_native_on">由系统直接绘制，刷新更快</string>
+    <string name="island_native_off">交给 HyperIsland 等模块处理</string>
+    <string name="island_icon_title">通知图标样式</string>
+    <string name="island_icon_clock">时钟图标</string>
+    <string name="island_icon_calendar">日历图标</string>
+    <string name="island_icon_globe">地球图标</string>
+    <string name="island_icon_custom">使用自己选的图片</string>
+    <string name="island_custom_content_title">自定义通知内容</string>
+    <string name="island_custom_content_summary">左侧填文字，右侧填时间格式；右侧留空则跟随「时间格式」那串</string>
+    <string name="island_left_label">左侧文字（图标旁）</string>
+    <string name="island_right_label">右侧时间格式（留空跟随时间格式）</string>
+    <string name="island_right_hint">右侧留空 = 跟随「时间格式」。岛上只显示到秒，毫秒会被自动去掉；固定文字用英文单引号包住，例：\'距开抢\' HH:mm:ss</string>
+
+    <!-- 悬浮窗二级页 -->
+    <string name="window_enable_title">启用悬浮窗</string>
+    <string name="window_permission_title">悬浮窗权限</string>
+    <string name="window_permission_granted">已授权</string>
+    <string name="window_permission_denied">不开就用不了悬浮窗</string>
+    <string name="window_permission_open">去开启</string>
+    <string name="window_style_pill">透明穿透胶囊 · %1$dsp</string>
+    <string name="window_style_dot">点阵数字 · %1$dsp</string>
+    <string name="window_style_glass">深色玻璃胶囊 · %1$dsp</string>
+    <string name="window_close_title">显示关闭按钮</string>
+    <string name="window_close_pill_summary">透明穿透时胶囊点不中，由胶囊右侧的 ✕ 负责关闭</string>
+    <string name="window_close_summary">在时间右边显示 ✕，点一下即关闭</string>
+    <string name="window_click_title">点击打开应用</string>
+    <string name="window_click_summary">点悬浮窗回到本应用</string>
+    <string name="window_lock_title">锁定位置</string>
+    <string name="window_lock_on">已锁定，拖不动</string>
+    <string name="window_lock_off">固定当前位置，避免误拖</string>
+    <string name="window_move_title">移动模式</string>
+    <string name="window_move_on">可拖动，金色描边提示；锁定位置已自动关闭</string>
+    <string name="window_move_off">透明穿透样式平时点不中，要挪位置时打开</string>
+    <string name="window_remember_title">记住位置</string>
+    <string name="window_remember_summary">下次显示时回到上次的位置</string>
+    <string name="window_reset_title">重置位置</string>
+    <string name="window_reset_summary">回到屏幕左上方的默认点</string>
+
+    <!-- 外观与样式页 -->
+    <string name="appearance_style_title">悬浮窗样式</string>
+    <string name="appearance_style_pill_summary">透明穿透胶囊：不挡点击，只有时间和一圈淡边</string>
+    <string name="appearance_style_dot_summary">点阵数字：5×7 点阵，毫秒单独缩排</string>
+    <string name="appearance_style_glass_summary">深色玻璃胶囊：白字胶囊，可拖动</string>
+    <string name="appearance_bg_title">背景颜色</string>
+    <string name="appearance_bg_summary">三种样式共用：胶囊底色与透明度</string>
+    <string name="appearance_fg_title">文字颜色</string>
+    <string name="appearance_fg_summary">时间文字与点阵点的颜色</string>
+    <string name="appearance_size_title">文字大小</string>
+    <string name="appearance_size_summary">只影响悬浮窗，超级岛的排版由系统决定</string>
+    <string name="appearance_font_title">字体类型</string>
+    <string name="appearance_font_custom">当前自定义字体：%1$s</string>
+    <string name="appearance_font_sync">与首页时钟同步：系统默认、无衬线、衬线或等宽</string>
+    <string name="appearance_weight_title">字体粗细</string>
+    <string name="appearance_weight_summary">与首页时钟同步</string>
+    <string name="appearance_import_title">导入字体</string>
+    <string name="appearance_import_blank">粘贴字体路径或选择 TTF/OTF 文件</string>
+    <string name="appearance_import_done">已导入：%1$s · 点击更换</string>
+    <string name="appearance_font_imported">字体已导入</string>
+
+    <!-- 同步页 -->
+    <string name="sync_auto_title">自动同步</string>
+    <string name="sync_auto_summary">按固定间隔重新校准，会消耗少量流量</string>
+    <string name="sync_off">关闭</string>
+    <string name="sync_seconds">%1$d 秒</string>
+    <string name="sync_compensate_title">网络延迟补偿</string>
+    <string name="sync_compensate_summary">只对电商/银行这类 HTTP 源生效：按往返延迟的一半修正。NTP 源自带校正，不重复补偿</string>
+    <string name="sync_offset_title">自定义时差</string>
+    <string name="sync_offset_summary">在同步结果上再叠加一个固定偏移</string>
+
+    <!-- 备份页 -->
+    <string name="backup_imported_file">配置已从文件导入</string>
+    <string name="backup_parse_failed">文件解析失败</string>
+    <string name="backup_export_title">导出配置</string>
+    <string name="backup_export_summary">把当前配置复制到剪贴板</string>
+    <string name="backup_copied">配置已复制到剪贴板</string>
+    <string name="backup_share_title">导出为文件并分享</string>
+    <string name="backup_share_summary">保存成 .json 文件，发到其它应用或备份到网盘</string>
+    <string name="backup_share_chooser">分享配置文件</string>
+    <string name="backup_export_failed">导出文件失败</string>
+    <string name="backup_import_title">导入配置</string>
+    <string name="backup_import_summary">从剪贴板文本恢复配置</string>
+    <string name="backup_import_file_title">从文件导入</string>
+    <string name="backup_import_file_summary">选择此前导出的 .json 配置文件</string>
+    <string name="backup_reset_title">恢复默认设置</string>
+    <string name="backup_reset_summary">把所有选项恢复到初始状态</string>
+    <string name="backup_reset_done">已恢复默认设置</string>
+    <string name="backup_dialog_label">粘贴配置文本</string>
+    <string name="backup_dialog_summary">粘贴此前导出的配置文本，导入会覆盖同名选项；老备份（没有 schema 字段）也能导入，缺的字段保持现状。</string>
+
+    <!-- 时间源管理页 -->
+    <string name="sources_all">全部时间源</string>
+    <string name="source_system_base">基准：本机系统时间，不发起网络请求</string>
+    <string name="source_local_fallback">本机系统时间，不发起网络请求</string>
+    <string name="source_current"> · 当前</string>
+    <string name="source_remove">移除 %1$s</string>
+    <string name="source_add_title">新增自定义时间源</string>
+    <string name="source_add_summary">填一个返回服务器时间的 URL，可选正则提取秒数</string>
+    <string name="source_sync_title">同步设置</string>
+    <string name="source_sync_summary">自动同步间隔、延迟补偿、自定义时差</string>
+    <string name="source_reorder_hint">长按整行可拖动排序；「系统」是基准，固定在第一位。</string>
+
+    <!-- 自定义源页 -->
+    <string name="custom_intro">填写一个返回服务器时间的接口即可作为校时源。留空正则时读取 HTTP 响应头的 Date（秒级精度）。</string>
+    <string name="custom_empty">还没有自定义源</string>
+    <string name="custom_add">新增时间源</string>
+    <string name="custom_regex_hint">正则示例：\"t\"\\s*:\\s*\"?(\\d{10,13}) —— 捕获组为 10 位秒或 13 位毫秒时间戳。</string>
+    <string name="custom_dialog_edit">编辑时间源</string>
+    <string name="custom_name_label">名称</string>
+    <string name="custom_url_label">接口地址 https://...</string>
+    <string name="custom_regex_label">正则（可留空）</string>
+
+    <!-- 引用页 -->
+    <string name="credits_intro">PreciseClock 开发过程中参考或引用了以下项目的部分或全部内容，感谢这些项目提供的支持。</string>
+    <string name="credits_modules">%1$d 个模块</string>
+    <string name="credits_footer">清单由 AboutLibraries 在构建期扫描依赖生成；许可信息里多数为 Apache-2.0 / MIT，允许闭源分发。</string>
+
+    <!-- 字体弹窗 -->
+    <string name="font_dialog_title">导入字体</string>
+    <string name="font_dialog_summary">粘贴 .ttf / .otf 字体文件的本地路径，或从文件选择器导入。字体只保存在本机。</string>
+    <string name="font_path_label">字体路径</string>
+    <string name="font_path_example">例如 /storage/emulated/0/Download/font.ttf</string>
+    <string name="font_browse_title">从文件选择</string>
+    <string name="font_browse_summary">推荐此方式，系统会授予读取权限</string>
+
+    <!-- 选项预设名：壁纸 -->
+    <string name="wallpaper_theme">跟随主题</string>
+    <string name="wallpaper_gray">浅灰</string>
+    <string name="wallpaper_dark">深灰</string>
+    <string name="wallpaper_gradient">渐变</string>
+
+    <!-- 选项预设名：岛图标 -->
+    <string name="island_icon_name_clock">时钟</string>
+    <string name="island_icon_name_calendar">日历</string>
+    <string name="island_icon_name_globe">地球</string>
+    <string name="island_icon_name_custom">自定义图标</string>
+
+    <!-- 选项预设名：悬浮窗样式 -->
+    <string name="overlay_style_pill">透明穿透胶囊</string>
+    <string name="overlay_style_glass">深色玻璃胶囊</string>
+    <string name="overlay_style_dot">点阵数字</string>
+
+    <!-- 选项预设名：颜色 -->
+    <string name="color_dark_gray">深灰</string>
+    <string name="color_black">纯黑</string>
+    <string name="color_white">白色</string>
+    <string name="color_blue">蓝色</string>
+    <string name="color_green">绿色</string>
+    <string name="color_orange">橙色</string>
+
+    <!-- 选项预设名：字体与字重 -->
+    <string name="font_system">系统默认</string>
+    <string name="font_sans">无衬线</string>
+    <string name="font_serif">衬线</string>
+    <string name="font_mono">等宽</string>
+    <string name="font_custom">自定义字体</string>
+    <string name="weight_normal">常规</string>
+    <string name="weight_medium">中等</string>
+    <string name="weight_bold">粗体</string>
+
+    <!-- 选项预设名：时间格式 -->
+    <string name="fmt_preset_hms">时分秒</string>
+    <string name="fmt_preset_ms">带毫秒</string>
+    <string name="fmt_preset_12h">12 小时制</string>
+    <string name="fmt_preset_hm">时分</string>
+    <string name="fmt_preset_date">带日期</string>
+
+    <!-- 字体导入提示 -->
+    <string name="font_msg_no_picker">无法打开字体选择器</string>
+    <string name="font_msg_blank">请粘贴字体文件路径，或使用“选择字体文件”</string>
+    <string name="font_msg_uri_unreadable">无法读取该 URI，请重新选择字体文件</string>
+    <string name="font_msg_path_unreadable">路径不可读；Android 上请优先使用“选择字体文件”</string>
+    <string name="font_msg_invalid">字体导入失败或文件无效，原字体未更改</string>
+    <string name="font_msg_selected_unreadable">无法读取所选字体</string>
+    <string name="font_msg_need_file">请选择 .ttf 或 .otf 字体文件</string>
+    <string name="font_msg_dir_fail">无法创建字体目录</string>
+    <string name="font_msg_replace_fail">无法替换同名字体文件</string>
+    <string name="font_msg_success">字体已导入并应用：%1$s</string>
+
+    <!-- 无障碍描述 -->
+    <string name="desc_app_icon">精准时间图标</string>
+    <string name="desc_avatar">Yuan 的 GitHub 头像</string>
+    <string name="source_custom">自定义</string>
+
+    <!-- 语言 -->
+    <string name="language_title">语言</string>
+    <string name="language_summary">跟随系统，或手动选择界面语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
+
+    <!-- 图标集 -->
+    <string name="icon_pack_title">图标风格</string>
+    <string name="icon_pack_summary">切换界面图标的整套线性风格</string>
+    <string name="icon_pack_symbol">系统默认</string>
+    <string name="icon_pack_lucide">Lucide</string>
+    <string name="icon_pack_tabler">Tabler</string>
+    <string name="icon_pack_heroicons">Heroicons</string>
 </resources>

@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Precise Clock</string>
+    <string name="channel_name">Floating Clock</string>
+    <string name="channel_desc">Keep the floating clock running</string>
+    <string name="channel_island_name">Super Island Clock</string>
+    <string name="channel_island_desc">Show the time on the Super Island via notification</string>
+    <string name="overlay_notify_title">Floating clock is running</string>
+    <string name="overlay_notify_text">Tap to return to the app</string>
+    <string name="overlay_action_close">Close floating window</string>
+
+    <!-- Bottom nav and route titles -->
+    <string name="nav_time">Time</string>
+    <string name="nav_display">Display</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_about">About</string>
+    <string name="route_overlay_window">Floating Window</string>
+    <string name="route_island">Super Island</string>
+    <string name="route_appearance">Appearance</string>
+    <string name="route_sync">Source &amp; Sync</string>
+    <string name="route_custom_source">Custom Source</string>
+    <string name="route_time_source">Sources</string>
+    <string name="route_backup">Backup &amp; Restore</string>
+    <string name="route_credits">Licenses</string>
+    <string name="route_changelog">Changelog</string>
+    <string name="route_privacy">Privacy Policy</string>
+
+    <!-- Changelog categories -->
+    <string name="changelog_cat_added">Added</string>
+    <string name="changelog_cat_fixed">Fixed</string>
+    <string name="changelog_cat_improved">Improved</string>
+    <string name="changelog_cat_changed">Changed</string>
+    <string name="changelog_cat_removed">Removed</string>
+
+    <!-- Common buttons -->
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_close">Close</string>
+    <string name="common_back">Back</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_done">Done</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_import">Import</string>
+
+    <!-- Crash dialog -->
+    <string name="crash_title">Last Crash</string>
+
+    <!-- Update dialog -->
+    <string name="update_title">New Version Available</string>
+    <string name="update_summary">%1$s · Current %2$s</string>
+    <string name="update_later">Later</string>
+    <string name="update_view">View Update</string>
+
+    <!-- Input dialog -->
+    <string name="input_invalid">Invalid format</string>
+
+    <!-- Donation dialog -->
+    <string name="donate_title">Support the Author</string>
+    <string name="donate_summary">Support via WeChat Pay or Alipay</string>
+    <string name="donate_wechat">WeChat Pay</string>
+    <string name="donate_alipay">Alipay</string>
+    <string name="donate_copied">Link copied; please open manually</string>
+
+    <!-- About page -->
+    <string name="about_developer">Developer</string>
+    <string name="about_project">Project</string>
+    <string name="about_changelog_summary">What changed in each release</string>
+    <string name="about_credits_summary">Open-source libraries used</string>
+    <string name="about_privacy_summary">How this app handles your data</string>
+    <string name="about_feedback">Feedback</string>
+    <string name="about_feedback_summary">Device, OS version and reproduction steps</string>
+    <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
+    <string name="about_version">Version %1$s · build %2$s</string>
+    <string name="about_check_update">Check for Updates</string>
+    <string name="about_checking">Checking GitHub…</string>
+    <string name="about_current_version">Current version %1$s</string>
+    <string name="about_update_failed">Update check failed: %1$s</string>
+    <string name="about_network_error">Network error</string>
+    <string name="about_new_version">New version %1$s</string>
+    <string name="about_view">View</string>
+    <string name="about_latest">You are on the latest version (%1$s)</string>
+    <string name="settings_auto_update_title">Check Updates Automatically</string>
+    <string name="settings_auto_update_summary">Check for a stable release on every launch</string>
+
+    <!-- Group titles -->
+    <string name="group_appearance">Appearance</string>
+    <string name="group_bar">Top &amp; Bottom Bar</string>
+    <string name="group_data">Data</string>
+    <string name="group_time_source">Time Source</string>
+    <string name="group_actions">Actions</string>
+    <string name="group_window">Floating Window</string>
+    <string name="group_island">Super Island</string>
+    <string name="group_content">Content</string>
+    <string name="group_screen">Screen</string>
+    <string name="group_style">Style</string>
+    <string name="group_font">Font</string>
+    <string name="group_interaction">Interaction</string>
+    <string name="group_position">Position</string>
+    <string name="group_referenced">Reference Projects</string>
+    <string name="group_dependencies">Dependencies · by organization (%1$d modules)</string>
+
+    <!-- Settings -->
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_summary">Light / Dark / System</string>
+    <string name="settings_mount_title">Mount Theme</string>
+    <string name="settings_mount_summary">Derive the color scheme from the wallpaper</string>
+    <string name="settings_wallpaper_title">Page Background</string>
+    <string name="settings_wallpaper_summary">App page background only; doesn\'t affect the floating window</string>
+    <string name="settings_scale_title">UI Scale</string>
+    <string name="settings_scale_summary">Shrink if too large; each step is 5%</string>
+    <string name="settings_floating_bar_title">Floating Bottom Bar</string>
+    <string name="settings_floating_bar_summary">Bar floats above the content with a glass finish</string>
+    <string name="settings_glass_title">Liquid Glass</string>
+    <string name="settings_glass_summary">Refraction effect of the bottom bar</string>
+    <string name="settings_blur_title">Blur</string>
+    <string name="settings_blur_summary">Frosted blur on top and bottom bars; off = solid color</string>
+    <string name="settings_backup_summary">Export to text or restore from text</string>
+    <string name="settings_current_theme">Current theme: %1$s</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Time page -->
+    <string name="time_stat_offset">Offset</string>
+    <string name="time_stat_rtt">RTT</string>
+    <string name="time_stat_last_sync">Last Sync</string>
+    <string name="time_source_summary">Current: %1$s</string>
+    <string name="time_sync_title">Sync Now</string>
+    <string name="time_sync_idle">Fetch server time again</string>
+    <string name="time_syncing">Syncing…</string>
+    <string name="time_synced">Synced · %1$dms</string>
+    <string name="time_sync_failed">Sync failed: %1$s</string>
+    <string name="time_overlay_title">Floating Clock</string>
+    <string name="time_overlay_summary_on">Show the time above other apps</string>
+    <string name="time_overlay_summary_perm">Grant the overlay permission first</string>
+    <string name="cd_up">Move up</string>
+    <string name="cd_down">Move down</string>
+    <string name="grp_system">System</string>
+    <string name="grp_ecommerce">Shopping</string>
+    <string name="grp_bank">Banking</string>
+    <string name="grp_custom">Custom</string>
+
+    <!-- Display overview -->
+    <string name="overlay_window_summary">Floats above other apps; draggable and lockable</string>
+    <string name="overlay_island_summary">Show the time on the island after leaving the app</string>
+    <string name="overlay_format_summary">Current %1$s · Island shows seconds only</string>
+    <string name="overlay_format_title">Time Format</string>
+    <string name="overlay_show_source_title">Show Source</string>
+    <string name="overlay_show_source_summary">Show the active source below the time</string>
+    <string name="overlay_show_rtt_title">Show RTT</string>
+    <string name="overlay_show_rtt_summary">Show this round-trip delay below the time</string>
+    <string name="overlay_keep_on_title">Keep Screen On</string>
+    <string name="overlay_keep_on_summary">Prevent the screen from dimming while visible</string>
+    <string name="fmt_summary">SimpleDateFormat pattern, e.g. HH:mm:ss.SSS. Milliseconds are dropped on the island.</string>
+
+    <!-- Island page -->
+    <string name="island_enable_title">Enable Super Island</string>
+    <string name="island_enable_on">On: appears after leaving the app, collapses on return</string>
+    <string name="island_enable_system">Showing on the island (drawn by the system)</string>
+    <string name="island_enable_module">Handled by the HyperIsland module; enable this app there</string>
+    <string name="island_enable_fallback">No heads-up notification; only a persistent notification shows</string>
+    <string name="island_native_title">Native Island</string>
+    <string name="island_native_unsupported">No heads-up notification; module or plain notification only</string>
+    <string name="island_native_on">Drawn directly by the system; faster refresh</string>
+    <string name="island_native_off">Handled by modules such as HyperIsland</string>
+    <string name="island_icon_title">Notification Icon</string>
+    <string name="island_icon_clock">Clock icon</string>
+    <string name="island_icon_calendar">Calendar icon</string>
+    <string name="island_icon_globe">Globe icon</string>
+    <string name="island_icon_custom">Use a custom image</string>
+    <string name="island_custom_content_title">Custom Notification Content</string>
+    <string name="island_custom_content_summary">Left: text; right: time pattern. Empty right follows the time pattern.</string>
+    <string name="island_left_label">Left text (next to icon)</string>
+    <string name="island_right_label">Right time pattern (empty follows the time pattern)</string>
+    <string name="island_right_hint">Empty right = follow the time pattern. The island shows seconds only; fixed text goes in single quotes, e.g. \'Reminder\' HH:mm:ss</string>
+
+    <!-- Floating window page -->
+    <string name="window_enable_title">Enable Floating Window</string>
+    <string name="window_permission_title">Overlay Permission</string>
+    <string name="window_permission_granted">Granted</string>
+    <string name="window_permission_denied">Required to use the floating window</string>
+    <string name="window_permission_open">Open</string>
+    <string name="window_style_pill">Transparent capsule · %1$dsp</string>
+    <string name="window_style_dot">Dot matrix · %1$dsp</string>
+    <string name="window_style_glass">Dark glass capsule · %1$dsp</string>
+    <string name="window_close_title">Show Close Button</string>
+    <string name="window_close_pill_summary">Transparent capsule can\'t be tapped; use the ✕ on its right</string>
+    <string name="window_close_summary">Show ✕ next to the time; tap to close</string>
+    <string name="window_click_title">Tap to Open App</string>
+    <string name="window_click_summary">Tap the window to return to the app</string>
+    <string name="window_lock_title">Lock Position</string>
+    <string name="window_lock_on">Locked; cannot drag</string>
+    <string name="window_lock_off">Pin current position to avoid accidental drag</string>
+    <string name="window_move_title">Move Mode</string>
+    <string name="window_move_on">Draggable, outlined in gold; lock position turned off</string>
+    <string name="window_move_off">Transparent style can\'t be tapped; enable to move</string>
+    <string name="window_remember_title">Remember Position</string>
+    <string name="window_remember_summary">Restore the last position next time</string>
+    <string name="window_reset_title">Reset Position</string>
+    <string name="window_reset_summary">Return to the default point at the top-left</string>
+
+    <!-- Appearance page -->
+    <string name="appearance_style_title">Window Style</string>
+    <string name="appearance_style_pill_summary">Transparent capsule: click-through, only the time and a faint outline</string>
+    <string name="appearance_style_dot_summary">Dot matrix: 5×7 dots, milliseconds spaced separately</string>
+    <string name="appearance_style_glass_summary">Dark glass capsule: white text, draggable</string>
+    <string name="appearance_bg_title">Background Color</string>
+    <string name="appearance_bg_summary">Shared by all styles: capsule color and opacity</string>
+    <string name="appearance_fg_title">Text Color</string>
+    <string name="appearance_fg_summary">Color of the time text and dots</string>
+    <string name="appearance_size_title">Text Size</string>
+    <string name="appearance_size_summary">Window only; island layout is decided by the system</string>
+    <string name="appearance_font_title">Font</string>
+    <string name="appearance_font_custom">Current custom font: %1$s</string>
+    <string name="appearance_font_sync">Same as home clock: system, sans, serif or mono</string>
+    <string name="appearance_weight_title">Font Weight</string>
+    <string name="appearance_weight_summary">Same as the home clock</string>
+    <string name="appearance_import_title">Import Font</string>
+    <string name="appearance_import_blank">Paste a font path or pick a TTF/OTF file</string>
+    <string name="appearance_import_done">Imported: %1$s · tap to replace</string>
+    <string name="appearance_font_imported">Font imported</string>
+
+    <!-- Sync page -->
+    <string name="sync_auto_title">Auto Sync</string>
+    <string name="sync_auto_summary">Re-calibrate on a fixed interval; uses a little data</string>
+    <string name="sync_off">Off</string>
+    <string name="sync_seconds">%1$d s</string>
+    <string name="sync_compensate_title">RTT Compensation</string>
+    <string name="sync_compensate_summary">Applies to HTTP sources such as shopping/banking: corrects by half the RTT. NTP sources self-correct.</string>
+    <string name="sync_offset_title">Custom Offset</string>
+    <string name="sync_offset_summary">Add a fixed offset on top of the sync result</string>
+
+    <!-- Backup page -->
+    <string name="backup_imported_file">Settings imported from file</string>
+    <string name="backup_parse_failed">Failed to parse the file</string>
+    <string name="backup_export_title">Export Settings</string>
+    <string name="backup_export_summary">Copy current settings to the clipboard</string>
+    <string name="backup_copied">Settings copied to clipboard</string>
+    <string name="backup_share_title">Export File &amp; Share</string>
+    <string name="backup_share_summary">Save a .json file, send to another app or back up to cloud</string>
+    <string name="backup_share_chooser">Share settings file</string>
+    <string name="backup_export_failed">Failed to export file</string>
+    <string name="backup_import_title">Import Settings</string>
+    <string name="backup_import_summary">Restore settings from clipboard text</string>
+    <string name="backup_import_file_title">Import from File</string>
+    <string name="backup_import_file_summary">Pick a previously exported .json settings file</string>
+    <string name="backup_reset_title">Reset to Defaults</string>
+    <string name="backup_reset_summary">Restore all options to their defaults</string>
+    <string name="backup_reset_done">Defaults restored</string>
+    <string name="backup_dialog_label">Paste settings text</string>
+    <string name="backup_dialog_summary">Paste previously exported settings; import overwrites matching options. Older backups without the schema field are supported; missing fields stay as-is.</string>
+
+    <!-- Sources page -->
+    <string name="sources_all">All Sources</string>
+    <string name="source_system_base">Base: local system time, no network request</string>
+    <string name="source_local_fallback">Local system time, no network request</string>
+    <string name="source_current"> · Current</string>
+    <string name="source_remove">Remove %1$s</string>
+    <string name="source_add_title">Add Custom Source</string>
+    <string name="source_add_summary">Enter a URL returning server time; optional regex to extract the timestamp</string>
+    <string name="source_sync_title">Sync Settings</string>
+    <string name="source_sync_summary">Auto-sync interval, RTT compensation, custom offset</string>
+    <string name="source_reorder_hint">Long-press a row to drag and reorder. \'System\' is the base and stays first.</string>
+
+    <!-- Custom source page -->
+    <string name="custom_intro">Enter an endpoint returning server time as a source. Leave the regex empty to read the Date header (second precision).</string>
+    <string name="custom_empty">No custom sources yet</string>
+    <string name="custom_add">Add Source</string>
+    <string name="custom_regex_hint">Regex example: \"t\"\\s*:\\s*\"?(\\d{10,13}) — capture group is a 10-digit second or 13-digit millisecond timestamp.</string>
+    <string name="custom_dialog_edit">Edit Source</string>
+    <string name="custom_name_label">Name</string>
+    <string name="custom_url_label">Endpoint https://...</string>
+    <string name="custom_regex_label">Regex (optional)</string>
+
+    <!-- Credits page -->
+    <string name="credits_intro">PreciseClock references or builds on the following projects; thanks for their support.</string>
+    <string name="credits_modules">%1$d modules</string>
+    <string name="credits_footer">The list is generated by AboutLibraries at build time; most licenses are Apache-2.0 / MIT and allow closed-source distribution.</string>
+
+    <!-- Font dialog -->
+    <string name="font_dialog_title">Import Font</string>
+    <string name="font_dialog_summary">Paste a local .ttf/.otf path or import via the file picker. Fonts stay on this device.</string>
+    <string name="font_path_label">Font path</string>
+    <string name="font_path_example">e.g. /storage/emulated/0/Download/font.ttf</string>
+    <string name="font_browse_title">Pick File</string>
+    <string name="font_browse_summary">Recommended; the system grants read access</string>
+
+    <!-- Option labels: wallpaper -->
+    <string name="wallpaper_theme">Follow Theme</string>
+    <string name="wallpaper_gray">Light Gray</string>
+    <string name="wallpaper_dark">Dark Gray</string>
+    <string name="wallpaper_gradient">Gradient</string>
+
+    <!-- Option labels: island icon -->
+    <string name="island_icon_name_clock">Clock</string>
+    <string name="island_icon_name_calendar">Calendar</string>
+    <string name="island_icon_name_globe">Globe</string>
+    <string name="island_icon_name_custom">Custom Icon</string>
+
+    <!-- Option labels: window style -->
+    <string name="overlay_style_pill">Transparent Capsule</string>
+    <string name="overlay_style_glass">Dark Glass Capsule</string>
+    <string name="overlay_style_dot">Dot Matrix</string>
+
+    <!-- Option labels: colors -->
+    <string name="color_dark_gray">Dark Gray</string>
+    <string name="color_black">Black</string>
+    <string name="color_white">White</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_green">Green</string>
+    <string name="color_orange">Orange</string>
+
+    <!-- Option labels: font & weight -->
+    <string name="font_system">System Default</string>
+    <string name="font_sans">Sans Serif</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Monospace</string>
+    <string name="font_custom">Custom Font</string>
+    <string name="weight_normal">Regular</string>
+    <string name="weight_medium">Medium</string>
+    <string name="weight_bold">Bold</string>
+
+    <!-- Option labels: time format -->
+    <string name="fmt_preset_hms">HH:mm:ss</string>
+    <string name="fmt_preset_ms">With Milliseconds</string>
+    <string name="fmt_preset_12h">12-hour</string>
+    <string name="fmt_preset_hm">HH:mm</string>
+    <string name="fmt_preset_date">With Date</string>
+
+    <!-- Font import messages -->
+    <string name="font_msg_no_picker">Could not open the font picker</string>
+    <string name="font_msg_blank">Paste a font file path or use “Pick font file”</string>
+    <string name="font_msg_uri_unreadable">Cannot read this URI; please pick the file again</string>
+    <string name="font_msg_path_unreadable">Path is unreadable; on Android prefer “Pick font file”</string>
+    <string name="font_msg_invalid">Import failed or the file is invalid; the previous font is unchanged</string>
+    <string name="font_msg_selected_unreadable">Could not read the selected font</string>
+    <string name="font_msg_need_file">Please choose a .ttf or .otf font file</string>
+    <string name="font_msg_dir_fail">Could not create the font directory</string>
+    <string name="font_msg_replace_fail">Could not replace the same-name font file</string>
+    <string name="font_msg_success">Font imported and applied: %1$s</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="desc_app_icon">PreciseClock icon</string>
+    <string name="desc_avatar">Yuan\'s GitHub avatar</string>
+    <string name="source_custom">Custom</string>
+
+    <!-- Language -->
+    <string name="language_title">Language</string>
+    <string name="language_summary">Follow the system, or choose the app language</string>
+    <string name="language_system">Follow System</string>
+    <string name="language_zh">Simplified Chinese</string>
+    <string name="language_en">English</string>
+
+    <!-- Icon pack -->
+    <string name="icon_pack_title">Icon Style</string>
+    <string name="icon_pack_summary">Switch the whole set of outline icons</string>
+    <string name="icon_pack_symbol">Default</string>
+    <string name="icon_pack_lucide">Lucide</string>
+    <string name="icon_pack_tabler">Tabler</string>
+    <string name="icon_pack_heroicons">Heroicons</string>
+</resources>

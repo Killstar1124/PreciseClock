@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.OverlayController
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -29,13 +31,17 @@ fun OverlayWindowPage(
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
+    val tWindow = stringResource(R.string.group_window)
+    val tAppearance = stringResource(R.string.group_appearance)
+    val tInteraction = stringResource(R.string.group_interaction)
+    val tPosition = stringResource(R.string.group_position)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupTitle("悬浮窗")
+        groupTitle(tWindow)
         groupCard {
             SwitchPreference(
-                title = "启用悬浮窗",
-                summary = "浮在其它应用上面，可拖动、可锁定位置",
+                title = stringResource(R.string.window_enable_title),
+                summary = stringResource(R.string.overlay_window_summary),
                 checked = prefs.overlayWindow,
                 startAction = { LeadingIcon(AppIcons.appWindow) },
                 onCheckedChange = { on ->
@@ -49,15 +55,17 @@ fun OverlayWindowPage(
             )
         }
 
-        groupTitle("外观")
+        groupTitle(tAppearance)
         groupCard {
             ArrowPreference(
-                title = "悬浮窗权限",
-                summary = if (overlayPermitted) "已授权" else "不开就用不了悬浮窗",
+                title = stringResource(R.string.window_permission_title),
+                summary = if (overlayPermitted) stringResource(R.string.window_permission_granted)
+                else stringResource(R.string.window_permission_denied),
                 startAction = { LeadingIcon(AppIcons.lock) },
                 endActions = {
                     Text(
-                        text = if (overlayPermitted) "已授权" else "去开启",
+                        text = if (overlayPermitted) stringResource(R.string.window_permission_granted)
+                        else stringResource(R.string.window_permission_open),
                         style = styles.body2,
                         color = if (overlayPermitted) scheme.onSurfaceVariantSummary else scheme.error,
                         modifier = Modifier.padding(end = 4.dp)
@@ -66,40 +74,41 @@ fun OverlayWindowPage(
                 onClick = { if (!overlayPermitted) onRequestOverlay() }
             )
             ArrowPreference(
-                title = "外观与样式",
+                title = stringResource(R.string.route_appearance),
                 summary = when (prefs.overlayStyle) {
-                    "pill" -> "透明穿透胶囊 · ${prefs.fontSize}sp"
-                    "dot" -> "点阵数字 · ${prefs.fontSize}sp"
-                    else -> "深色玻璃胶囊 · ${prefs.fontSize}sp"
+                    "pill" -> stringResource(R.string.window_style_pill, prefs.fontSize)
+                    "dot" -> stringResource(R.string.window_style_dot, prefs.fontSize)
+                    else -> stringResource(R.string.window_style_glass, prefs.fontSize)
                 },
                 startAction = { LeadingIcon(AppIcons.palette) },
                 onClick = onOpenAppearance
             )
         }
 
-        groupTitle("交互")
+        groupTitle(tInteraction)
         groupCard {
             SwitchPreference(
-                title = "显示关闭按钮",
+                title = stringResource(R.string.window_close_title),
                 summary = if (prefs.overlayStyle == "pill")
-                    "透明穿透时胶囊点不中，由胶囊右侧的 ✕ 负责关闭"
-                else "在时间右边显示 ✕，点一下即关闭",
+                    stringResource(R.string.window_close_pill_summary)
+                else stringResource(R.string.window_close_summary),
                 checked = prefs.showCloseButton,
                 onCheckedChange = { prefs.showCloseButton = it }
             )
             SwitchPreference(
-                title = "点击打开应用",
-                summary = "点悬浮窗回到本应用",
+                title = stringResource(R.string.window_click_title),
+                summary = stringResource(R.string.window_click_summary),
                 checked = prefs.clickToApp,
                 onCheckedChange = { prefs.clickToApp = it }
             )
         }
 
-        groupTitle("位置")
+        groupTitle(tPosition)
         groupCard {
             SwitchPreference(
-                title = "锁定位置",
-                summary = if (prefs.lockPosition) "已锁定，拖不动" else "固定当前位置，避免误拖",
+                title = stringResource(R.string.window_lock_title),
+                summary = if (prefs.lockPosition) stringResource(R.string.window_lock_on)
+                else stringResource(R.string.window_lock_off),
                 checked = prefs.lockPosition,
                 onCheckedChange = { on ->
                     prefs.lockPosition = on
@@ -108,9 +117,9 @@ fun OverlayWindowPage(
                 }
             )
             SwitchPreference(
-                title = "移动模式",
-                summary = if (prefs.overlayMoving) "可拖动，金色描边提示；锁定位置已自动关闭"
-                else "透明穿透样式平时点不中，要挪位置时打开",
+                title = stringResource(R.string.window_move_title),
+                summary = if (prefs.overlayMoving) stringResource(R.string.window_move_on)
+                else stringResource(R.string.window_move_off),
                 checked = prefs.overlayMoving,
                 onCheckedChange = { on ->
                     prefs.overlayMoving = on
@@ -119,14 +128,14 @@ fun OverlayWindowPage(
                 }
             )
             SwitchPreference(
-                title = "记住位置",
-                summary = "下次显示时回到上次的位置",
+                title = stringResource(R.string.window_remember_title),
+                summary = stringResource(R.string.window_remember_summary),
                 checked = prefs.rememberPosition,
                 onCheckedChange = { prefs.rememberPosition = it }
             )
             ArrowPreference(
-                title = "重置位置",
-                summary = "回到屏幕左上方的默认点",
+                title = stringResource(R.string.window_reset_title),
+                summary = stringResource(R.string.window_reset_summary),
                 startAction = { LeadingIcon(AppIcons.move) },
                 onClick = {
                     prefs.posX = 40

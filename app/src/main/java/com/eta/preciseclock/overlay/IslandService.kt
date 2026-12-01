@@ -243,7 +243,7 @@ class IslandService : Service() {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
         // 关闭按钮：部分实现会把 action 显示成岛上的按钮
-        builder.addAction(Notification.Action.Builder(null, "关闭", stopIntent()).build())
+        builder.addAction(Notification.Action.Builder(null, getString(R.string.common_close), stopIntent()).build())
 
         val notif = builder.build()
         if (nativeIsland) {

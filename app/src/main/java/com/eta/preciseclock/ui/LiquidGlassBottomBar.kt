@@ -9,8 +9,8 @@ package com.eta.preciseclock.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.eta.preciseclock.ui.liquid.IosLiquidGlassNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -31,7 +31,7 @@ fun LiquidGlassBottomBar(
     intensity: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val items = remember { MainNav.map { NavigationItem(icon = it.icon, label = it.label) } }
+    val items = MainNav.map { NavigationItem(icon = it.icon(), label = stringResource(it.labelRes)) }
     IosLiquidGlassNavigationBar(
         items = items,
         selectedIndex = selectedIndex,

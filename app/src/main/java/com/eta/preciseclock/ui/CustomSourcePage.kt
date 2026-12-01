@@ -18,7 +18,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.TimeEndpoint
@@ -34,8 +36,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -69,8 +69,7 @@ fun CustomSourcePage(
         groupCard {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text(
-                    text = "填写一个返回服务器时间的接口即可作为校时源。" +
-                        "留空正则时读取 HTTP 响应头的 Date（秒级精度）。",
+                    text = stringResource(R.string.custom_intro),
                     style = styles.footnote1,
                     color = scheme.onSurfaceVariantSummary
                 )
@@ -78,7 +77,7 @@ fun CustomSourcePage(
             if (names.isEmpty()) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        text = "还没有自定义源",
+                        text = stringResource(R.string.custom_empty),
                         style = styles.body2,
                         color = scheme.onSurfaceVariantSummary
                     )
@@ -91,7 +90,7 @@ fun CustomSourcePage(
                         startAction = { LeadingIcon(AppIcons.link) },
                         endActions = {
                             Text(
-                                text = "编辑",
+                                text = stringResource(R.string.common_edit),
                                 style = styles.body2,
                                 color = scheme.primary,
                                 modifier = Modifier.padding(end = 6.dp)
@@ -114,14 +113,14 @@ fun CustomSourcePage(
                     onClick = { editing = "new" },
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("新增时间源") }
+                ) { Text(stringResource(R.string.custom_add)) }
             }
         }
 
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
                 Text(
-                    text = "正则示例：\"t\"\\s*:\\s*\"?(\\d{10,13}) —— 捕获组为 10 位秒或 13 位毫秒时间戳。",
+                    text = stringResource(R.string.custom_regex_hint),
                     style = styles.footnote2,
                     color = scheme.onSurfaceVariantSummary
                 )
@@ -141,11 +140,12 @@ fun CustomSourcePage(
             onDismissRequest = { editing = null },
             show = true,
             backdrop = backdrop,
-            title = if (existing == null) "新增时间源" else "编辑时间源",
+            title = if (existing == null) stringResource(R.string.custom_add)
+            else stringResource(R.string.custom_dialog_edit),
             content = {
                 TextField(
                     state = name,
-                    label = "名称",
+                    label = stringResource(R.string.custom_name_label),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
@@ -153,7 +153,7 @@ fun CustomSourcePage(
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = url,
-                    label = "接口地址 https://...",
+                    label = stringResource(R.string.custom_url_label),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
@@ -161,7 +161,7 @@ fun CustomSourcePage(
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     state = regex,
-                    label = "正则（可留空）",
+                    label = stringResource(R.string.custom_regex_label),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
@@ -183,7 +183,7 @@ fun CustomSourcePage(
                             editing = null
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text(if (existing == null) "取消" else "删除") }
+                    ) { Text(if (existing == null) stringResource(R.string.common_cancel) else stringResource(R.string.common_delete)) }
                     GlassDialogButton(
                         onClick = {
                             if (existing != null) {
@@ -200,7 +200,7 @@ fun CustomSourcePage(
                             } else {
                                 val list = Sources.custom + TimeEndpoint(
                                     id = "custom_" + System.currentTimeMillis(),
-                                    label = name.text.toString().ifBlank { "自定义" },
+                                    label = name.text.toString().ifBlank { ctx.getString(R.string.source_custom) },
                                     url = url.text.toString(),
                                     regex = regex.text.toString().ifBlank { null },
                                     custom = true
@@ -212,7 +212,7 @@ fun CustomSourcePage(
                         },
                         modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Primary
-                    ) { Text("保存") }
+                    ) { Text(stringResource(R.string.common_save)) }
                 }
             }
         )

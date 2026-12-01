@@ -22,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -30,8 +32,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun FontImportDialog(
     show: Boolean,
     prefs: Prefs,
-    message: String,
+    message: FontResult?,
     onBrowse: () -> Unit,
     onImported: () -> Unit,
     onDismiss: () -> Unit
@@ -50,12 +50,12 @@ fun FontImportDialog(
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val state = rememberTextFieldState()
-    var localMessage by remember { mutableStateOf("") }
+    var localMessage by remember { mutableStateOf<FontResult?>(null) }
 
     OverlayDialog(
         show = true,
-        title = "导入字体",
-        summary = "粘贴 .ttf / .otf 字体文件的本地路径，或从文件选择器导入。字体只保存在本机。",
+        title = stringResource(R.string.font_dialog_title),
+        summary = stringResource(R.string.font_dialog_summary),
         onDismissRequest = onDismiss
     ) {
         Column(
@@ -66,52 +66,51 @@ fun FontImportDialog(
         ) {
             TextField(
                 state = state,
-                label = "字体路径",
+                label = stringResource(R.string.font_path_label),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "例如 /storage/emulated/0/Download/font.ttf",
+                text = stringResource(R.string.font_path_example),
                 style = styles.footnote2,
                 color = scheme.onSurfaceVariantSummary
             )
             Spacer(Modifier.height(4.dp))
             BasicComponent(
-                title = "从文件选择",
-                summary = "推荐此方式，系统会授予读取权限",
+                title = stringResource(R.string.font_browse_title),
+                summary = stringResource(R.string.font_browse_summary),
                 startAction = {
                     Icon(imageVector = AppIcons.download, contentDescription = null)
                 },
                 insideMargin = PaddingValues(12.dp, 8.dp),
                 onClick = onBrowse
             )
-            val visible = localMessage.ifBlank { message }
-            if (visible.isNotBlank()) {
+            val visible = localMessage ?: message
+            if (visible != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = visible,
+                    text = visible.message,
                     style = styles.footnote1,
-                    color = if (visible.startsWith("字体已导入")) scheme.primary else scheme.error
+                    color = if (visible.ok) scheme.primary else scheme.error
                 )
             }
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_cancel))
                 }
                 Button(
                     onClick = {
-                        localMessage = importClockFontFromPath(ctx, state.text.toString(), prefs)
-                        if (localMessage.startsWith("字体已导入")) onImported()
-                        else if (localMessage.isBlank()) localMessage = "请输入字体路径"
+                        val result = importClockFontFromPath(ctx, state.text.toString(), prefs)
+                        localMessage = result
+                        if (result.ok) onImported()
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("导入")
-                }
+                    Text(stringResource(R.string.common_import)) }
             }
         }
     }

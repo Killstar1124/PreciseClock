@@ -1,27 +1,24 @@
 package com.eta.preciseclock.ui
 
-
-// 版式参考 1812z/HyperIsland 的「关于」页（android/.../compose/page/AboutPage.kt）：
-// 顶部是一个随滚动渐隐的 Hero（应用图标 + 名称 + 版本胶囊 + 一句定位），
-// 下面才是常规的 Miuix 分组卡片。Hero 随列表一起滚走，不做吸附。
+// 版式参考 HyperNavBar/HyperNavBar 的「关于」页（ui/screen/about/AboutPage.kt）：
+// Hero 挂在背景层、不随列表滚动，随 scrollProgress 分三段淡出并缩小 5%——
+// 版本号 0.05→0.20、应用名 0.20→0.35、图标 0.35→0.50，scale = 1 - progress×0.05；
+// 列表首项是与 Hero 同高的占位项（key = "logoSpacer"），卡片因此从 Hero 下方开始，
+// 滚上去时正是盖在 Hero 身上、把它挡掉。图标 92dp、名称 31sp Bold、版本 13sp。
 
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,40 +29,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.eta.preciseclock.BuildConfig
 import com.eta.preciseclock.R
+import com.eta.preciseclock.data.Prefs
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Report
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 版本号只有一个来源：app/build.gradle.kts（经 BuildConfig 编译进来），不再在代码里另写一份。
-private val HeroHeight = 300.dp
+private val HeroTopAir = 16.dp      // Hero 与顶栏之间的留白
+private val HeroBottomAir = 48.dp   // Hero 与第一张卡片之间的留白
+
+/** 把线性进度映射到某一段区间内（0.20→0.35 这类），区间外各自夹到 0 / 1。 */
+private fun stage(progress: Float, start: Float, end: Float): Float =
+    ((progress - start) / (end - start)).coerceIn(0f, 1f)
 
 @Composable
 fun AboutPage(
+    prefs: Prefs,
     onOpenCredits: () -> Unit,
     onOpenChangelog: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -75,174 +75,237 @@ fun AboutPage(
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
+    val density = LocalDensity.current
     val listState = rememberLazyListState()
 
+    // 顶栏高度由 Scaffold 布局测量后回写 contentPadding：首帧还是 0，量完才是真实高度。
+    // 这里必须每次组合实时读取，不能 remember 冻结——否则首帧取到 0，Hero 会被钉在最顶、压住大标题。
+    val heroTop = contentPadding.calculateTopPadding()
+    var heroHeight by remember { mutableStateOf(180.dp) }
+    var showDonate by remember { mutableStateOf(false) }
+    val developerTitle = stringResource(R.string.about_developer)
+    val projectTitle = stringResource(R.string.about_project)
 
-    // Hero 不再随滚动做任何动画。
-    // 试过「渐隐 + 高度一起收」：高度在滚动过程中变化，会让 Hero 后面的内容整体上下位移，
-    // 手感就是「一滑就被往下推」的抽搐，同时 LazyColumn 每帧重新测量也带来掉帧。
-    // 现在 Hero 就是普通列表项，跟着列表自然滚出去，不做缩放、不做淡出、不改高度。
-
-    PageList(
-        contentPadding = contentPadding,
-        scrollBehavior = scrollBehavior,
-        listState = listState
-    ) {
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(HeroHeight),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    HeroIcon()
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        text = "精准时间",
-                        style = styles.title1,
-                        color = scheme.onSurface
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "毫秒级对时 · 悬浮时钟",
-                        style = styles.footnote1,
-                        color = scheme.onSurfaceVariantSummary
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(scheme.surfaceContainer, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "版本 ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",
-                            style = styles.footnote2,
-                            color = scheme.onSurfaceVariantSummary
-                        )
-                    }
+    // 与 HyperNavBar 同一套算法：占位项还在第一个位置时，用它的滚动偏移算进度；
+    // 占位项一旦滚出第一个位置，进度就封顶 1（Hero 已经彻底退场）。
+    val scrollProgress by remember {
+        derivedStateOf {
+            when {
+                listState.firstVisibleItemIndex > 0 -> 1f
+                else -> {
+                    val spacer = listState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { it.key == "logoSpacer" }
+                    if (spacer != null && spacer.size > 0) {
+                        (listState.firstVisibleItemScrollOffset.toFloat() / spacer.size)
+                            .coerceIn(0f, 1f)
+                    } else 0f
                 }
-            }
-        }
-
-        // 顺序对齐 HyperIsland 的关于页：作者在最上面，其次才是项目。
-        groupTitle("开发者")
-        groupCard {
-            BasicComponent(
-                title = "Yuan",
-                summary = "@Killstar1124",
-                startAction = {
-                    Image(
-                        painter = painterResource(R.drawable.developer_yuan),
-                        contentDescription = "Yuan 的 GitHub 头像",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                    )
-                },
-                endActions = {
-                    Icon(
-                        imageVector = AppIcons.chevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(width = 10.dp, height = 16.dp),
-                        tint = scheme.onSurfaceVariantSummary
-                    )
-                },
-                onClick = {
-                    runCatching {
-                        ctx.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/Killstar1124")
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            )
-        }
-
-        groupTitle("项目")
-        groupCard {
-            CheckUpdateRow()
-            // 外链单独一行，右侧是链接图标而不是箭头。
-            BasicComponent(
-                title = "GitHub",
-                summary = "Killstar1124/PreciseClock",
-                startAction = { LeadingIcon(AppIcons.github) },
-                endActions = {
-                    Icon(
-                        imageVector = AppIcons.link,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = scheme.onSurfaceVariantSummary
-                    )
-                },
-                onClick = {
-                    runCatching {
-                        ctx.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/Killstar1124")
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            )
-            ArrowPreference(
-                title = "更新日志",
-                summary = "每个版本的变化",
-                startAction = { LeadingIcon(AppIcons.history) },
-                onClick = onOpenChangelog
-            )
-            ArrowPreference(
-                title = "引用项目",
-                summary = "本应用用到的开源库",
-                startAction = { LeadingIcon(AppIcons.library) },
-                onClick = onOpenCredits
-            )
-            ArrowPreference(
-                title = "隐私协议",
-                summary = "本应用如何处理数据",
-                startAction = { LeadingIcon(AppIcons.shieldCheck) },
-                onClick = onOpenPrivacy
-            )
-            BasicComponent(
-                title = "问题反馈",
-                summary = "反馈机型、系统版本与复现步骤",
-                startAction = { LeadingIcon(AppIcons.message) },
-                endActions = {
-                    Icon(
-                        imageVector = AppIcons.link,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = scheme.onSurfaceVariantSummary
-                    )
-                },
-                onClick = {
-                    runCatching {
-                        ctx.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/Killstar1124")
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                }
-            )
-        }
-
-        item {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
-                Text(
-                    text = "时间来源为各平台公开接口，仅用于校准本机时钟。",
-                    style = styles.footnote2,
-                    color = scheme.onSurfaceVariantSummary
-                )
             }
         }
     }
+    val progress: () -> Float = { scrollProgress }
 
+    Box(Modifier.fillMaxSize()) {
+        // ── Hero：背景层，不滚动 ──
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = heroTop + HeroTopAir)
+                .onSizeChanged { with(density) { heroHeight = it.height.toDp() } },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(R.drawable.app_icon),
+                contentDescription = stringResource(R.string.desc_app_icon),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(92.dp)
+                    .graphicsLayer {
+                        val p = stage(progress(), 0.35f, 0.50f)
+                        alpha = 1f - p
+                        scaleX = 1f - p * 0.05f
+                        scaleY = 1f - p * 0.05f
+                    }
+                    .clip(RoundedCornerShape(26.dp))
+            )
+            Text(
+                text = stringResource(R.string.app_name),
+                fontSize = 31.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                modifier = Modifier
+                    .padding(top = 11.dp, bottom = 4.dp)
+                    .graphicsLayer {
+                        val p = stage(progress(), 0.20f, 0.35f)
+                        alpha = 1f - p
+                        scaleX = 1f - p * 0.05f
+                        scaleY = 1f - p * 0.05f
+                    }
+            )
+            Text(
+                text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                fontSize = 13.sp,
+                color = scheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val p = stage(progress(), 0.05f, 0.20f)
+                        alpha = 1f - p
+                        scaleX = 1f - p * 0.05f
+                        scaleY = 1f - p * 0.05f
+                    },
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+
+        // ── 列表：透明底，滚上去时压住 Hero ──
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = contentPadding
+        ) {
+            // 与 Hero 同高的占位项：卡片从这里开始，滚出时 Hero 正好淡完。
+            item(key = "logoSpacer") {
+                Spacer(Modifier.fillMaxWidth().height(HeroTopAir + heroHeight + HeroBottomAir))
+            }
+
+            // 顺序对齐 HyperIsland 的关于页：作者在最上面，其次才是项目。
+            groupTitle(developerTitle)
+            groupCard {
+                BasicComponent(
+                    title = "Yuan",
+                    summary = "@Killstar1124",
+                    startAction = {
+                        Image(
+                            painter = painterResource(R.drawable.developer_yuan),
+                            contentDescription = stringResource(R.string.desc_avatar),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                        )
+                    },
+                    endActions = {
+                        Icon(
+                            imageVector = AppIcons.chevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(width = 10.dp, height = 16.dp),
+                            tint = scheme.onSurfaceVariantSummary
+                        )
+                    },
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/Killstar1124")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
+
+            groupTitle(projectTitle)
+            groupCard {
+                CheckUpdateRow()
+                SwitchPreference(
+                    title = stringResource(R.string.settings_auto_update_title),
+                    summary = stringResource(R.string.settings_auto_update_summary),
+                    checked = prefs.autoCheckUpdate,
+                    startAction = { LeadingIcon(AppIcons.refresh) },
+                    onCheckedChange = { prefs.autoCheckUpdate = it }
+                )
+                // 外链单独一行，右侧是链接图标而不是箭头。
+                BasicComponent(
+                    title = "GitHub",
+                    summary = "Killstar1124/PreciseClock",
+                    startAction = { LeadingIcon(painterResource(R.drawable.ic_brand_github)) },
+                    endActions = {
+                        Icon(
+                            imageVector = AppIcons.link,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = scheme.onSurfaceVariantSummary
+                        )
+                    },
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/Killstar1124")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.donate_title),
+                    summary = stringResource(R.string.donate_summary),
+                    startAction = { LeadingIcon(AppIcons.heart) },
+                    onClick = { showDonate = true }
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.route_changelog),
+                    summary = stringResource(R.string.about_changelog_summary),
+                    startAction = { LeadingIcon(AppIcons.history) },
+                    onClick = onOpenChangelog
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.route_credits),
+                    summary = stringResource(R.string.about_credits_summary),
+                    startAction = { LeadingIcon(AppIcons.library) },
+                    onClick = onOpenCredits
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.route_privacy),
+                    summary = stringResource(R.string.about_privacy_summary),
+                    startAction = { LeadingIcon(AppIcons.shieldCheck) },
+                    onClick = onOpenPrivacy
+                )
+                BasicComponent(
+                    title = stringResource(R.string.about_feedback),
+                    summary = stringResource(R.string.about_feedback_summary),
+                    startAction = { LeadingIcon(AppIcons.message) },
+                    endActions = {
+                        Icon(
+                            imageVector = AppIcons.link,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = scheme.onSurfaceVariantSummary
+                        )
+                    },
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/Killstar1124")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
+
+            item {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+                    Text(
+                        text = stringResource(R.string.about_footer),
+                        style = styles.footnote2,
+                        color = scheme.onSurfaceVariantSummary
+                    )
+                }
+            }
+        }
+
+        if (showDonate) {
+            DonateDialog(onDismiss = { showDonate = false })
+        }
+    }
 }
 
 /**
@@ -255,8 +318,9 @@ private fun CheckUpdateRow() {
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     ArrowPreference(
-        title = "检查更新",
-        summary = if (checking) "正在向 GitHub 查询…" else "当前版本 ${BuildConfig.VERSION_NAME}",
+        title = stringResource(R.string.about_check_update),
+        summary = if (checking) stringResource(R.string.about_checking)
+        else stringResource(R.string.about_current_version, BuildConfig.VERSION_NAME),
         startAction = { LeadingIcon(AppIcons.refresh) },
         onClick = {
             if (checking) return@ArrowPreference
@@ -266,11 +330,17 @@ private fun CheckUpdateRow() {
                 checking = false
                 val rel = res.getOrNull()
                 if (rel == null) {
-                    AppSnackbar.show("检查更新失败：${res.exceptionOrNull()?.message ?: "网络异常"}")
+                    AppSnackbar.show(
+                        ctx.getString(
+                            R.string.about_update_failed,
+                            res.exceptionOrNull()?.message
+                                ?: ctx.getString(R.string.about_network_error)
+                        )
+                    )
                 } else if (com.eta.preciseclock.data.Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
                     AppSnackbar.show(
-                        "发现新版本 ${rel.tag}",
-                        actionLabel = "查看",
+                        ctx.getString(R.string.about_new_version, rel.tag),
+                        actionLabel = ctx.getString(R.string.about_view),
                         onAction = {
                             runCatching {
                                 ctx.startActivity(
@@ -283,51 +353,9 @@ private fun CheckUpdateRow() {
                         }
                     )
                 } else {
-                    AppSnackbar.show("已是最新版本（${rel.tag}）")
+                    AppSnackbar.show(ctx.getString(R.string.about_latest, rel.tag))
                 }
             }
         }
     )
-}
-
-/** Hero 图标：外圈主色辉光 + 一枚内嵌圆角底板，避免图标直接压在页面上显得过大。 */
-@Composable
-private fun HeroIcon() {
-    val scheme = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        modifier = Modifier
-            .size(116.dp)
-            .drawBehind {
-                val r = size.minDimension / 2f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            scheme.primary.copy(alpha = 0.18f),
-                            Color.Transparent
-                        ),
-                        radius = r
-                    ),
-                    radius = r
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(88.dp)
-                .clip(shape)
-                .background(scheme.surfaceContainer)
-                .border(1.dp, scheme.outline.copy(alpha = 0.5f), shape),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.app_icon),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(66.dp)
-            )
-        }
-    }
-
 }

@@ -8,13 +8,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import java.io.File
 import java.io.InputStream
 
-/** Open the system document picker, then copy and validate the selected font privately. */
-@Composable
-internal fun rememberFontPicker(prefs: Prefs, onMessage: (String) -> Unit): () -> Unit {
+/** 字体导入结果：ok 表示成功，message 为已本地化的提示文案。 */
+data class FontResult(val ok: Boolean, val message: String)
+
+/** Open the system document picker, then copy and validate the selected font privately. */@Composable
+internal fun rememberFontPicker(prefs: Prefs, onMessage: (FontResult) -> Unit): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onMessage(importClockFont(context, uri, prefs))
@@ -23,55 +26,57 @@ internal fun rememberFontPicker(prefs: Prefs, onMessage: (String) -> Unit): () -
         try {
             launcher.launch(arrayOf("font/ttf", "font/*", "application/octet-stream", "application/x-font-ttf", "application/x-font-opentype"))
         } catch (_: Exception) {
-            onMessage("无法打开字体选择器")
+            onMessage(FontResult(false, context.getString(R.string.font_msg_no_picker)))
         }
     }
 }
 
 /** Import a pasted local path or content/file URI. SAF selection is preferred on scoped-storage devices. */
-internal fun importClockFontFromPath(context: Context, rawPath: String, prefs: Prefs): String {
+internal fun importClockFontFromPath(context: Context, rawPath: String, prefs: Prefs): FontResult {
     val value = rawPath.trim()
-    if (value.isBlank()) return "请粘贴字体文件路径，或使用“选择字体文件”"
+    if (value.isBlank()) return FontResult(false, context.getString(R.string.font_msg_blank))
     return try {
         val uri = runCatching { Uri.parse(value) }.getOrNull()
         if (uri != null && uri.scheme == "content") {
             val name = displayName(context, uri) ?: uri.lastPathSegment ?: "font.ttf"
-            val stream = context.contentResolver.openInputStream(uri) ?: return "无法读取该 URI，请重新选择字体文件"
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: return FontResult(false, context.getString(R.string.font_msg_uri_unreadable))
             stream.use { installFont(context, name, it, prefs) }
         } else {
             val file = if (uri?.scheme == "file") File(uri.path ?: "") else File(value.removePrefix("file://"))
-            if (!file.isFile || !file.canRead()) return "路径不可读；Android 上请优先使用“选择字体文件”"
+            if (!file.isFile || !file.canRead()) return FontResult(false, context.getString(R.string.font_msg_path_unreadable))
             file.inputStream().use { installFont(context, file.name, it, prefs) }
         }
     } catch (_: Exception) {
-        "字体导入失败或文件无效，原字体未更改"
+        FontResult(false, context.getString(R.string.font_msg_invalid))
     }
 }
 
-internal fun importClockFont(context: Context, uri: Uri, prefs: Prefs): String {
+internal fun importClockFont(context: Context, uri: Uri, prefs: Prefs): FontResult {
     return try {
         val name = displayName(context, uri) ?: uri.lastPathSegment ?: "font.ttf"
-        val stream = context.contentResolver.openInputStream(uri) ?: return "无法读取所选字体"
+        val stream = context.contentResolver.openInputStream(uri)
+            ?: return FontResult(false, context.getString(R.string.font_msg_selected_unreadable))
         stream.use { installFont(context, name, it, prefs) }
     } catch (_: Exception) {
-        "字体导入失败或文件无效，原字体未更改"
+        FontResult(false, context.getString(R.string.font_msg_invalid))
     }
 }
 
-private fun installFont(context: Context, originalName: String, input: InputStream, prefs: Prefs): String {
+private fun installFont(context: Context, originalName: String, input: InputStream, prefs: Prefs): FontResult {
     val safeName = originalName.substringAfterLast('/').substringAfterLast(':')
         .replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(100).ifBlank { "font.ttf" }
     if (!safeName.endsWith(".ttf", true) && !safeName.endsWith(".otf", true)) {
-        return "请选择 .ttf 或 .otf 字体文件"
+        return FontResult(false, context.getString(R.string.font_msg_need_file))
     }
     val dir = File(context.filesDir, "fonts")
-    if (!dir.exists() && !dir.mkdirs()) return "无法创建字体目录"
+    if (!dir.exists() && !dir.mkdirs()) return FontResult(false, context.getString(R.string.font_msg_dir_fail))
     val temp = File(dir, "clock_import_${System.currentTimeMillis()}.tmp")
     val dest = File(dir, "clock_custom_$safeName")
     try {
         temp.outputStream().use { output -> input.copyTo(output) }
         Typeface.createFromFile(temp) // validate before replacing current selection
-        if (dest.exists() && !dest.delete()) return "无法替换同名字体文件"
+        if (dest.exists() && !dest.delete()) return FontResult(false, context.getString(R.string.font_msg_replace_fail))
         if (!temp.renameTo(dest)) {
             temp.copyTo(dest, overwrite = true)
             temp.delete()
@@ -79,10 +84,10 @@ private fun installFont(context: Context, originalName: String, input: InputStre
         Typeface.createFromFile(dest)
         prefs.customFontFile = dest.name
         prefs.clockFont = "custom"
-        return "字体已导入并应用：$safeName"
+        return FontResult(true, context.getString(R.string.font_msg_success, safeName))
     } catch (_: Exception) {
         temp.delete()
-        return "字体导入失败或文件无效，原字体未更改"
+        return FontResult(false, context.getString(R.string.font_msg_invalid))
     }
 }
 

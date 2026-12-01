@@ -16,44 +16,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
+import com.eta.preciseclock.R
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Months
-import top.yukonga.miuix.kmp.icon.extended.ScreenMirroring
-import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 底栏目的地。图标统一用 Regular 字重，与 HyperOS 观感一致 */
-data class NavItem(val label: String, val icon: ImageVector)
+/** 底栏目的地。图标在渲染时按当前图标集懒解析，切换图标集后随重建刷新 */
+data class NavItem(@StringRes val labelRes: Int, val icon: () -> ImageVector)
 
 val MainNav = listOf(
-    NavItem("时间", AppIcons.clock),
-    NavItem("显示", AppIcons.appWindow),
-    NavItem("设置", AppIcons.settings),
-    NavItem("关于", AppIcons.info)
+    NavItem(R.string.nav_time) { AppIcons.clock },
+    NavItem(R.string.nav_display) { AppIcons.appWindow },
+    NavItem(R.string.nav_settings) { AppIcons.settings },
+    NavItem(R.string.nav_about) { AppIcons.info }
 )
 
 
-/** 背景样式（prefs.wallpaper）的可选值 */
-val WALLPAPERS = listOf("跟随主题", "浅灰", "深灰", "渐变")
-
-fun wallpaperKey(label: String): String = when (label) {
-    "浅灰" -> "gray"
-    "深灰" -> "dark"
-    "渐变" -> "gradient"
-    else -> "theme"
-}
-
-fun wallpaperLabel(key: String): String = when (key) {
-    "gray" -> "浅灰"
-    "dark" -> "深灰"
-    "gradient" -> "渐变"
-    else -> "跟随主题"
-}
+/** 背景样式（prefs.wallpaper）的内部键；显示名由资源按顺序映射 */
+internal val WALLPAPER_KEYS = listOf("theme", "gray", "dark", "gradient")
 
 /**
  * 页面唯一的纵向滚动容器。

@@ -369,12 +369,21 @@ object Clock {
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
         }
 
-        // NTP 源：UDP 直接对表，采样 3 次取延迟最小的一次
+        // NTP 源：UDP 直接对表，采样 3 次取延迟最小的一次；主源全失败再依次试备用 NTP
         if (endpoint.ntpHost != null) {
             var best: Pair<Long, Long>? = null
+            var fallbackHost: String? = null
             repeat(3) {
                 val r = Sntp.query(endpoint.ntpHost)
-                if (r != null && (best == null || r.second < best!!.second)) best = r
+                if (r != null && (best == null || r.second < (best?.second ?: Long.MAX_VALUE))) best = r
+            }
+            if (best == null) {
+                val backups = listOf("ntp.aliyun.com", "ntp.tencent.com", "ntp.ntsc.ac.cn")
+                    .filter { it != endpoint.ntpHost }
+                for (h in backups) {
+                    val r = Sntp.query(h)
+                    if (r != null) { best = r; fallbackHost = h; break }
+                }
             }
             val hit = best
             if (hit == null) {
@@ -394,7 +403,8 @@ object Clock {
             lastError = ""
             save()
             bump()
-            return@withContext SyncResult(true, hit.first, hit.second, endpoint.label, "")
+            val note = if (fallbackHost != null) "备用 $fallbackHost" else ""
+            return@withContext SyncResult(true, hit.first, hit.second, endpoint.label, note)
         }
 
         var bestOffset = 0L
@@ -402,8 +412,9 @@ object Clock {
         var found = false
         var error = ""
 
-        repeat(3) {
-            try {
+        // 单次 HTTP 采样：成功就更新最优结果，失败返回异常信息。
+        fun attempt(): String? {
+            return try {
                 val t0 = System.currentTimeMillis()
 
                 val conn = (URL(endpoint.url).openConnection() as HttpURLConnection).apply {
@@ -436,9 +447,18 @@ object Clock {
                     bestOffset = offset
                     found = true
                 }
+                null
             } catch (e: Exception) {
-                error = e.message ?: e.javaClass.simpleName
+                e.message ?: e.javaClass.simpleName
             }
+        }
+
+        repeat(3) { attempt()?.let { error = it } }
+
+        // 三轮都没成功：稍等片刻再补一次重试，排除瞬时网络抖动。
+        if (!found) {
+            kotlinx.coroutines.delay(800)
+            attempt()?.let { error = it }
         }
 
         if (!found) {

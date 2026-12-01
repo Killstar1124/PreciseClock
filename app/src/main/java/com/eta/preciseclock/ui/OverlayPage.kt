@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -24,55 +26,66 @@ fun OverlayPage(
     scrollBehavior: ScrollBehavior
 ) {
     var showFormatDialog by remember { mutableStateOf(false) }
+    val tWindow = stringResource(R.string.group_window)
+    val tIsland = stringResource(R.string.group_island)
+    val tContent = stringResource(R.string.group_content)
+    val tScreen = stringResource(R.string.group_screen)
+    val fmtPresets = listOf(
+        stringResource(R.string.fmt_preset_hms) to "HH:mm:ss",
+        stringResource(R.string.fmt_preset_ms) to "HH:mm:ss.SSS",
+        stringResource(R.string.fmt_preset_12h) to "hh:mm:ss a",
+        stringResource(R.string.fmt_preset_hm) to "HH:mm",
+        stringResource(R.string.fmt_preset_date) to "yyyy-MM-dd HH:mm:ss"
+    )
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupTitle("悬浮窗")
+        groupTitle(tWindow)
         groupCard {
             ArrowPreference(
-                title = "悬浮窗",
-                summary = "浮在其它应用上面，可拖动、可锁定位置",
+                title = stringResource(R.string.route_overlay_window),
+                summary = stringResource(R.string.overlay_window_summary),
                 startAction = { LeadingIcon(AppIcons.appWindow) },
                 onClick = onOpenWindow
             )
         }
 
-        groupTitle("超级岛")
+        groupTitle(tIsland)
         groupCard {
             ArrowPreference(
-                title = "超级岛",
-                summary = "离开本应用后，把时间挂到状态栏的岛上",
+                title = stringResource(R.string.route_island),
+                summary = stringResource(R.string.overlay_island_summary),
                 startAction = { LeadingIcon(AppIcons.timer) },
                 onClick = onOpenIsland
             )
         }
 
-        groupTitle("显示内容")
+        groupTitle(tContent)
         groupCard {
             ArrowPreference(
-                title = "时间格式",
-                summary = "当前 ${prefs.format} · 超级岛只显示到秒",
+                title = stringResource(R.string.overlay_format_title),
+                summary = stringResource(R.string.overlay_format_summary, prefs.format),
                 startAction = { LeadingIcon(AppIcons.calendarClock) },
                 onClick = { showFormatDialog = true }
             )
             SwitchPreference(
-                title = "显示时间源",
-                summary = "在时间下方标出正在用的源",
+                title = stringResource(R.string.overlay_show_source_title),
+                summary = stringResource(R.string.overlay_show_source_summary),
                 checked = prefs.showSourceName,
                 onCheckedChange = { prefs.showSourceName = it }
             )
             SwitchPreference(
-                title = "显示网络延迟",
-                summary = "在时间下方标出本次往返延迟",
+                title = stringResource(R.string.overlay_show_rtt_title),
+                summary = stringResource(R.string.overlay_show_rtt_summary),
                 checked = prefs.showRtt,
                 onCheckedChange = { prefs.showRtt = it }
             )
         }
 
-        groupTitle("屏幕")
+        groupTitle(tScreen)
         groupCard {
             SwitchPreference(
-                title = "保持常亮",
-                summary = "显示期间不让屏幕自动熄灭",
+                title = stringResource(R.string.overlay_keep_on_title),
+                summary = stringResource(R.string.overlay_keep_on_summary),
                 checked = prefs.keepScreenOn,
                 onCheckedChange = { prefs.keepScreenOn = it }
             )
@@ -81,10 +94,11 @@ fun OverlayPage(
 
     if (showFormatDialog) {
         InputDialog(
-            title = "时间格式",
+            title = stringResource(R.string.overlay_format_title),
             initial = prefs.format,
             label = "HH:mm:ss.SSS",
-            summary = "用 SimpleDateFormat 语法，例如 HH:mm:ss.SSS。超级岛会自动省略毫秒。",
+            summary = stringResource(R.string.fmt_summary),
+            presets = fmtPresets,
             onDismiss = { showFormatDialog = false },
             onConfirm = { text ->
                 prefs.format = text.ifBlank { "HH:mm:ss.SSS" }

@@ -6,9 +6,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 /** Shared, bounded font choices; unknown imported values safely fall back to system/normal. */
 internal val CLOCK_FONT_IDS = listOf("system", "sans", "serif", "mono", "custom")
-internal val CLOCK_FONT_LABELS = listOf("系统默认", "无衬线", "衬线", "等宽", "自定义字体")
 internal val CLOCK_WEIGHT_IDS = listOf("normal", "medium", "bold")
-internal val CLOCK_WEIGHT_LABELS = listOf("常规", "中等", "粗体")
 
 internal fun clockComposeFamily(id: String, prefs: com.eta.preciseclock.data.Prefs? = null, context: android.content.Context? = null): FontFamily {
     if (id == "custom" && prefs != null && context != null) {

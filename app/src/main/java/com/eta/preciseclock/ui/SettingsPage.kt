@@ -6,8 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -18,6 +19,9 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val LANG_KEYS = listOf("", "zh", "en")
+private val ICON_PACK_KEYS = listOf("symbol", "lucide", "tabler", "heroicons")
+
 /**
  * 设置页：主题、配色、底栏、顶栏、缩放、备份都直接在这里调，
  * 不再套一层「主题」二级页（省掉一次多余的跳转）。
@@ -27,37 +31,86 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SettingsPage(
     prefs: Prefs,
     onOpenBackup: () -> Unit,
+    onLanguageChanged: () -> Unit,
+    onPackChanged: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
+    val themeLabels = listOf(
+        stringResource(R.string.theme_system),
+        stringResource(R.string.theme_light),
+        stringResource(R.string.theme_dark)
+    )
+    val languageLabels = listOf(
+        stringResource(R.string.language_system),
+        stringResource(R.string.language_zh),
+        stringResource(R.string.language_en)
+    )
+    val iconPackLabels = listOf(
+        stringResource(R.string.icon_pack_symbol),
+        stringResource(R.string.icon_pack_lucide),
+        stringResource(R.string.icon_pack_tabler),
+        stringResource(R.string.icon_pack_heroicons)
+    )
+    val wallpaperLabels = listOf(
+        stringResource(R.string.wallpaper_theme),
+        stringResource(R.string.wallpaper_gray),
+        stringResource(R.string.wallpaper_dark),
+        stringResource(R.string.wallpaper_gradient)
+    )
+    val tAppearance = stringResource(R.string.group_appearance)
+    val tBar = stringResource(R.string.group_bar)
+    val tData = stringResource(R.string.group_data)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupTitle("外观")
+        groupTitle(tAppearance)
         groupCard {
             OverlayDropdownPreference(
-                title = "主题",
-                summary = "浅色 / 深色 / 跟随系统",
+                title = stringResource(R.string.settings_theme_title),
+                summary = stringResource(R.string.settings_theme_summary),
                 startAction = { LeadingIcon(AppIcons.sun) },
-                items = THEME_MODES,
+                items = themeLabels,
                 selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.themeMode = THEME_KEYS[it] }
             )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.language_title),
+                summary = stringResource(R.string.language_summary),
+                startAction = { LeadingIcon(AppIcons.settings) },
+                items = languageLabels,
+                selectedIndex = LANG_KEYS.indexOf(prefs.appLang).coerceAtLeast(0),
+                onSelectedIndexChange = {
+                    prefs.appLang = LANG_KEYS[it]
+                    onLanguageChanged()
+                }
+            )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.icon_pack_title),
+                summary = stringResource(R.string.icon_pack_summary),
+                startAction = { LeadingIcon(AppIcons.layout) },
+                items = iconPackLabels,
+                selectedIndex = ICON_PACK_KEYS.indexOf(prefs.iconPack).coerceAtLeast(0),
+                onSelectedIndexChange = {
+                    prefs.iconPack = ICON_PACK_KEYS[it]
+                    onPackChanged()
+                }
+            )
             SwitchPreference(
-                title = "取色主题",
-                summary = "用壁纸里的颜色生成界面配色",
+                title = stringResource(R.string.settings_mount_title),
+                summary = stringResource(R.string.settings_mount_summary),
                 checked = prefs.monet,
                 startAction = { LeadingIcon(AppIcons.palette) },
                 onCheckedChange = { prefs.monet = it }
             )
             OverlayDropdownPreference(
-                title = "页面背景样式",
-                summary = "只改应用里的页面底色，不影响悬浮窗",
+                title = stringResource(R.string.settings_wallpaper_title),
+                summary = stringResource(R.string.settings_wallpaper_summary),
                 startAction = { LeadingIcon(AppIcons.image) },
-                items = WALLPAPERS,
-                selectedIndex = WALLPAPERS.indexOf(wallpaperLabel(prefs.wallpaper)).coerceAtLeast(0),
-                onSelectedIndexChange = { prefs.wallpaper = wallpaperKey(WALLPAPERS[it]) }
+                items = wallpaperLabels,
+                selectedIndex = WALLPAPER_KEYS.indexOf(prefs.wallpaper).coerceAtLeast(0),
+                onSelectedIndexChange = { prefs.wallpaper = WALLPAPER_KEYS[it] }
             )
             val scaleIdx = scaleIndexOf(prefs.uiScale)
             SliderPreference(
@@ -66,8 +119,8 @@ fun SettingsPage(
                     val i = v.roundToInt().coerceIn(0, UI_SCALES.lastIndex)
                     prefs.uiScale = UI_SCALES[i].first
                 },
-                title = "界面缩放",
-                summary = "觉得太大可以调小，1 格 5%",
+                title = stringResource(R.string.settings_scale_title),
+                summary = stringResource(R.string.settings_scale_summary),
                 valueText = "${(UI_SCALES[scaleIdx].first * 100).roundToInt()}%",
                 startAction = { LeadingIcon(AppIcons.zoomOut) },
                 valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
@@ -77,11 +130,11 @@ fun SettingsPage(
             )
         }
 
-        groupTitle("顶栏与底栏")
+        groupTitle(tBar)
         groupCard {
             SwitchPreference(
-                title = "悬浮底栏",
-                summary = "底栏浮在内容上方，带玻璃质感",
+                title = stringResource(R.string.settings_floating_bar_title),
+                summary = stringResource(R.string.settings_floating_bar_summary),
                 checked = prefs.floatingBar,
                 startAction = { LeadingIcon(AppIcons.layout) },
                 onCheckedChange = { prefs.floatingBar = it }
@@ -109,27 +162,27 @@ fun SettingsPage(
                 )
             ) {
                 SwitchPreference(
-                    title = "液态玻璃",
-                    summary = "底栏的液态玻璃折射效果",
+                    title = stringResource(R.string.settings_glass_title),
+                    summary = stringResource(R.string.settings_glass_summary),
                     checked = prefs.glassBar,
                     startAction = { LeadingIcon(AppIcons.layers) },
                     onCheckedChange = { prefs.glassBar = it }
                 )
             }
             SwitchPreference(
-                title = "模糊效果",
-                summary = "顶栏和底栏的毛玻璃，关掉后两处都变成实心底色",
+                title = stringResource(R.string.settings_blur_title),
+                summary = stringResource(R.string.settings_blur_summary),
                 checked = prefs.blurEnabled,
                 startAction = { LeadingIcon(AppIcons.blinds) },
                 onCheckedChange = { prefs.blurEnabled = it }
             )
         }
 
-        groupTitle("数据")
+        groupTitle(tData)
         groupCard {
             ArrowPreference(
-                title = "备份与恢复",
-                summary = "导出成一段文本，或从文本恢复",
+                title = stringResource(R.string.route_backup),
+                summary = stringResource(R.string.settings_backup_summary),
                 startAction = { LeadingIcon(AppIcons.database) },
                 onClick = onOpenBackup
             )
@@ -137,19 +190,20 @@ fun SettingsPage(
 
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+                val themeLabelRes = when (prefs.themeMode) {
+                    "light" -> R.string.theme_light
+                    "dark" -> R.string.theme_dark
+                    else -> R.string.theme_system
+                }
                 Text(
-                    text = "当前主题：${themeLabel(prefs.themeMode)}" +
-                        if (prefs.monet) " · Monet" else "",
+                    text = stringResource(
+                        R.string.settings_current_theme,
+                        stringResource(themeLabelRes)
+                    ) + if (prefs.monet) " · Mount" else "",
                     style = styles.footnote1,
                     color = scheme.onSurfaceVariantSummary
                 )
             }
         }
     }
-}
-
-internal fun themeLabel(mode: String): String = when (mode) {
-    "light" -> "浅色"
-    "dark" -> "深色"
-    else -> "跟随系统"
 }

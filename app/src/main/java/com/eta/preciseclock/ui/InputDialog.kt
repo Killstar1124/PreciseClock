@@ -9,16 +9,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.eta.preciseclock.R
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -39,14 +46,18 @@ fun InputDialog(
     onDismiss: () -> Unit,
     singleLine: Boolean = true,
     summary: String? = null,
-    confirmText: String = "保存",
-    errorText: String = "内容格式不正确",
+    confirmText: String? = null,
+    errorText: String? = null,
+    /** 快捷预设：标签 -> 填入的内容；点击即套用到输入框 */
+    presets: List<Pair<String, String>> = emptyList(),
     onConfirm: (String) -> Boolean
 ) {
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val state = rememberTextFieldState(initialText = initial)
+    val confirmLabel = confirmText ?: stringResource(R.string.common_save)
+    val errorLabel = errorText ?: stringResource(R.string.input_invalid)
 
     OverlayDialog(
         show = true,
@@ -76,6 +87,28 @@ fun InputDialog(
                 else TextFieldLineLimits.MultiLine(),
                 modifier = Modifier.fillMaxWidth()
             )
+            if (presets.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    presets.forEach { (name, pattern) ->
+                        Text(
+                            text = name,
+                            style = styles.footnote2,
+                            color = scheme.onSurfaceVariantSummary,
+                            modifier = Modifier
+                                .border(1.dp, scheme.outline, RoundedCornerShape(50))
+                                .clickable {
+                                    state.edit { replace(0, length, pattern) }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -85,20 +118,20 @@ fun InputDialog(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_cancel))
                 }
                 Button(
                     onClick = {
                         if (onConfirm(state.text.toString())) {
                             onDismiss()
                         } else {
-                            toast(ctx, errorText)
+                            toast(ctx, errorLabel)
                         }
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(confirmText)
+                    Text(confirmLabel)
                 }
             }
         }

@@ -12,129 +12,162 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.OverlayController
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 
 internal val BG_PRESETS = listOf(
-    "深灰" to Color(0xCC1F1F1F),
-    "纯黑" to Color(0xCC000000),
-    "白色" to Color(0xE6FFFFFF),
-    "蓝色" to Color(0xCC3B7DF5),
-    "绿色" to Color(0xCC32D74B)
+    Color(0xCC1F1F1F),
+    Color(0xCC000000),
+    Color(0xE6FFFFFF),
+    Color(0xCC3B7DF5),
+    Color(0xCC32D74B)
 )
 
 internal val FG_PRESETS = listOf(
-    "白色" to Color(0xFFFFFFFF),
-    "黑色" to Color(0xFF000000),
-    "蓝色" to Color(0xFF3B7DF5),
-    "橙色" to Color(0xFFFF9F0A),
-    "绿色" to Color(0xFF32D74B)
+    Color(0xFFFFFFFF),
+    Color(0xFF000000),
+    Color(0xFF3B7DF5),
+    Color(0xFFFF9F0A),
+    Color(0xFF32D74B)
 )
+
+private val STYLE_KEYS = listOf("pill", "glass", "dot")
 
 @Composable
 fun OverlayAppearancePage(
     prefs: Prefs,
-    fontMessage: String = "",
+    fontMessage: FontResult? = null,
     onPickFont: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
     var showFontSheet by remember { mutableStateOf(false) }
-    var fontSheetMessage by remember { mutableStateOf("") }
+    var fontSheetMessage by remember { mutableStateOf<FontResult?>(null) }
+    val tStyle = stringResource(R.string.group_style)
+    val tFont = stringResource(R.string.group_font)
+    val styleLabels = listOf(
+        stringResource(R.string.overlay_style_pill),
+        stringResource(R.string.overlay_style_glass),
+        stringResource(R.string.overlay_style_dot)
+    )
+    val bgLabels = listOf(
+        stringResource(R.string.color_dark_gray),
+        stringResource(R.string.color_black),
+        stringResource(R.string.color_white),
+        stringResource(R.string.color_blue),
+        stringResource(R.string.color_green)
+    )
+    val fgLabels = listOf(
+        stringResource(R.string.color_white),
+        stringResource(R.string.color_black),
+        stringResource(R.string.color_blue),
+        stringResource(R.string.color_orange),
+        stringResource(R.string.color_green)
+    )
+    val fontLabelsAll = listOf(
+        stringResource(R.string.font_system),
+        stringResource(R.string.font_sans),
+        stringResource(R.string.font_serif),
+        stringResource(R.string.font_mono),
+        stringResource(R.string.font_custom)
+    )
+    val weightLabels = listOf(
+        stringResource(R.string.weight_normal),
+        stringResource(R.string.weight_medium),
+        stringResource(R.string.weight_bold)
+    )
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupTitle("样式")
+        groupTitle(tStyle)
         groupCard {
             OverlayDropdownPreference(
-                title = "悬浮窗样式",
+                title = stringResource(R.string.appearance_style_title),
                 summary = when (prefs.overlayStyle) {
-                    "pill" -> "透明穿透胶囊：不挡点击，只有时间和一圈淡边"
-                    "dot" -> "点阵数字：5×7 点阵，毫秒单独缩排"
-                    else -> "深色玻璃胶囊：白字胶囊，可拖动"
+                    "pill" -> stringResource(R.string.appearance_style_pill_summary)
+                    "dot" -> stringResource(R.string.appearance_style_dot_summary)
+                    else -> stringResource(R.string.appearance_style_glass_summary)
                 },
                 startAction = { LeadingIcon(AppIcons.layout) },
-                items = listOf("透明穿透胶囊", "深色玻璃胶囊", "点阵数字"),
+                items = styleLabels,
                 selectedIndex = when (prefs.overlayStyle) {
                     "pill" -> 0
                     "dot" -> 2
                     else -> 1
                 },
                 onSelectedIndexChange = { i ->
-                    prefs.overlayStyle = listOf("pill", "glass", "dot")[i]
+                    prefs.overlayStyle = STYLE_KEYS[i]
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
             OverlayDropdownPreference(
-                title = "背景颜色",
-                summary = "三种样式共用：胶囊底色与透明度",
+                title = stringResource(R.string.appearance_bg_title),
+                summary = stringResource(R.string.appearance_bg_summary),
                 startAction = { LeadingIcon(AppIcons.paintBucket) },
-                items = BG_PRESETS.map { it.first },
-                selectedIndex = BG_PRESETS.indexOfFirst { it.second.toArgb() == prefs.bgColor }
+                items = bgLabels,
+                selectedIndex = BG_PRESETS.indexOfFirst { it.toArgb() == prefs.bgColor }
                     .coerceAtLeast(0),
                 onSelectedIndexChange = {
-                    prefs.bgColor = BG_PRESETS[it].second.toArgb()
+                    prefs.bgColor = BG_PRESETS[it].toArgb()
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
             OverlayDropdownPreference(
-                title = "文字颜色",
-                summary = "时间文字与点阵点的颜色",
+                title = stringResource(R.string.appearance_fg_title),
+                summary = stringResource(R.string.appearance_fg_summary),
                 startAction = { LeadingIcon(AppIcons.type) },
-                items = FG_PRESETS.map { it.first },
-                selectedIndex = FG_PRESETS.indexOfFirst { it.second.toArgb() == prefs.textColor }
+                items = fgLabels,
+                selectedIndex = FG_PRESETS.indexOfFirst { it.toArgb() == prefs.textColor }
                     .coerceAtLeast(0),
                 onSelectedIndexChange = {
-                    prefs.textColor = FG_PRESETS[it].second.toArgb()
+                    prefs.textColor = FG_PRESETS[it].toArgb()
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
         }
 
-        groupTitle("字体")
+        groupTitle(tFont)
         groupCard {
             SliderPreference(
                 value = prefs.fontSize.toFloat(),
                 onValueChange = { prefs.fontSize = it.toInt() },
-                title = "文字大小",
-                summary = "只影响悬浮窗，超级岛的排版由系统决定",
+                title = stringResource(R.string.appearance_size_title),
+                summary = stringResource(R.string.appearance_size_summary),
                 valueText = "${prefs.fontSize}sp",
                 startAction = { LeadingIcon(AppIcons.textScale) },
                 valueRange = 12f..40f,
                 steps = 27
             )
             val fontIds = if (prefs.customFontFile.isNotBlank()) CLOCK_FONT_IDS else CLOCK_FONT_IDS.take(4)
-            val fontLabels = if (prefs.customFontFile.isNotBlank()) CLOCK_FONT_LABELS else CLOCK_FONT_LABELS.take(4)
+            val fontLabels = if (prefs.customFontFile.isNotBlank()) fontLabelsAll else fontLabelsAll.take(4)
             OverlayDropdownPreference(
-                title = "字体类型",
+                title = stringResource(R.string.appearance_font_title),
                 summary = if (prefs.clockFont == "custom" && prefs.customFontFile.isNotBlank()) {
-                    "当前自定义字体：${prefs.customFontFile.removePrefix("clock_custom_")}"
-                } else "与首页时钟同步：系统默认、无衬线、衬线或等宽",
+                    stringResource(R.string.appearance_font_custom, prefs.customFontFile.removePrefix("clock_custom_"))
+                } else stringResource(R.string.appearance_font_sync),
                 startAction = { LeadingIcon(AppIcons.type) },
                 items = fontLabels,
                 selectedIndex = fontIds.indexOf(prefs.clockFont).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.clockFont = fontIds.getOrElse(it) { "system" } }
             )
             OverlayDropdownPreference(
-                title = "字体粗细",
-                summary = "与首页时钟同步",
+                title = stringResource(R.string.appearance_weight_title),
+                summary = stringResource(R.string.appearance_weight_summary),
                 startAction = { LeadingIcon(AppIcons.bold) },
-                items = CLOCK_WEIGHT_LABELS,
+                items = weightLabels,
                 selectedIndex = CLOCK_WEIGHT_IDS.indexOf(prefs.clockWeight).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.clockWeight = CLOCK_WEIGHT_IDS.getOrElse(it) { "normal" } }
             )
             ArrowPreference(
-                title = "导入字体",
-                summary = if (prefs.customFontFile.isBlank()) "粘贴字体路径或选择 TTF/OTF 文件"
-                else "已导入：${prefs.customFontFile.removePrefix("clock_custom_")} · 点击更换",
+                title = stringResource(R.string.appearance_import_title),
+                summary = if (prefs.customFontFile.isBlank()) stringResource(R.string.appearance_import_blank)
+                else stringResource(R.string.appearance_import_done, prefs.customFontFile.removePrefix("clock_custom_")),
                 startAction = { LeadingIcon(AppIcons.fileDown) },
                 onClick = { showFontSheet = true }
             )
@@ -144,15 +177,15 @@ fun OverlayAppearancePage(
     FontImportDialog(
         show = showFontSheet,
         prefs = prefs,
-        message = fontSheetMessage.ifBlank { fontMessage },
+        message = fontSheetMessage ?: fontMessage,
         onBrowse = onPickFont,
         onImported = {
-            fontSheetMessage = "字体已导入"
             showFontSheet = false
+            fontSheetMessage = null
         },
         onDismiss = {
             showFontSheet = false
-            fontSheetMessage = ""
+            fontSheetMessage = null
         }
     )
 }

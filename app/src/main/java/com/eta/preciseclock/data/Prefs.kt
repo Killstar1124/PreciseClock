@@ -97,6 +97,16 @@ class Prefs private constructor(ctx: Context) {
         get() = s("theme_mode", "system")
         set(v) = put("theme_mode", v)
 
+    /** 应用内语言："" 跟随系统 / "zh" / "en" */
+    var appLang: String
+        get() = s("app_lang", "")
+        set(v) = put("app_lang", v)
+
+    /** 图标集：symbol（miuix 内置）/ lucide / tabler / heroicons */
+    var iconPack: String
+        get() = s("icon_pack", "symbol").takeIf { it in ICON_PACKS } ?: "symbol"
+        set(v) = put("icon_pack", v.takeIf { it in ICON_PACKS } ?: "symbol")
+
     /** 是否使用取色（Monet） */
     var monet: Boolean
         get() = b("monet", false)
@@ -298,6 +308,11 @@ class Prefs private constructor(ctx: Context) {
         get() = b("hide_recents", false)
         set(v) = put("hide_recents", v)
 
+    // 冷启动是否自动检查一次正式版本（关于页手动检查不受此开关影响）
+    var autoCheckUpdate: Boolean
+        get() = b("auto_check_update", true)
+        set(v) = put("auto_check_update", v)
+
     fun resetAll() {
         cache.clear()
         sp.edit().clear().apply()
@@ -313,6 +328,8 @@ class Prefs private constructor(ctx: Context) {
         "schema" to SCHEMA,
         "app_version" to com.eta.preciseclock.BuildConfig.VERSION_NAME,
         "theme_mode" to themeMode,
+        "app_lang" to appLang,
+        "icon_pack" to iconPack,
         "monet" to monet,
         "ui_scale" to uiScale,
         "floating_bar" to floatingBar,
@@ -347,6 +364,7 @@ class Prefs private constructor(ctx: Context) {
         "custom_offset" to customOffsetMs,
         "haptic" to haptic,
         "hide_recents" to hideFromRecents,
+        "auto_check_update" to autoCheckUpdate,
         "island_icon" to islandIcon,
         "island_icon_path" to islandIconPath,
         "island_content_on" to islandContentOn,
@@ -356,6 +374,8 @@ class Prefs private constructor(ctx: Context) {
 
     fun import(map: Map<String, Any?>) {
         map["theme_mode"]?.let { themeMode = it.toString() }
+        map["app_lang"]?.let { appLang = it.toString() }
+        map["icon_pack"]?.let { iconPack = it.toString() }
         (map["monet"] as? Boolean)?.let { monet = it }
         (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat() }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
@@ -395,6 +415,7 @@ class Prefs private constructor(ctx: Context) {
         (map["custom_offset"] as? Number)?.let { customOffsetMs = it.toInt() }
         (map["haptic"] as? Boolean)?.let { haptic = it }
         (map["hide_recents"] as? Boolean)?.let { hideFromRecents = it }
+        (map["auto_check_update"] as? Boolean)?.let { autoCheckUpdate = it }
         map["island_icon"]?.let { islandIcon = it.toString() }
         map["island_icon_path"]?.let { islandIconPath = it.toString() }
         (map["island_content_on"] as? Boolean)?.let { islandContentOn = it }
@@ -406,6 +427,8 @@ class Prefs private constructor(ctx: Context) {
     companion object {
         /** 备份格式版本：2 起带 schema 字段 */
         const val SCHEMA = 2
+
+        val ICON_PACKS = setOf("symbol", "lucide", "tabler", "heroicons")
 
         @Volatile
         private var instance: Prefs? = null
