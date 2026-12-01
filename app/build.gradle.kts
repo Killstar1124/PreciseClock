@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 125
-        versionName = "1.25"
+        versionCode = 126
+        versionName = "1.26"
     }
 
     signingConfigs {

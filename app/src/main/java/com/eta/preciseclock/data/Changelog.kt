@@ -31,6 +31,34 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.26", "2026-12-02", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "应用内语言切换：跟随系统 / 中文 / English"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "图标风格可切换：内置 Symbol 之外，新增 Lucide、Tabler、Heroicons 三套线性图标集"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "关于页 GitHub、捐赠弹窗微信 / 支付宝改用 simple-icons 官方品牌标"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复关于页 Hero 图标偶发上移压住大标题的问题"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "更新日志按「新增 / 修复 / 优化 / 变更 / 移除」分类展示，并标注发布日期"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "捐赠入口支持直接跳转微信 / 支付宝链接，无法唤起时复制到剪贴板"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.25", "2026-12-01", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
