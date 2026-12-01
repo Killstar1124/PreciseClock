@@ -537,6 +537,8 @@ private fun backgroundBrush(
     else -> Brush.verticalGradient(listOf(surface, surface))
 }
 private val CHANGELOG = listOf(
+    "1.25",
+    "· 检查更新遇到 GitHub 接口限流（403）时自动改走网页查询，不再直接报错",
     "1.24",
     "· 超级岛的图标与自定义内容样式并回「超级岛」二级页，不再单独进三级页面",
     "1.23",
