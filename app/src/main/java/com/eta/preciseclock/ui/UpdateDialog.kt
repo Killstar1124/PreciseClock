@@ -2,7 +2,9 @@ package com.eta.preciseclock.ui
 
 // 启动自动检查 / 手动检查到新版本后弹出的更新对话框（模态）。
 // 沿用 miuix 0.9.5-rc03 的 OverlayDialog 规范：标题 + 摘要 + 可滚动正文 + 双按钮，
-// 与输入弹窗、字体导入弹窗同一套样式；不做下载安装，只跳到 Release 页由用户自己装。
+// 与输入弹窗、字体导入弹窗同一套样式。
+// 拿到 APK 直链时，点「下载并安装」再弹一个独立的下载进度弹窗（仅进度条 + 取消 / 下载中）；
+// 网页/镜像兜底拿不到直链时退回跳发布页。
 
 import android.content.Intent
 import android.net.Uri
@@ -18,9 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,11 +34,23 @@ import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.BuildConfig
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Updater
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.File
+
+/** 下载状态机：空闲 → 下载中 → 就绪（可安装）/ 失败（可重试）。 */
+private sealed interface DlState {
+    data object Idle : DlState
+    data class Downloading(val percent: Int) : DlState
+    data class Ready(val file: File) : DlState
+    data object Failed : DlState
+}
 
 @Composable
 fun UpdateDialog(
@@ -44,6 +60,7 @@ fun UpdateDialog(
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
+    val scope = rememberCoroutineScope()
 
     // 退场动画播放期间内容必须还留在组合树里，所以组件常驻、只把 show 交给 OverlayDialog；
     // 记住最近一次非空的 release，show 关掉后仍用它渲染，避免像以前那样整块被移除导致没有退场。
@@ -51,28 +68,89 @@ fun UpdateDialog(
     release?.let { lastRelease = it }
     val shown = release ?: lastRelease ?: return
 
+    var dlState by remember { mutableStateOf<DlState>(DlState.Idle) }
+    var showDownload by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    // 切到另一个新版本时重置下载状态；同一个包重复打开保留已下载结果。
+    LaunchedEffect(shown.tag) {
+        dlState = DlState.Idle
+        showDownload = false
+    }
+
+    val hasApk = !shown.apkUrl.isNullOrBlank()
+
+    fun clearDownloadDir() {
+        runCatching { File(ctx.filesDir, "update").listFiles()?.forEach { it.delete() } }
+    }
+
+    fun startDownload() {
+        val url = shown.apkUrl ?: return
+        showDownload = true
+        dlState = DlState.Downloading(0)
+        downloadJob = scope.launch {
+            val res = runCatching {
+                Updater.downloadApk(ctx, url) { p ->
+                    dlState = DlState.Downloading(if (p < 0) 0 else p)
+                }
+            }
+            res.onSuccess { dlState = DlState.Ready(it) }
+            // 主动取消后 job 已非 active，不再回写失败态、不弹错误提示。
+            res.onFailure {
+                if (downloadJob?.isActive == true) {
+                    dlState = DlState.Failed
+                    toast(ctx, ctx.getString(R.string.update_download_failed))
+                }
+            }
+        }
+    }
+
+    /** 取消下载：中断协程、清掉半成品，回到日志弹窗。 */
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        clearDownloadDir()
+        dlState = DlState.Idle
+        showDownload = false
+    }
+
+    fun installReady(file: File) {
+        runCatching { Updater.installApk(ctx, file) }
+        onDismiss()
+    }
+
+    fun openReleasePage() {
+        runCatching {
+            ctx.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse(shown.pageUrl)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        onDismiss()
+    }
+
+    // —— 日志弹窗：下载弹窗打开期间隐藏，避免两层弹窗叠加 ——
     OverlayDialog(
-        show = release != null,
+        show = release != null && !showDownload,
         title = stringResource(R.string.update_title),
         summary = stringResource(
             R.string.update_summary, shown.tag, BuildConfig.VERSION_NAME
         ),
         onDismissRequest = onDismiss
     ) {
-        // 外层列不滚动：底部「取消 / 更新」按钮固定常驻，只有中间日志区可滑动。
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 320.dp)
         ) {
-            // 可滑动的正文区：占满剩余高度，超长内容在这里滚动。
             Box(
                 Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             ) {
                 Column(Modifier.fillMaxWidth()) {
-                    // 版本号作为正文主标题，醒目但不抢对话框标题。
                     Text(
                         text = shown.tag,
                         style = styles.title3,
@@ -109,21 +187,82 @@ fun UpdateDialog(
                     Text(stringResource(R.string.update_later))
                 }
                 Button(
-                    onClick = {
-                        runCatching {
-                            ctx.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(shown.pageUrl)
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                        onDismiss()
-                    },
+                    onClick = { if (hasApk) startDownload() else openReleasePage() },
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.update_view))
+                    Text(
+                        if (hasApk) stringResource(R.string.update_download)
+                        else stringResource(R.string.update_open_page)
+                    )
+                }
+            }
+        }
+    }
+
+    // —— 独立下载进度弹窗：只放进度条，左取消 / 右下载中（完成后变安装，失败变重试） ——
+    OverlayDialog(
+        show = showDownload,
+        title = stringResource(R.string.update_downloading_title),
+        summary = shown.tag,
+        onDismissRequest = { if (dlState !is DlState.Ready) cancelDownload() else showDownload = false }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            when (val state = dlState) {
+                is DlState.Downloading -> LinearProgressIndicator(
+                    progress = state.percent / 100f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                is DlState.Ready -> LinearProgressIndicator(
+                    progress = 1f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                is DlState.Failed -> Text(
+                    text = stringResource(R.string.update_download_failed),
+                    style = styles.footnote1,
+                    color = scheme.error
+                )
+                DlState.Idle -> {}
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (dlState is DlState.Ready) {
+                            showDownload = false
+                            dlState = DlState.Idle
+                        } else {
+                            cancelDownload()
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.update_later))
+                }
+
+                val primaryLabel = when (dlState) {
+                    is DlState.Ready -> stringResource(R.string.update_install)
+                    is DlState.Failed -> stringResource(R.string.update_retry)
+                    else -> stringResource(R.string.update_downloading_btn)
+                }
+                val primaryEnabled = dlState !is DlState.Downloading
+                Button(
+                    onClick = {
+                        when (val state = dlState) {
+                            is DlState.Ready -> installReady(state.file)
+                            is DlState.Failed -> startDownload()
+                            else -> {}
+                        }
+                    },
+                    enabled = primaryEnabled,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(primaryLabel)
                 }
             }
         }

@@ -95,18 +95,17 @@ fun OverlayPage(
         }
     }
 
-    if (showFormatDialog) {
-        InputDialog(
-            title = stringResource(R.string.overlay_format_title),
-            initial = prefs.format,
-            label = "HH:mm:ss.SSS",
-            summary = stringResource(R.string.fmt_summary),
-            presets = fmtPresets,
-            onDismiss = { showFormatDialog = false },
-            onConfirm = { text ->
-                prefs.format = text.ifBlank { "HH:mm:ss.SSS" }
-                true
-            }
-        )
-    }
+    InputDialog(
+        show = showFormatDialog,
+        title = stringResource(R.string.overlay_format_title),
+        initial = prefs.format,
+        label = "HH:mm:ss.SSS",
+        summary = stringResource(R.string.fmt_summary),
+        presets = fmtPresets,
+        onDismiss = { showFormatDialog = false },
+        onConfirm = { text ->
+            prefs.format = text.ifBlank { "HH:mm:ss.SSS" }
+            true
+        }
+    )
 }

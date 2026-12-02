@@ -30,17 +30,15 @@ private data class OrgItem(val org: String, val count: Int, val url: String)
 
 /** 参考项目：这几项是真在实现上参考过的，单独列出，不按依赖表平铺 */
 private val REFERENCED = listOf(
-    Triple("Miuix", "https://github.com/compose-miuix-ui/miuix", "界面框架与组件、图标库"),
-    Triple("AndroidLiquidGlass", "https://github.com/Kyant0/AndroidLiquidGlass", "液态玻璃底栏的原始实现"),
-    Triple("KernelSU", "https://github.com/tiann/KernelSU", "底栏观感对照与参数标定"),
-    Triple("HyperIsland ToolKit", "https://github.com/D4vidDf/HyperIsland-ToolKit", "超级岛 focus 参数构建"),
-    Triple("AboutLibraries", "https://github.com/mikepenz/AboutLibraries", "本页的依赖清单生成"),
+    "Miuix" to "https://github.com/compose-miuix-ui/miuix",
+    "AndroidLiquidGlass" to "https://github.com/Kyant0/AndroidLiquidGlass",
+    "KernelSU" to "https://github.com/tiann/KernelSU",
+    "HyperIsland ToolKit" to "https://github.com/D4vidDf/HyperIsland-ToolKit",
+    "AboutLibraries" to "https://github.com/mikepenz/AboutLibraries",
 )
 
 private data class LibItem(
     val name: String,
-    val version: String,
-    val license: String,
     val url: String,
     val group: String,
     val uniqueId: String
@@ -73,7 +71,7 @@ fun CreditsPage(
 
         groupTitle(tReferenced)
         groupCard {
-            REFERENCED.forEach { (name, url, _note) ->
+            REFERENCED.forEach { (name, url) ->
                 BasicComponent(
                     title = name,
                     summary = url,
@@ -154,10 +152,6 @@ private fun readLibraries(ctx: Context): List<LibItem> = runCatching {
         val uniqueId = o.optString("uniqueId")
         val name = o.optString("name").ifBlank { uniqueId }
         if (name.isBlank()) continue
-        val licenses = o.optJSONArray("licenses")
-        val license = if (licenses == null) "" else buildList {
-            for (j in 0 until licenses.length()) add(licenses.optString(j))
-        }.joinToString(", ")
         val website = o.optString("website").ifBlank {
             // 没有官网时退化为 Maven 坐标链接，至少点得动
             if (uniqueId.isBlank()) "" else "https://mvnrepository.com/artifact/$uniqueId"
@@ -165,8 +159,6 @@ private fun readLibraries(ctx: Context): List<LibItem> = runCatching {
         list.add(
             LibItem(
                 name = name,
-                version = o.optString("artifactVersion"),
-                license = license,
                 url = website,
                 group = uniqueId.substringBefore(':'),
                 uniqueId = uniqueId

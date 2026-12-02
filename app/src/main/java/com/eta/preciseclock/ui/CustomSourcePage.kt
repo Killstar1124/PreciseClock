@@ -24,11 +24,8 @@ import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.TimeEndpoint
-import com.eta.preciseclock.time.TimeFmt
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton

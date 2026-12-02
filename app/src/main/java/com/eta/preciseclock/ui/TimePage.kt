@@ -7,11 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +23,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,20 +33,13 @@ import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.OverlayController
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
+import com.eta.preciseclock.time.labelText
 import com.eta.preciseclock.time.TimeFmt
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -92,25 +80,11 @@ fun TimePage(
         }
     }
 
-    var showSourcePopup by remember { mutableStateOf(false) }
-    // 自定义源可增删改排序，改动后靠这个版本号让分组与弹窗内容重新计算
-    var sourcesRev by remember { mutableStateOf(0) }
-    val gSystem = stringResource(R.string.grp_system)
-    val gEcom = stringResource(R.string.grp_ecommerce)
-    val gBank = stringResource(R.string.grp_bank)
-    val gCustom = stringResource(R.string.grp_custom)
-    val sourceGroups = remember(sourcesRev) {
-        val builtin = Sources.BUILTIN
-        listOf(
-            Triple(gSystem, gSystem, listOf(Sources.SYSTEM)),
-            Triple(gEcom, gEcom, builtin.filter { it.id == "taobao" || it.id == "jd" || it.id == "pdd" }),
-            Triple(gBank, gBank, builtin.filter { it.id == "unionpay" || it.id == "citic" || it.id == "boc" }),
-            Triple(gCustom, gCustom, Sources.custom)
-        ).filter { it.third.isNotEmpty() }
-    }
     var syncing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    // 当前时间源的显示名：内置源按界面语言取名，自定义源用用户填的名字。
+    val currentSourceLabel = Sources.byId(prefs.sourceId).labelText(ctx)
 
     val doSync: () -> Unit = {
         if (!syncing) {
@@ -120,7 +94,11 @@ fun TimePage(
                 val r = Clock.sync(Sources.byId(prefs.sourceId))
                 syncing = false
                 message = if (r.ok) ctx.getString(R.string.time_synced, r.rttMs)
-                else ctx.getString(R.string.time_sync_failed, r.message)
+                // 失败原因用归类标签，按当前界面语言取文案；没有归类才回退到原始异常消息。
+                else ctx.getString(
+                    R.string.time_sync_failed,
+                    r.failure?.let { ctx.getString(it.labelRes) } ?: r.message
+                )
             }
         }
     }
@@ -155,7 +133,7 @@ fun TimePage(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = Clock.label,
+                        text = currentSourceLabel,
                         style = styles.footnote1,
                         color = scheme.onSurfaceVariantSummary
                     )
@@ -163,7 +141,10 @@ fun TimePage(
                 if (Clock.lastError.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.time_sync_failed, Clock.lastError),
+                        text = stringResource(
+                            R.string.time_sync_failed,
+                            Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
+                        ),
                         style = styles.footnote2,
                         color = Color(0xFFE53935)
                     )
@@ -195,7 +176,7 @@ fun TimePage(
             // 排序/删除都挪到二级页（时间源管理），这里只负责入口和当前值。
             ArrowPreference(
                 title = stringResource(R.string.group_time_source),
-                summary = stringResource(R.string.time_source_summary, Sources.byId(prefs.sourceId).label),
+                summary = stringResource(R.string.time_source_summary, currentSourceLabel),
                 startAction = { LeadingIcon(AppIcons.waiting) },
                 onClick = onOpenSources
             )
@@ -243,35 +224,5 @@ private fun StatCell(label: String, value: String, modifier: Modifier = Modifier
         Text(text = value, style = styles.title3, color = scheme.onSurface, maxLines = 1)
         Spacer(Modifier.height(4.dp))
         Text(text = label, style = styles.footnote2, color = scheme.onSurfaceVariantSummary)
-    }
-}
-
-/** 只取主机名，弹窗里放完整 URL 会折行把行高撑爆。 */
-private fun hostOf(url: String): String? {
-    if (url.isBlank()) return null
-    return runCatching {
-        java.net.URI(url).host?.removePrefix("www.")
-    }.getOrNull()
-}
-
-/** 弹窗里的小箭头：上移 / 下移。ChevronForward 旋转 ±90° 得到上下箭头。 */
-@Composable
-private fun TinyArrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(
-        onClick = { if (enabled) onClick() },
-        modifier = Modifier.size(26.dp),
-        enabled = enabled,
-        minWidth = 26.dp,
-        minHeight = 26.dp,
-        cornerRadius = 13.dp
-    ) {
-        Icon(
-            imageVector = AppIcons.chevronRight,
-            contentDescription = if (up) stringResource(R.string.cd_up) else stringResource(R.string.cd_down),
-            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-            modifier = Modifier
-                .size(14.dp)
-                .graphicsLayer { rotationZ = if (up) -90f else 90f }
-        )
     }
 }

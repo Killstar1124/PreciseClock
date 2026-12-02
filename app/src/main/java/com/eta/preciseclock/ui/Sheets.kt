@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,15 +46,22 @@ fun FontImportDialog(
     onImported: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    if (!show) return
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val state = rememberTextFieldState()
     var localMessage by remember { mutableStateOf<FontResult?>(null) }
 
+    // 弹窗常驻组合树，由 show 驱动进出场；每次重新打开清空上次输入与提示。
+    LaunchedEffect(show) {
+        if (show) {
+            state.edit { replace(0, length, "") }
+            localMessage = null
+        }
+    }
+
     OverlayDialog(
-        show = true,
+        show = show,
         title = stringResource(R.string.font_dialog_title),
         summary = stringResource(R.string.font_dialog_summary),
         onDismissRequest = onDismiss

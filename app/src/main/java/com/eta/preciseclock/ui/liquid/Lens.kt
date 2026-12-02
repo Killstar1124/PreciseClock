@@ -48,7 +48,6 @@ fun BackdropEffectScope.lens(
     val scaledSizeW = size.width / sf
     val scaledSizeH = size.height / sf
     val scaledPadding = padding / sf
-    val scaledRefractionHeight = refractionHeight / sf
     val scaledRefractionAmount = refractionAmount / sf
     for (i in radii.indices) {
         radii[i] /= sf

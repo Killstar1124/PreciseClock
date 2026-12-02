@@ -12,7 +12,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Annotation
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Background
-import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -29,7 +28,6 @@ import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.IcSmallWindow
 import top.yukonga.miuix.kmp.icon.symbol.Image
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Lock
@@ -37,17 +35,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Merge
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Months
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
-import top.yukonga.miuix.kmp.icon.symbol.MyDevice
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.OpenWithOtherApp
-import top.yukonga.miuix.kmp.icon.symbol.PadDevice
 import top.yukonga.miuix.kmp.icon.symbol.PptNotes
-import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Reply
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
-import top.yukonga.miuix.kmp.icon.symbol.RotateLeft
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.ScreenMirroring
 import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
@@ -60,8 +54,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
 import top.yukonga.miuix.kmp.icon.symbol.Waiting
-import top.yukonga.miuix.kmp.icon.symbol.WorldClock
-import top.yukonga.miuix.kmp.icon.symbol.ZoomOut
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -83,12 +75,10 @@ object AppIcons {
     private val fBlinds = sym { MiuixIcons.Symbol.Sidebar }
     private val fImage = sym { MiuixIcons.Symbol.Image }
     private val fAppWindow = sym { MiuixIcons.Symbol.IcSmallWindow }
-    private val fSmartphone = sym { MiuixIcons.Symbol.MyDevice }
     private val fLock = sym { MiuixIcons.Symbol.Lock }
     private val fSun = Icons.Rounded.LightMode
     private val fMove = sym { MiuixIcons.Symbol.MoveFile }
     private val fBookmark = sym { MiuixIcons.Symbol.Bookmark }
-    private val fRotateCcw = sym { MiuixIcons.Symbol.RotateLeft }
     private val fClose = sym { MiuixIcons.Symbol.Close1 }
     private val fX = sym { MiuixIcons.Symbol.Delete }
     private val fEdit = sym { MiuixIcons.Symbol.Edit }
@@ -96,24 +86,19 @@ object AppIcons {
     private val fClock = sym { MiuixIcons.Symbol.Schedule }
     private val fCalendarClock = sym { MiuixIcons.Symbol.Months }
     private val fTimer = sym { MiuixIcons.Symbol.Timer }
-    private val fRadio = sym { MiuixIcons.Symbol.WorldClock }
     private val fRefresh = sym { MiuixIcons.Symbol.Refresh }
     private val fServer = sym { MiuixIcons.Symbol.CloudFill }
     private val fGauge = sym { MiuixIcons.Symbol.ConnectionSpeed }
     private val fDatabase = sym { MiuixIcons.Symbol.Data }
-    private val fHistory = sym { MiuixIcons.Symbol.Recent }
     private val fShieldCheck = sym { MiuixIcons.Symbol.Security2 }
-    private val fLibrary = sym { MiuixIcons.Symbol.Book }
     private val fMessage = sym { MiuixIcons.Symbol.Messages }
     private val fHeart = sym { MiuixIcons.Symbol.Favorites }
     private val fLink = sym { MiuixIcons.Symbol.Link }
     private val fUpload = sym { MiuixIcons.Symbol.UploadCloud }
     private val fSettings = sym { MiuixIcons.Symbol.Settings }
-    private val fInfo = sym { MiuixIcons.Symbol.Info }
     private val fBack = sym { MiuixIcons.Symbol.Back }
     private val fChevronRight = sym { MiuixIcons.Symbol.ChevronForward }
     private val fDownload = sym { MiuixIcons.Symbol.Download }
-    private val fZoomOut = sym { MiuixIcons.Symbol.ZoomOut }
     private val fTranslate = sym { MiuixIcons.Symbol.Translate }
     private val fBrightness = sym { MiuixIcons.Symbol.DisplayBrightness }
     private val fTune = sym { MiuixIcons.Symbol.Tune }
@@ -123,7 +108,6 @@ object AppIcons {
     private val fPptNotes = sym { MiuixIcons.Symbol.PptNotes }
     private val fNotes = sym { MiuixIcons.Symbol.Notes }
     private val fWaiting = sym { MiuixIcons.Symbol.Waiting }
-    private val fPadDevice = sym { MiuixIcons.Symbol.PadDevice }
     private val fScreenMirroring = sym { MiuixIcons.Symbol.ScreenMirroring }
     private val fMerge = sym { MiuixIcons.Symbol.Merge }
     private val fError2 = sym { MiuixIcons.Symbol.Error2 }
@@ -142,12 +126,10 @@ object AppIcons {
 
     // 设备与展示
     val appWindow: ImageVector get() = fAppWindow
-    val smartphone: ImageVector get() = fSmartphone
     val lock: ImageVector get() = fLock
     val sun: ImageVector get() = fSun
     val move: ImageVector get() = fMove
     val bookmark: ImageVector get() = fBookmark
-    val rotateCcw: ImageVector get() = fRotateCcw
     val close: ImageVector get() = fClose
     val x: ImageVector get() = fX
     val edit: ImageVector get() = fEdit
@@ -157,26 +139,21 @@ object AppIcons {
     val clock: ImageVector get() = fClock
     val calendarClock: ImageVector get() = fCalendarClock
     val timer: ImageVector get() = fTimer
-    val radio: ImageVector get() = fRadio
     val refresh: ImageVector get() = fRefresh
     val server: ImageVector get() = fServer
     val gauge: ImageVector get() = fGauge
     val database: ImageVector get() = fDatabase
 
     // 关于与信息
-    val history: ImageVector get() = fHistory
     val shieldCheck: ImageVector get() = fShieldCheck
-    val library: ImageVector get() = fLibrary
     val message: ImageVector get() = fMessage
     val heart: ImageVector get() = fHeart
     val link: ImageVector get() = fLink
     val upload: ImageVector get() = fUpload
     val settings: ImageVector get() = fSettings
-    val info: ImageVector get() = fInfo
     val back: ImageVector get() = fBack
     val chevronRight: ImageVector get() = fChevronRight
     val download: ImageVector get() = fDownload
-    val zoomOut: ImageVector get() = fZoomOut
 
     // 补充：语言 / 亮度 / 调校 / 打开外部应用
     val translate: ImageVector get() = fTranslate
@@ -190,7 +167,6 @@ object AppIcons {
     val pptNotes: ImageVector get() = fPptNotes
     val notes: ImageVector get() = fNotes
     val waiting: ImageVector get() = fWaiting
-    val padDevice: ImageVector get() = fPadDevice
     val screenMirroring: ImageVector get() = fScreenMirroring
     val merge: ImageVector get() = fMerge
     val error2: ImageVector get() = fError2

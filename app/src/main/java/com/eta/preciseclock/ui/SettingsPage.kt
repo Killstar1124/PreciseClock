@@ -98,11 +98,11 @@ fun SettingsPage(
                 value = scaleIdx.toFloat(),
                 onValueChange = { v ->
                     val i = v.roundToInt().coerceIn(0, UI_SCALES.lastIndex)
-                    prefs.uiScale = UI_SCALES[i].first
+                    prefs.uiScale = UI_SCALES[i]
                 },
                 title = stringResource(R.string.settings_scale_title),
                 summary = stringResource(R.string.settings_scale_summary),
-                valueText = "${(UI_SCALES[scaleIdx].first * 100).roundToInt()}%",
+                valueText = "${(UI_SCALES[scaleIdx] * 100).roundToInt()}%",
                 startAction = { LeadingIcon(AppIcons.textScale) },
                 valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
                 steps = UI_SCALES.size - 2,

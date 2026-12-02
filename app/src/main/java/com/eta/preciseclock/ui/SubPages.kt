@@ -29,8 +29,6 @@ import com.eta.preciseclock.R
 import com.eta.preciseclock.data.CHANGELOG
 import com.eta.preciseclock.data.ChangelogCategory
 import com.eta.preciseclock.data.Prefs
-import com.eta.preciseclock.time.Clock
-import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.TimeFmt
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -39,23 +37,16 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // ---------------- 主题与颜色 ----------------
 
-/** 界面缩放档位：数值用于 LocalDensity，名称用于显示 */
-internal val UI_SCALES = listOf(
-    0.75f to "紧凑 (75%)",
-    0.85f to "较小 (85%)",
-    0.9f to "标准 (90%)",
-    1.0f to "跟随系统 (100%)",
-    1.1f to "较大 (110%)"
-)
+/** 界面缩放档位：数值用于 LocalDensity，档位名不展示，设置行只显示百分比 */
+internal val UI_SCALES = listOf(0.75f, 0.85f, 0.9f, 1.0f, 1.1f)
 
 /** 当前缩放值对应的档位下标 */
 internal fun scaleIndexOf(scale: Float): Int =
-    UI_SCALES.indexOfFirst { it.first == scale }.coerceAtLeast(0)
+    UI_SCALES.indexOfFirst { it == scale }.coerceAtLeast(0)
 
 internal val THEME_KEYS = listOf("system", "light", "dark")
 
@@ -116,6 +107,8 @@ fun BackupPage(
 ) {
     val ctx = LocalContext.current
     var showImportDialog by remember { mutableStateOf(false) }
+    // 弹窗常驻，剪贴板只在打开那一刻读一次，避免每次重组都读剪贴板。
+    var importInitial by remember { mutableStateOf("") }
 
     // 从文件导入：系统文件选择器，读 JSON / 纯文本配置
     val importFromFile = rememberLauncherForActivityResult(
@@ -178,7 +171,10 @@ fun BackupPage(
                 title = stringResource(R.string.backup_import_title),
                 summary = stringResource(R.string.backup_import_summary),
                 startAction = { LeadingIcon(AppIcons.database) },
-                onClick = { showImportDialog = true }
+                onClick = {
+                    importInitial = clipboardText(ctx)
+                    showImportDialog = true
+                }
             )
             ArrowPreference(
                 title = stringResource(R.string.backup_import_file_title),
@@ -200,28 +196,27 @@ fun BackupPage(
         }
     }
 
-    if (showImportDialog) {
-        InputDialog(
-            title = stringResource(R.string.backup_import_title),
-            initial = clipboardText(ctx),
-            label = stringResource(R.string.backup_dialog_label),
-            singleLine = false,
-            summary = stringResource(R.string.backup_dialog_summary),
-            onDismiss = { showImportDialog = false },
-            onConfirm = { text ->
-                runCatching {
-                    val obj = JSONObject(text)
-                    val map = HashMap<String, Any?>()
-                    val keys = obj.keys()
-                    while (keys.hasNext()) {
-                        val k = keys.next()
-                        map[k] = obj.opt(k)
-                    }
-                    prefs.import(map)
-                }.isSuccess
-            }
-        )
-    }
+    InputDialog(
+        show = showImportDialog,
+        title = stringResource(R.string.backup_import_title),
+        initial = importInitial,
+        label = stringResource(R.string.backup_dialog_label),
+        singleLine = false,
+        summary = stringResource(R.string.backup_dialog_summary),
+        onDismiss = { showImportDialog = false },
+        onConfirm = { text ->
+            runCatching {
+                val obj = JSONObject(text)
+                val map = HashMap<String, Any?>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = obj.opt(k)
+                }
+                prefs.import(map)
+            }.isSuccess
+        }
+    )
 }
 
 /** 读取剪贴板首段文本，用于给导入弹窗预填。 */

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,10 +37,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 单值输入弹窗。
  *
+ * 和其它 miuix 弹窗一样常驻组合树、由 [show] 驱动进出场动画；
+ * 每次重新打开都把输入框恢复成 [initial]，不会沿用上次的输入。
+ *
  * @param onConfirm 返回 true 表示已保存并关闭；false 时留在弹窗并提示格式错误。
  */
 @Composable
 fun InputDialog(
+    show: Boolean,
     title: String,
     initial: String,
     label: String,
@@ -59,8 +64,13 @@ fun InputDialog(
     val confirmLabel = confirmText ?: stringResource(R.string.common_save)
     val errorLabel = errorText ?: stringResource(R.string.input_invalid)
 
+    // 弹窗常驻，打开瞬间必须把输入框重置成本次传入的初值。
+    LaunchedEffect(show) {
+        if (show) state.edit { replace(0, length, initial) }
+    }
+
     OverlayDialog(
-        show = true,
+        show = show,
         title = title,
         onDismissRequest = onDismiss
     ) {

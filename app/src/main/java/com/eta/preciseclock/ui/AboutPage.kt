@@ -11,6 +11,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,52 +115,58 @@ fun AboutPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = heroTop + HeroTopAir)
-                .onSizeChanged { with(density) { heroHeight = it.height.toDp() } },
+                .padding(top = heroTop)
+                .height(HeroTopAir + heroHeight + HeroBottomAir),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(R.drawable.app_icon),
-                contentDescription = stringResource(R.string.desc_app_icon),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(92.dp)
-                    .graphicsLayer {
-                        val p = stage(progress(), 0.35f, 0.50f)
-                        alpha = 1f - p
-                        scaleX = 1f - p * 0.05f
-                        scaleY = 1f - p * 0.05f
-                    }
-                    .clip(RoundedCornerShape(26.dp))
-            )
-            Text(
-                text = stringResource(R.string.app_name),
-                fontSize = 31.sp,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface,
-                modifier = Modifier
-                    .padding(top = 11.dp, bottom = 4.dp)
-                    .graphicsLayer {
-                        val p = stage(progress(), 0.20f, 0.35f)
-                        alpha = 1f - p
-                        scaleX = 1f - p * 0.05f
-                        scaleY = 1f - p * 0.05f
-                    }
-            )
-            Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
-                fontSize = 13.sp,
-                color = scheme.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val p = stage(progress(), 0.05f, 0.20f)
-                        alpha = 1f - p
-                        scaleX = 1f - p * 0.05f
-                        scaleY = 1f - p * 0.05f
-                    },
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.onSizeChanged { with(density) { heroHeight = it.height.toDp() } },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.app_icon),
+                    contentDescription = stringResource(R.string.desc_app_icon),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(92.dp)
+                        .graphicsLayer {
+                            val p = stage(progress(), 0.35f, 0.50f)
+                            alpha = 1f - p
+                            scaleX = 1f - p * 0.05f
+                            scaleY = 1f - p * 0.05f
+                        }
+                        .clip(RoundedCornerShape(26.dp))
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    fontSize = 31.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    modifier = Modifier
+                        .padding(top = 11.dp, bottom = 4.dp)
+                        .graphicsLayer {
+                            val p = stage(progress(), 0.20f, 0.35f)
+                            alpha = 1f - p
+                            scaleX = 1f - p * 0.05f
+                            scaleY = 1f - p * 0.05f
+                        }
+                )
+                Text(
+                    text = "Version ${BuildConfig.VERSION_NAME}",
+                    fontSize = 13.sp,
+                    color = scheme.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val p = stage(progress(), 0.05f, 0.20f)
+                            alpha = 1f - p
+                            scaleX = 1f - p * 0.05f
+                            scaleY = 1f - p * 0.05f
+                        },
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
         }
 
         // ── 列表：透明底，滚上去时压住 Hero ──
@@ -375,7 +382,10 @@ private fun CheckUpdateRow(
                     checking = false
                     Toast.makeText(
                         ctx,
-                        "异常：${t.javaClass.simpleName}: ${t.message}",
+                        ctx.getString(
+                            R.string.about_check_error,
+                            "${t.javaClass.simpleName}: ${t.message}"
+                        ),
                         Toast.LENGTH_LONG
                     ).show()
                 }

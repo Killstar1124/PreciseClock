@@ -23,37 +23,68 @@ data class TimeEndpoint(
     /** 自定义源标记，会在 UI 上区分 */
     val custom: Boolean = false,
     /** 非空表示这是一个 NTP 源，走 UDP 123，而不是 HTTP */
-    val ntpHost: String? = null
+    val ntpHost: String? = null,
+    /** 内置源的名字走字符串资源，按当前语言显示；自定义源没有它，直接用 [label] */
+    val labelRes: Int? = null
 )
+
+/** 按当前语言取这个源的显示名。 */
+fun TimeEndpoint.labelText(ctx: Context): String = labelRes?.let { ctx.getString(it) } ?: label
 
 object Sources {
 
-    val SYSTEM = TimeEndpoint("system", "系统", "", null)
+    val SYSTEM = TimeEndpoint(
+        "system", "系统", "", null, labelRes = com.eta.preciseclock.R.string.src_system
+    )
 
     /** 内置源 */
     val BUILTIN: List<TimeEndpoint> = listOf(
         TimeEndpoint(
             "taobao", "淘宝",
             "https://acs.m.taobao.com/gw/mtop.common.getTimestamp/",
-            "\"t\"\\s*:\\s*\"?(\\d{10,13})"
+            "\"t\"\\s*:\\s*\"?(\\d{10,13})",
+            labelRes = com.eta.preciseclock.R.string.src_taobao
         ),
         TimeEndpoint(
             "jd", "京东",
             // 原来的 a.jd.com/ajax/queryServerData.html 已 302 到错误页，Date 头还带缓存，
             // 会算出几分钟的偏差；首页的 Date 头是实时的。
-            "https://www.jd.com/"
+            "https://www.jd.com/",
+            labelRes = com.eta.preciseclock.R.string.src_jd
         ),
         TimeEndpoint(
             "pdd", "拼多多",
             "http://api.pinduoduo.com/api/server/_stm",
-            "\"(?:server_time|time)\"\\s*:\\s*\"?(\\d{10,13})"
+            "\"(?:server_time|time)\"\\s*:\\s*\"?(\\d{10,13})",
+            labelRes = com.eta.preciseclock.R.string.src_pdd
         ),
-        TimeEndpoint("unionpay", "云闪付", "https://www.95516.com/"),
-        TimeEndpoint("citic", "中信银行", "https://etrade.citicbank.com/"),
-        TimeEndpoint("boc", "中国银行", "https://www.boc.cn/"),
-        TimeEndpoint("ntp_aliyun", "阿里云 NTP", "ntp.aliyun.com", ntpHost = "ntp.aliyun.com"),
-        TimeEndpoint("ntp_tencent", "腾讯 NTP", "ntp.tencent.com", ntpHost = "ntp.tencent.com"),
-        TimeEndpoint("ntp_ntsc", "国家授时中心", "ntp.ntsc.ac.cn", ntpHost = "ntp.ntsc.ac.cn")
+        TimeEndpoint(
+            "unionpay", "云闪付", "https://www.95516.com/",
+            labelRes = com.eta.preciseclock.R.string.src_unionpay
+        ),
+        TimeEndpoint(
+            "citic", "中信银行", "https://etrade.citicbank.com/",
+            labelRes = com.eta.preciseclock.R.string.src_citic
+        ),
+        TimeEndpoint(
+            "boc", "中国银行", "https://www.boc.cn/",
+            labelRes = com.eta.preciseclock.R.string.src_boc
+        ),
+        TimeEndpoint(
+            "ntp_aliyun", "阿里云 NTP", "ntp.aliyun.com",
+            ntpHost = "ntp.aliyun.com",
+            labelRes = com.eta.preciseclock.R.string.src_aliyun_ntp
+        ),
+        TimeEndpoint(
+            "ntp_tencent", "腾讯 NTP", "ntp.tencent.com",
+            ntpHost = "ntp.tencent.com",
+            labelRes = com.eta.preciseclock.R.string.src_tencent_ntp
+        ),
+        TimeEndpoint(
+            "ntp_ntsc", "国家授时中心", "ntp.ntsc.ac.cn",
+            ntpHost = "ntp.ntsc.ac.cn",
+            labelRes = com.eta.preciseclock.R.string.src_ntsc_ntp
+        )
     )
 
     /** 用户自定义的源，持久化在 SharedPreferences 里 */
@@ -98,18 +129,6 @@ object Sources {
 
     val custom: List<TimeEndpoint>
         get() = customCache
-
-    /** 自定义源上移 / 下移一位；顺序即弹窗里的显示顺序，随保存持久化。 */
-    fun moveCustom(ctx: Context, id: String, up: Boolean): Boolean {
-        val list = customCache.toMutableList()
-        val from = list.indexOfFirst { it.id == id }
-        if (from < 0) return false
-        val to = if (up) from - 1 else from + 1
-        if (to !in list.indices) return false
-        list.add(to, list.removeAt(from))
-        saveCustom(ctx, list)
-        return true
-    }
 
     /** 删除一个自定义源；如果它正是当前选中的源，调用方需回落到系统时间。 */
     fun removeCustom(ctx: Context, id: String): Boolean {
@@ -157,16 +176,6 @@ object Sources {
         return listOf(SYSTEM) + ordered.filterNot { it.id == SYSTEM.id }
     }
 
-    /** 拖拽排序：把第 from 个可见源搬到第 to 位 */
-    fun moveTo(ctx: Context, from: Int, to: Int): Boolean {
-        if (from == 0 || to == 0) return false // 第 0 位是「系统」，锁定位置
-        val list = visible(ctx).toMutableList()
-        if (from !in list.indices || to !in list.indices || from == to) return false
-        list.add(to, list.removeAt(from))
-        saveIds(ctx, list.map { it.id })
-        return true
-    }
-
     /** 拖拽排序（跨屏版）：按 id 搬，id 为 draggingId 的源落到 targetId 的位置 */
     fun moveIdTo(ctx: Context, draggingId: String, targetId: String): Boolean {
         if (draggingId == SYSTEM.id || targetId == SYSTEM.id) return false
@@ -197,12 +206,22 @@ object Sources {
     private const val KEY_ORDER = "source_order"
 }
 
+/** 同步失败的归类原因；文案在界面层按当前语言取，避免这里写死中文。 */
+enum class SyncFailure(val labelRes: Int) {
+    NtpNoResponse(com.eta.preciseclock.R.string.sync_fail_ntp),
+    ParseFailed(com.eta.preciseclock.R.string.sync_fail_parse),
+    NoTimeInResponse(com.eta.preciseclock.R.string.sync_fail_no_time),
+    ConnectFailed(com.eta.preciseclock.R.string.sync_fail_connect),
+    Unknown(com.eta.preciseclock.R.string.sync_fail_unknown),
+}
+
 data class SyncResult(
     val ok: Boolean,
     val offsetMs: Long,
     val rttMs: Long,
     val label: String,
-    val message: String
+    val message: String,
+    val failure: SyncFailure? = null
 )
 
 /**
@@ -234,11 +253,12 @@ object Clock {
         private set
 
     @Volatile
-    var label: String = "系统"
+    var lastError: String = ""
         private set
 
+    /** 最近一次失败的归类原因，界面层据此取本地化文案。 */
     @Volatile
-    var lastError: String = ""
+    var lastFailure: SyncFailure? = null
         private set
 
     /**
@@ -285,7 +305,6 @@ object Clock {
         offsetMs = offsets[id] ?: 0L
         rttMs = rtts[id] ?: 0L
         lastSyncAt = syncedAt[id] ?: 0L
-        label = Sources.byId(id).label
         currentIsNtp = Sources.byId(id).ntpHost != null
         bump()
     }
@@ -298,11 +317,6 @@ object Clock {
             bump()
         }
     }
-
-    /** 某个源上次测得的偏移 / 延迟 / 时刻，没有校准过就返回 null */
-    fun offsetOf(id: String): Long? = offsets[id]
-    fun rttOf(id: String): Long? = rtts[id]
-    fun syncedAtOf(id: String): Long? = syncedAt[id]
 
     private fun load() {
         val ctx = appCtx ?: return
@@ -351,8 +365,6 @@ object Clock {
     }
 
     suspend fun sync(endpoint: TimeEndpoint): SyncResult = withContext(Dispatchers.IO) {
-        if (endpoint.id == currentId) label = endpoint.label
-
         if (endpoint.id == Sources.SYSTEM.id) {
             val at = System.currentTimeMillis()
             offsets[endpoint.id] = 0L
@@ -364,6 +376,7 @@ object Clock {
                 lastSyncAt = at
             }
             lastError = ""
+            lastFailure = null
             save()
             bump()
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
@@ -375,7 +388,7 @@ object Clock {
             var fallbackHost: String? = null
             repeat(3) {
                 val r = Sntp.query(endpoint.ntpHost)
-                if (r != null && (best == null || r.second < (best?.second ?: Long.MAX_VALUE))) best = r
+                if (r != null && (best == null || r.second < best.second)) best = r
             }
             if (best == null) {
                 val backups = listOf("ntp.aliyun.com", "ntp.tencent.com", "ntp.ntsc.ac.cn")
@@ -387,9 +400,12 @@ object Clock {
             }
             val hit = best
             if (hit == null) {
-                lastError = "NTP 服务器无响应"
+                lastError = "NTP no response"
+                lastFailure = SyncFailure.NtpNoResponse
                 bump()
-                return@withContext SyncResult(false, offsetMs, rttMs, endpoint.label, lastError)
+                return@withContext SyncResult(
+                    false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.NtpNoResponse
+                )
             }
             val at = System.currentTimeMillis()
             offsets[endpoint.id] = hit.first
@@ -401,9 +417,10 @@ object Clock {
                 lastSyncAt = at
             }
             lastError = ""
+            lastFailure = null
             save()
             bump()
-            val note = if (fallbackHost != null) "备用 $fallbackHost" else ""
+            val note = if (fallbackHost != null) "Fallback $fallbackHost" else ""
             return@withContext SyncResult(true, hit.first, hit.second, endpoint.label, note)
         }
 
@@ -437,7 +454,7 @@ object Clock {
 
                 val t1 = System.currentTimeMillis()
                 val server = parseTime(endpoint, body, dateHeader)
-                    ?: throw IllegalStateException("无法解析服务器时间")
+                    ?: throw IllegalStateException("cannot parse server time")
 
                 val rtt = t1 - t0
                 val offset = server + rtt / 2 - t1
@@ -462,10 +479,13 @@ object Clock {
         }
 
         if (!found) {
-            lastError = error.ifBlank { "同步失败" }
+            lastError = error.ifBlank { "sync failed" }
+            lastFailure = SyncFailure.ConnectFailed
             bump()
             android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: $lastError")
-            return@withContext SyncResult(false, offsetMs, rttMs, endpoint.label, lastError)
+            return@withContext SyncResult(
+                false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.ConnectFailed
+            )
         }
 
         val at = System.currentTimeMillis()
@@ -478,6 +498,7 @@ object Clock {
             lastSyncAt = at
         }
         lastError = ""
+        lastFailure = null
         save()
         bump()
         android.util.Log.i(
@@ -499,41 +520,6 @@ object Clock {
         return dateHeader.takeIf { it > 0L }
     }
 
-    /** 用于设置页的连通性测试，不改变当前时钟 */
-    suspend fun test(endpoint: TimeEndpoint): SyncResult = withContext(Dispatchers.IO) {
-        if (endpoint.id == Sources.SYSTEM.id) {
-            return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
-        }
-        if (endpoint.ntpHost != null) {
-            val hit = Sntp.query(endpoint.ntpHost)
-                ?: return@withContext SyncResult(false, 0L, 0L, endpoint.label, "NTP 服务器无响应")
-            return@withContext SyncResult(true, hit.first, hit.second, endpoint.label, "")
-        }
-        val t0 = System.currentTimeMillis()
-        try {
-            val conn = (URL(endpoint.url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
-            }
-            conn.connect()
-            val dateHeader = conn.getHeaderFieldDate("Date", 0L)
-            var body = ""
-            try {
-                body = conn.inputStream.bufferedReader().use { it.readText() }.take(4096)
-            } catch (_: Exception) {
-            }
-            conn.disconnect()
-            val t1 = System.currentTimeMillis()
-            val server = parseTime(endpoint, body, dateHeader)
-                ?: return@withContext SyncResult(
-                    false, 0, t1 - t0, endpoint.label, "响应里找不到时间"
-                )
-            SyncResult(true, server + (t1 - t0) / 2 - t1, t1 - t0, endpoint.label, "")
-        } catch (e: Exception) {
-            SyncResult(false, 0, 0, endpoint.label, e.message ?: "连接失败")
-        }
-    }
 }
 
 object TimeFmt {

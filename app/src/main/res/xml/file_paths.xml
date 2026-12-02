@@ -2,4 +2,6 @@
 <paths>
     <!-- 备份配置文件放在 filesDir/backup 下，通过 FileProvider 分享给其它应用 -->
     <files-path name="backup" path="backup/" />
+    <!-- 应用内下载的更新包放在 filesDir/update 下，通过 FileProvider 交给安装器 -->
+    <files-path name="update" path="update/" />
 </paths>

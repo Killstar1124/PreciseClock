@@ -16,7 +16,9 @@ import com.eta.preciseclock.MainActivity
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
+import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.TimeFmt
+import com.eta.preciseclock.time.labelText
 import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
 import io.github.d4viddf.hyperisland_kit.HyperPicture
 import io.github.d4viddf.hyperisland_kit.models.ImageTextInfoLeft
@@ -197,7 +199,7 @@ class IslandService : Service() {
     }
 
     private fun subtitle(): String = buildString {
-        append(Clock.label)
+        append(Sources.byId(Clock.currentId).labelText(this@IslandService))
         if (prefs.showRtt) {
             append(" · ")
             append(Clock.rttMs)

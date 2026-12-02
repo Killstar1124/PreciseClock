@@ -27,7 +27,9 @@ import com.eta.preciseclock.MainActivity
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
+import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.TimeFmt
+import com.eta.preciseclock.time.labelText
 import com.eta.preciseclock.ui.clockAndroidTypeface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -406,7 +408,7 @@ class OverlayService : Service() {
         dotView?.text = now
 
         val parts = ArrayList<String>(2)
-        if (prefs.showSourceName) parts.add(Clock.label)
+        if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(this))
         if (prefs.showRtt) parts.add("${Clock.rttMs}ms")
         subText?.text = parts.joinToString("  ")
     }

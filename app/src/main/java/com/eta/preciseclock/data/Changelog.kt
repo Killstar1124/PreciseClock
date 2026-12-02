@@ -31,6 +31,34 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.30", "2026-12-02", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "应用内下载并安装更新：检测到新版本后可直接在应用内下载 APK，独立进度弹窗展示下载百分比，支持取消与失败重试，完成后拉起系统安装；拿不到安装包直链时退回跳转发布页手动安装"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复导入字体、备份导入弹窗关闭时跳过退场动画的问题：弹窗改为常驻组合树、由显示状态驱动进出场，重新打开时重置上次输入与提示"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "关于页 Hero（图标、应用名、版本号）在顶栏与开发者分组之间垂直居中"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "时间源显示名与同步失败原因接入多语言，按当前语言展示；更新检查的异常文案改为中性英文"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "清理未引用的函数、字段、图标映射、字符串资源与导入，移除死代码"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Removed,
+                "移除一批未使用的 miuix Symbol 图标映射与旧版分组占位逻辑"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.29", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,

@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -32,7 +31,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
@@ -45,6 +43,7 @@ import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
+import com.eta.preciseclock.time.labelText
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyColumnState
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -169,7 +168,7 @@ fun TimeSourcePage(
                             )
                     ) {
                         BasicComponent(
-                            title = endpoint.label,
+                            title = endpoint.labelText(ctx),
                             summary = buildString {
                                 append(
                                     if (endpoint.id == Sources.SYSTEM.id) stringResource(R.string.source_system_base)
@@ -202,7 +201,9 @@ fun TimeSourcePage(
                                     ) {
                                         Icon(
                                             imageVector = AppIcons.x,
-                                            contentDescription = stringResource(R.string.source_remove, endpoint.label),
+                                            contentDescription = stringResource(
+                                            R.string.source_remove, endpoint.labelText(ctx)
+                                        ),
                                             modifier = Modifier.size(20.dp),
                                             tint = scheme.error
                                         )

@@ -1,17 +1,23 @@
 package com.eta.preciseclock.data
 
+import android.content.Context
+import android.content.Intent
 import android.util.Log
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 检查更新：读最新 Release 版本号。
- * 不下载、不安装，只把「有新版本 + 发布页链接」交回给界面，由用户点开自己装。
+ * 检查更新：读最新 Release 版本号；API 链路同时取附件 APK 直链，支持应用内下载与安装，
+ * 网页 / 镜像兜底拿不到直链时退回跳发布页由用户手动装。
  *
- * 链路：REST API（拿发布说明）→ GitHub 网页重定向兜底 → jsDelivr 镜像读 version.json。
+ * 链路：REST API（拿发布说明 + APK 附件）→ GitHub 网页重定向兜底 → jsDelivr 镜像读 version.json。
  * 匿名 API 有每小时 60 次限额，运营商 NAT 出口常被打满；国内网络连不上 GitHub 时，
  * 最后由镜像提供版本号，镜像可达性为尽力而为。
  */
@@ -34,7 +40,8 @@ object Updater {
         val name: String,
         val pageUrl: String,
         val notes: String,
-        val source: String = ""
+        /** Release 附件里的 APK 直链；网页/镜像兜底拿不到时为 null，只能跳发布页。 */
+        val apkUrl: String? = null
     )
 
     suspend fun latest(): Result<Release> = withContext(Dispatchers.IO) {
@@ -63,7 +70,7 @@ object Updater {
         val code = conn.responseCode
         if (code == 404) {
             conn.disconnect()
-            return Result.failure(IllegalStateException("仓库还没有发布 Release"))
+            return Result.failure(IllegalStateException("No release published"))
         }
         if (code == 403 || code == 429) {
             conn.disconnect()
@@ -83,7 +90,16 @@ object Updater {
             "https://github.com/$OWNER/$REPO/releases/latest"
         }
         val notes = json.optString("body").take(600)
-        return Result.success(Release(tag, name, pageUrl, notes, "GitHub API"))
+        val apkUrl = json.optJSONArray("assets")?.let { assets ->
+            (0 until assets.length()).mapNotNull { i ->
+                assets.optJSONObject(i)?.let { a ->
+                    val fileName = a.optString("name")
+                    if (fileName.endsWith(".apk", ignoreCase = true)) a.optString("browser_download_url")
+                    else null
+                }
+            }.firstOrNull()
+        }
+        return Result.success(Release(tag, name, pageUrl, notes, apkUrl))
     }
 
     private fun webLatest(): Result<Release> {
@@ -98,7 +114,7 @@ object Updater {
         conn.disconnect()
 
         if (code == 404) {
-            return Result.failure(IllegalStateException("仓库还没有发布 Release"))
+            return Result.failure(IllegalStateException("No release published"))
         }
         if (loc.isNullOrBlank()) {
             return Result.failure(IllegalStateException("HTTP $code"))
@@ -111,7 +127,7 @@ object Updater {
                 name = tag,
                 pageUrl = loc,
                 notes = "",
-                source = "GitHub 网页"
+                apkUrl = null
             )
         )
     }
@@ -124,7 +140,7 @@ object Updater {
             res.getOrNull()?.let { return Result.success(it) }
             last = res.exceptionOrNull() ?: last
         }
-        return Result.failure(last ?: IllegalStateException("镜像不可用"))
+        return Result.failure(last ?: IllegalStateException("Mirror unreachable"))
     }
 
     private fun fetchMirror(url: String): Release {
@@ -142,7 +158,7 @@ object Updater {
         conn.disconnect()
         val json = JSONObject(body)
         val versionName = json.optString("versionName").ifBlank {
-            throw IllegalStateException("version.json 缺少版本号")
+            throw IllegalStateException("version.json missing version")
         }
         val pageUrl = json.optString("pageUrl").ifBlank {
             "https://github.com/$OWNER/$REPO/releases/latest"
@@ -152,7 +168,7 @@ object Updater {
             name = versionName,
             pageUrl = pageUrl,
             notes = "",
-            source = "jsDelivr 镜像"
+            apkUrl = null
         )
     }
 
@@ -170,5 +186,68 @@ object Updater {
             if (x != y) return x > y
         }
         return false
+    }
+
+    /**
+     * 下载 APK 到私有目录 filesDir/update。每次先清掉旧包；
+     * [onProgress] 回传 0..100，拿不到总大小时回传 -1（仅 indeterminate）。
+     */
+    suspend fun downloadApk(
+        ctx: Context,
+        url: String,
+        onProgress: (Int) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        val dir = File(ctx.filesDir, "update").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val target = File(dir, "PreciseClock-latest.apk")
+
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 20000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", UA)
+        }
+        conn.connect()
+        if (conn.responseCode !in 200..299) {
+            conn.disconnect()
+            throw IllegalStateException("HTTP ${conn.responseCode}")
+        }
+        val total = conn.contentLengthLong.coerceAtLeast(0)
+        try {
+            conn.inputStream.use { input ->
+                FileOutputStream(target).use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var read = 0L
+                    while (true) {
+                        // 取消下载：协程被中断时立刻停手，半成品由调用方清理。
+                        if (!isActive) throw kotlinx.coroutines.CancellationException("Cancelled")
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        read += n
+                        onProgress(if (total > 0) (read * 100 / total).toInt().coerceIn(0, 100) else -1)
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        if (!target.exists() || target.length() == 0L) {
+            target.delete()
+            throw IllegalStateException("Empty APK")
+        }
+        target
+    }
+
+    /** 调起系统安装器；APK 经 FileProvider 授读权限。 */
+    fun installApk(ctx: Context, file: File) {
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+        }
+        ctx.startActivity(intent)
     }
 }
