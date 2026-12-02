@@ -61,6 +61,8 @@
     <string name="donate_wechat">微信支付</string>
     <string name="donate_alipay">支付宝</string>
     <string name="donate_copied">链接已复制，请手动打开</string>
+    <string name="donate_scan">扫码支付</string>
+    <string name="donate_open_link">打开链接</string>
 
     <!-- 关于页 -->
     <string name="about_developer">开发者</string>
@@ -77,8 +79,6 @@
     <string name="about_current_version">当前版本 %1$s</string>
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
-    <string name="about_new_version">发现新版本 %1$s</string>
-    <string name="about_view">查看</string>
     <string name="about_latest">已是最新版本（%1$s）</string>
     <string name="settings_auto_update_title">自动检查更新</string>
     <string name="settings_auto_update_summary">每次启动检查一次正式版本</string>
@@ -351,11 +351,4 @@
     <string name="language_zh">简体中文</string>
     <string name="language_en">English</string>
 
-    <!-- 图标集 -->
-    <string name="icon_pack_title">图标风格</string>
-    <string name="icon_pack_summary">切换界面图标的整套线性风格</string>
-    <string name="icon_pack_symbol">系统默认</string>
-    <string name="icon_pack_lucide">Lucide</string>
-    <string name="icon_pack_tabler">Tabler</string>
-    <string name="icon_pack_heroicons">Heroicons</string>
 </resources>

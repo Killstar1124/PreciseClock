@@ -71,12 +71,14 @@ fun OverlayPage(
                 title = stringResource(R.string.overlay_show_source_title),
                 summary = stringResource(R.string.overlay_show_source_summary),
                 checked = prefs.showSourceName,
+                startAction = { LeadingIcon(AppIcons.replyAll) },
                 onCheckedChange = { prefs.showSourceName = it }
             )
             SwitchPreference(
                 title = stringResource(R.string.overlay_show_rtt_title),
                 summary = stringResource(R.string.overlay_show_rtt_summary),
                 checked = prefs.showRtt,
+                startAction = { LeadingIcon(AppIcons.gauge) },
                 onCheckedChange = { prefs.showRtt = it }
             )
         }
@@ -87,6 +89,7 @@ fun OverlayPage(
                 title = stringResource(R.string.overlay_keep_on_title),
                 summary = stringResource(R.string.overlay_keep_on_summary),
                 checked = prefs.keepScreenOn,
+                startAction = { LeadingIcon(AppIcons.brightness) },
                 onCheckedChange = { prefs.keepScreenOn = it }
             )
         }

@@ -20,7 +20,6 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LANG_KEYS = listOf("", "zh", "en")
-private val ICON_PACK_KEYS = listOf("symbol", "lucide", "tabler", "heroicons")
 
 /**
  * 设置页：主题、配色、底栏、顶栏、缩放、备份都直接在这里调，
@@ -32,7 +31,6 @@ fun SettingsPage(
     prefs: Prefs,
     onOpenBackup: () -> Unit,
     onLanguageChanged: () -> Unit,
-    onPackChanged: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -47,12 +45,6 @@ fun SettingsPage(
         stringResource(R.string.language_system),
         stringResource(R.string.language_zh),
         stringResource(R.string.language_en)
-    )
-    val iconPackLabels = listOf(
-        stringResource(R.string.icon_pack_symbol),
-        stringResource(R.string.icon_pack_lucide),
-        stringResource(R.string.icon_pack_tabler),
-        stringResource(R.string.icon_pack_heroicons)
     )
     val wallpaperLabels = listOf(
         stringResource(R.string.wallpaper_theme),
@@ -78,23 +70,12 @@ fun SettingsPage(
             OverlayDropdownPreference(
                 title = stringResource(R.string.language_title),
                 summary = stringResource(R.string.language_summary),
-                startAction = { LeadingIcon(AppIcons.settings) },
+                startAction = { LeadingIcon(AppIcons.translate) },
                 items = languageLabels,
                 selectedIndex = LANG_KEYS.indexOf(prefs.appLang).coerceAtLeast(0),
                 onSelectedIndexChange = {
                     prefs.appLang = LANG_KEYS[it]
                     onLanguageChanged()
-                }
-            )
-            OverlayDropdownPreference(
-                title = stringResource(R.string.icon_pack_title),
-                summary = stringResource(R.string.icon_pack_summary),
-                startAction = { LeadingIcon(AppIcons.layout) },
-                items = iconPackLabels,
-                selectedIndex = ICON_PACK_KEYS.indexOf(prefs.iconPack).coerceAtLeast(0),
-                onSelectedIndexChange = {
-                    prefs.iconPack = ICON_PACK_KEYS[it]
-                    onPackChanged()
                 }
             )
             SwitchPreference(
@@ -122,7 +103,7 @@ fun SettingsPage(
                 title = stringResource(R.string.settings_scale_title),
                 summary = stringResource(R.string.settings_scale_summary),
                 valueText = "${(UI_SCALES[scaleIdx].first * 100).roundToInt()}%",
-                startAction = { LeadingIcon(AppIcons.zoomOut) },
+                startAction = { LeadingIcon(AppIcons.textScale) },
                 valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
                 steps = UI_SCALES.size - 2,
                 showKeyPoints = true,

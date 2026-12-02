@@ -93,12 +93,14 @@ fun OverlayWindowPage(
                     stringResource(R.string.window_close_pill_summary)
                 else stringResource(R.string.window_close_summary),
                 checked = prefs.showCloseButton,
+                startAction = { LeadingIcon(AppIcons.close) },
                 onCheckedChange = { prefs.showCloseButton = it }
             )
             SwitchPreference(
                 title = stringResource(R.string.window_click_title),
                 summary = stringResource(R.string.window_click_summary),
                 checked = prefs.clickToApp,
+                startAction = { LeadingIcon(AppIcons.openApp) },
                 onCheckedChange = { prefs.clickToApp = it }
             )
         }
@@ -110,6 +112,7 @@ fun OverlayWindowPage(
                 summary = if (prefs.lockPosition) stringResource(R.string.window_lock_on)
                 else stringResource(R.string.window_lock_off),
                 checked = prefs.lockPosition,
+                startAction = { LeadingIcon(AppIcons.lock) },
                 onCheckedChange = { on ->
                     prefs.lockPosition = on
                     if (on) prefs.overlayMoving = false
@@ -121,6 +124,7 @@ fun OverlayWindowPage(
                 summary = if (prefs.overlayMoving) stringResource(R.string.window_move_on)
                 else stringResource(R.string.window_move_off),
                 checked = prefs.overlayMoving,
+                startAction = { LeadingIcon(AppIcons.move) },
                 onCheckedChange = { on ->
                     prefs.overlayMoving = on
                     if (on) prefs.lockPosition = false
@@ -131,6 +135,7 @@ fun OverlayWindowPage(
                 title = stringResource(R.string.window_remember_title),
                 summary = stringResource(R.string.window_remember_summary),
                 checked = prefs.rememberPosition,
+                startAction = { LeadingIcon(AppIcons.bookmark) },
                 onCheckedChange = { prefs.rememberPosition = it }
             )
             ArrowPreference(

@@ -28,10 +28,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 data class NavItem(@StringRes val labelRes: Int, val icon: () -> ImageVector)
 
 val MainNav = listOf(
-    NavItem(R.string.nav_time) { AppIcons.clock },
-    NavItem(R.string.nav_display) { AppIcons.appWindow },
+    NavItem(R.string.nav_time) { AppIcons.pptNotes },
+    NavItem(R.string.nav_display) { AppIcons.padDevice },
     NavItem(R.string.nav_settings) { AppIcons.settings },
-    NavItem(R.string.nav_about) { AppIcons.info }
+    NavItem(R.string.nav_about) { AppIcons.error2 }
 )
 
 
@@ -93,13 +93,13 @@ fun LazyListScope.gap(height: Int = 0) {
     item { Spacer(Modifier.height(height.dp)) }
 }
 
-/** 行首图标：24dp，跟随主题前景色 */
+/** 行首图标：26dp，跟随主题前景色 */
 @Composable
 internal fun LeadingIcon(icon: ImageVector) {
     Icon(
         imageVector = icon,
         contentDescription = null,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(26.dp),
         tint = MiuixTheme.colorScheme.onSurface
     )
 }
@@ -110,7 +110,7 @@ internal fun LeadingIcon(icon: androidx.compose.ui.graphics.painter.Painter) {
     Icon(
         painter = icon,
         contentDescription = null,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(26.dp),
         tint = MiuixTheme.colorScheme.onSurface
     )
 }

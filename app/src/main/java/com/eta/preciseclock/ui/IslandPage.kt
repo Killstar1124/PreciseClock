@@ -151,6 +151,7 @@ fun IslandPage(
                 title = stringResource(R.string.island_custom_content_title),
                 summary = stringResource(R.string.island_custom_content_summary),
                 checked = prefs.islandContentOn,
+                startAction = { LeadingIcon(AppIcons.edit) },
                 onCheckedChange = { prefs.islandContentOn = it }
             )
 

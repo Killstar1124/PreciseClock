@@ -61,6 +61,8 @@
     <string name="donate_wechat">WeChat Pay</string>
     <string name="donate_alipay">Alipay</string>
     <string name="donate_copied">Link copied; please open manually</string>
+    <string name="donate_scan">Scan to pay</string>
+    <string name="donate_open_link">Open link</string>
 
     <!-- About page -->
     <string name="about_developer">Developer</string>
@@ -77,8 +79,6 @@
     <string name="about_current_version">Current version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
-    <string name="about_new_version">New version %1$s</string>
-    <string name="about_view">View</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
     <string name="settings_auto_update_title">Check Updates Automatically</string>
     <string name="settings_auto_update_summary">Check for a stable release on every launch</string>
@@ -352,11 +352,4 @@
     <string name="language_zh">Simplified Chinese</string>
     <string name="language_en">English</string>
 
-    <!-- Icon pack -->
-    <string name="icon_pack_title">Icon Style</string>
-    <string name="icon_pack_summary">Switch the whole set of outline icons</string>
-    <string name="icon_pack_symbol">Default</string>
-    <string name="icon_pack_lucide">Lucide</string>
-    <string name="icon_pack_tabler">Tabler</string>
-    <string name="icon_pack_heroicons">Heroicons</string>
 </resources>

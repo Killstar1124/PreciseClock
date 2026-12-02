@@ -353,12 +353,12 @@ internal fun IosLiquidGlassNavigationBar(
                         scaleX = s
                         scaleY = s
                     },
-                verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 horizontalAlignment = CenterHorizontally,
             ) {
                 BadgedBox(badge = { badge(index)?.invoke() }) {
                     Icon(
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(24.dp),
                         tint = if (index == currentIndex) accentColor else tabContentColor,
                         imageVector = item.icon,
                         // Decorative: the adjacent label names the item; avoids TalkBack double-read.
@@ -368,8 +368,8 @@ internal fun IosLiquidGlassNavigationBar(
                 Text(
                     text = item.label,
                     color = if (index == currentIndex) accentColor else tabContentColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

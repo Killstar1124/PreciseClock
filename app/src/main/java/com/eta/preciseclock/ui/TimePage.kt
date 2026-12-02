@@ -196,7 +196,7 @@ fun TimePage(
             ArrowPreference(
                 title = stringResource(R.string.group_time_source),
                 summary = stringResource(R.string.time_source_summary, Sources.byId(prefs.sourceId).label),
-                startAction = { LeadingIcon(AppIcons.history) },
+                startAction = { LeadingIcon(AppIcons.waiting) },
                 onClick = onOpenSources
             )
         }

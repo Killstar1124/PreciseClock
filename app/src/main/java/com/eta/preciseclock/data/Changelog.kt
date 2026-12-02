@@ -31,6 +31,34 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.27", "2026-12-02", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "捐赠弹窗微信 / 支付宝改为展示收款二维码，下方保留可直接打开或复制的链接"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "新版本提示由内联 Snackbar 改为规范模态更新对话框，弹窗内只展示最新版本小节与版本号"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "各设置行补齐 miuix Symbol 行首图标，行首图标尺寸调整为 26dp"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "液态玻璃底栏图标放大到 24dp、标签加粗到 12sp"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "一批页面与底栏图标按 Symbol 语义重新归位"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Removed,
+                "移除图标风格选择器与 Lucide / Tabler / Heroicons 三套第三方图标集，只保留默认 miuix Symbol；同步清理持久化项、备份字段与对应依赖"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.26", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

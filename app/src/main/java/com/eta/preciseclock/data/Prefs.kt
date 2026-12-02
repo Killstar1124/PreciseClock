@@ -102,11 +102,6 @@ class Prefs private constructor(ctx: Context) {
         get() = s("app_lang", "")
         set(v) = put("app_lang", v)
 
-    /** 图标集：symbol（miuix 内置）/ lucide / tabler / heroicons */
-    var iconPack: String
-        get() = s("icon_pack", "symbol").takeIf { it in ICON_PACKS } ?: "symbol"
-        set(v) = put("icon_pack", v.takeIf { it in ICON_PACKS } ?: "symbol")
-
     /** 是否使用取色（Monet） */
     var monet: Boolean
         get() = b("monet", false)
@@ -329,7 +324,6 @@ class Prefs private constructor(ctx: Context) {
         "app_version" to com.eta.preciseclock.BuildConfig.VERSION_NAME,
         "theme_mode" to themeMode,
         "app_lang" to appLang,
-        "icon_pack" to iconPack,
         "monet" to monet,
         "ui_scale" to uiScale,
         "floating_bar" to floatingBar,
@@ -375,7 +369,6 @@ class Prefs private constructor(ctx: Context) {
     fun import(map: Map<String, Any?>) {
         map["theme_mode"]?.let { themeMode = it.toString() }
         map["app_lang"]?.let { appLang = it.toString() }
-        map["icon_pack"]?.let { iconPack = it.toString() }
         (map["monet"] as? Boolean)?.let { monet = it }
         (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat() }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
@@ -427,8 +420,6 @@ class Prefs private constructor(ctx: Context) {
     companion object {
         /** 备份格式版本：2 起带 schema 字段 */
         const val SCHEMA = 2
-
-        val ICON_PACKS = setOf("symbol", "lucide", "tabler", "heroicons")
 
         @Volatile
         private var instance: Prefs? = null

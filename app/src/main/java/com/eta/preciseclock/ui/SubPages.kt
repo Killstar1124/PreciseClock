@@ -87,6 +87,7 @@ fun SyncPage(
                 title = stringResource(R.string.sync_compensate_title),
                 summary = stringResource(R.string.sync_compensate_summary),
                 checked = prefs.compensateDelay,
+                startAction = { LeadingIcon(AppIcons.gauge) },
                 onCheckedChange = { prefs.compensateDelay = it }
             )
             SliderPreference(
@@ -94,6 +95,7 @@ fun SyncPage(
                 onValueChange = { prefs.customOffsetMs = it.toInt() },
                 title = stringResource(R.string.sync_offset_title),
                 summary = stringResource(R.string.sync_offset_summary),
+                startAction = { LeadingIcon(AppIcons.tune) },
                 valueText = TimeFmt.signed(prefs.customOffsetMs.toLong()),
                 valueRange = -5000f..5000f,
                 steps = 99,

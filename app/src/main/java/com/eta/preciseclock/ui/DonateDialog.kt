@@ -1,35 +1,54 @@
 package com.eta.preciseclock.ui
 
-// 捐赠弹窗：点击关于页「支持作者」行弹出。微信 / 支付宝各一条可点链接，
-// 支付宝短链可直接跳转；微信 wxp:// 为私有协议，先尝试唤起，失败则复制链接到剪贴板。
+// 捐赠弹窗：关于页「支持作者」入口。微信 / 支付宝各展示一张由现有链接在本地编码生成的
+// 收款二维码，下方保留可点（唤起应用/浏览器）或失败后复制到剪贴板的链接。
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.MultiFormatWriter
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val WECHAT_LINK =
     "wxp://f2f0rmMxlLNZ5qPVHzz-ftbCV1i3_Jgx-3h4lPjvczFmpNm5CPF0PH8h0_LFWnInQwn-"
@@ -46,41 +65,131 @@ fun DonateDialog(onDismiss: () -> Unit) {
         summary = stringResource(R.string.donate_summary),
         onDismissRequest = onDismiss
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DonateEntry(
-                label = stringResource(R.string.donate_wechat),
-                icon = painterResource(R.drawable.ic_brand_wechat),
-                onClick = { openOrCopy(ctx, WECHAT_LINK) }
-            )
-            DonateEntry(
-                label = stringResource(R.string.donate_alipay),
-                icon = painterResource(R.drawable.ic_brand_alipay),
-                onClick = { openOrCopy(ctx, ALIPAY_LINK) }
-            )
-        }
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onDismiss,
-            colors = ButtonDefaults.buttonColorsPrimary(),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.common_close))
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DonateQrCard(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.donate_wechat),
+                    brandIcon = painterResource(R.drawable.ic_brand_wechat),
+                    link = WECHAT_LINK,
+                    onClick = { openOrCopy(ctx, WECHAT_LINK) }
+                )
+                DonateQrCard(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.donate_alipay),
+                    brandIcon = painterResource(R.drawable.ic_brand_alipay),
+                    link = ALIPAY_LINK,
+                    onClick = { openOrCopy(ctx, ALIPAY_LINK) }
+                )
+            }
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.common_close))
+            }
         }
     }
 }
 
 @Composable
-private fun DonateEntry(
+private fun DonateQrCard(
+    modifier: Modifier = Modifier,
     label: String,
-    icon: Painter,
+    brandIcon: Painter,
+    link: String,
     onClick: () -> Unit
 ) {
-    BasicComponent(
-        title = label,
-        startAction = { Icon(painter = icon, contentDescription = null) },
-        insideMargin = PaddingValues(12.dp, 14.dp),
-        onClick = onClick
-    )
+    val scheme = MiuixTheme.colorScheme
+    val qr = rememberQrImageBitmap(link)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(androidx.compose.ui.graphics.Color.White)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (qr != null) {
+                Image(
+                    bitmap = qr,
+                    contentDescription = label,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Icon(
+                    painter = brandIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                painter = brandIcon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                fontWeight = FontWeight.SemiBold,
+                color = androidx.compose.ui.graphics.Color.Black
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.donate_scan),
+            color = scheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.donate_open_link),
+            color = scheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.clickable(onClick = onClick)
+        )
+    }
+}
+
+/** 用 ZXing 把链接编码成二维码位图；失败返回 null，界面回退展示品牌图标。 */
+@Composable
+private fun rememberQrImageBitmap(content: String): ImageBitmap? = remember(content) {
+    runCatching {
+        val size = 640
+        val hints = mapOf(
+            EncodeHintType.MARGIN to 1,
+            EncodeHintType.CHARACTER_SET to "UTF-8"
+        )
+        val matrix = MultiFormatWriter()
+            .encode(content, BarcodeFormat.QR_CODE, size, size, hints)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        for (x in 0 until matrix.width) {
+            for (y in 0 until matrix.height) {
+                bitmap.setPixel(
+                    x, y,
+                    if (matrix[x, y]) Color.BLACK else Color.WHITE
+                )
+            }
+        }
+        bitmap.asImageBitmap()
+    }.getOrNull()
 }
 
 /** 先尝试直接唤起对应应用/浏览器；没有可处理的应用或跳转失败时，复制链接并提示手动打开。 */

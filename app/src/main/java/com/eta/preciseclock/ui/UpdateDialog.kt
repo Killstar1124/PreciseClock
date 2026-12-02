@@ -1,7 +1,7 @@
 package com.eta.preciseclock.ui
 
-// 启动时自动检查到新版本后弹出的更新对话框。
-// 沿用 miuix 0.9.5-rc02 的 OverlayDialog 规范：标题 + 摘要 + 可滚动正文 + 双按钮，
+// 启动自动检查 / 手动检查到新版本后弹出的更新对话框（模态）。
+// 沿用 miuix 0.9.5-rc03 的 OverlayDialog 规范：标题 + 摘要 + 可滚动正文 + 双按钮，
 // 与输入弹窗、字体导入弹窗同一套样式；不做下载安装，只跳到 Release 页由用户自己装。
 
 import android.content.Intent
@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.BuildConfig
 import com.eta.preciseclock.R
@@ -43,7 +44,7 @@ fun UpdateDialog(
         show = true,
         title = stringResource(R.string.update_title),
         summary = stringResource(
-            R.string.update_summary, release.name, BuildConfig.VERSION_NAME
+            R.string.update_summary, release.tag, BuildConfig.VERSION_NAME
         ),
         onDismissRequest = onDismiss
     ) {
@@ -53,14 +54,25 @@ fun UpdateDialog(
                 .heightIn(max = 320.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            if (release.notes.isNotBlank()) {
+            // 版本号作为正文主标题，醒目但不抢对话框标题。
+            Text(
+                text = release.tag,
+                style = styles.title3,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface
+            )
+
+            val notes = releaseNotes(release.notes)
+            if (notes.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = release.notes.trim(),
+                    text = notes,
                     style = styles.footnote1,
                     color = scheme.onSurfaceVariantSummary
                 )
-                Spacer(Modifier.height(18.dp))
             }
+
+            Spacer(Modifier.height(18.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -88,4 +100,23 @@ fun UpdateDialog(
             }
         }
     }
+}
+
+/**
+ * 发布说明整段是全量 CHANGELOG，这里只保留最新一个版本小节；
+ * 顺手去掉 Markdown 的 `#` 标题标记，正文按纯文本展示。
+ */
+private fun releaseNotes(notes: String): String {
+    val lines = notes.lines()
+    val start = lines.indexOfFirst { it.trimStart().startsWith("## ") }
+    val body = if (start >= 0) {
+        val end = (start + 1 until lines.size)
+            .firstOrNull { lines[it].trimStart().startsWith("## ") } ?: lines.size
+        lines.subList(start, end)
+    } else {
+        lines
+    }
+    return body.joinToString("\n") { line ->
+        line.trimStart().replace(Regex("^#{1,3}\\s*"), "").trimEnd()
+    }.trim()
 }

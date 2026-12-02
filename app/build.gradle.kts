@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 126
-        versionName = "1.26"
+        versionCode = 127
+        versionName = "1.27"
     }
 
     signingConfigs {
@@ -110,21 +110,10 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     // 原生上岛：直接构 build miui.focus.param，跳过 HyperIsland 的代理转发
     implementation("io.github.d4viddf:hyperisland_kit:0.4.5")
+    // 捐赠收款码：由现有微信/支付宝链接在本地编码生成二维码（纯 Java 核心包）
+    implementation("com.google.zxing:core:3.5.4")
 
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)
     implementation(compose.foundation)
-
-    // 第三方线性图标集（社区转译的 KMP ImageVector）：Lucide / Tabler / Heroicons，可在设置里切换。
-    // 注意：outline 构件会经 common 模块再带一个同名 `-android-debug` 构件，与直接依赖的基础构件
-    // 在 debug 构建下类重复（CheckDuplicateClasses 失败），这里把重复的 debug 传递件排除。
-    implementation("com.composables:icons-lucide-cmp-android:2.2.1")
-    implementation("com.composables:icons-tabler-cmp-android:2.2.1")
-    implementation("com.composables:icons-tabler-outline-cmp-android:2.2.1") {
-        exclude(group = "com.composables", module = "icons-tabler-cmp-android-debug")
-    }
-    implementation("com.composables:icons-heroicons-cmp-android:2.2.1")
-    implementation("com.composables:icons-heroicons-outline-cmp-android:2.2.1") {
-        exclude(group = "com.composables", module = "icons-heroicons-cmp-android-debug")
-    }
 }

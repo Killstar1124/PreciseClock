@@ -69,6 +69,7 @@ fun AboutPage(
     onOpenCredits: () -> Unit,
     onOpenChangelog: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -210,7 +211,7 @@ fun AboutPage(
 
             groupTitle(projectTitle)
             groupCard {
-                CheckUpdateRow()
+                CheckUpdateRow(onNewRelease = onNewRelease)
                 SwitchPreference(
                     title = stringResource(R.string.settings_auto_update_title),
                     summary = stringResource(R.string.settings_auto_update_summary),
@@ -251,13 +252,13 @@ fun AboutPage(
                 ArrowPreference(
                     title = stringResource(R.string.route_changelog),
                     summary = stringResource(R.string.about_changelog_summary),
-                    startAction = { LeadingIcon(AppIcons.history) },
+                    startAction = { LeadingIcon(AppIcons.pptNotes) },
                     onClick = onOpenChangelog
                 )
                 ArrowPreference(
                     title = stringResource(R.string.route_credits),
                     summary = stringResource(R.string.about_credits_summary),
-                    startAction = { LeadingIcon(AppIcons.library) },
+                    startAction = { LeadingIcon(AppIcons.notes) },
                     onClick = onOpenCredits
                 )
                 ArrowPreference(
@@ -269,7 +270,7 @@ fun AboutPage(
                 BasicComponent(
                     title = stringResource(R.string.about_feedback),
                     summary = stringResource(R.string.about_feedback_summary),
-                    startAction = { LeadingIcon(AppIcons.message) },
+                    startAction = { LeadingIcon(AppIcons.reply) },
                     endActions = {
                         Icon(
                             imageVector = AppIcons.link,
@@ -313,7 +314,9 @@ fun AboutPage(
  * 逻辑与之前一致：查 GitHub Releases 最新一条，比当前 versionName 新就提示。
  */
 @Composable
-private fun CheckUpdateRow() {
+private fun CheckUpdateRow(
+    onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit
+) {
     val ctx = LocalContext.current
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -338,20 +341,8 @@ private fun CheckUpdateRow() {
                         )
                     )
                 } else if (com.eta.preciseclock.data.Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
-                    AppSnackbar.show(
-                        ctx.getString(R.string.about_new_version, rel.tag),
-                        actionLabel = ctx.getString(R.string.about_view),
-                        onAction = {
-                            runCatching {
-                                ctx.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse(rel.pageUrl)
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        }
-                    )
+                    // 有新版本：走与启动自动检查同一条规范更新对话框，不再用带按钮的 Snackbar。
+                    onNewRelease(rel)
                 } else {
                     AppSnackbar.show(ctx.getString(R.string.about_latest, rel.tag))
                 }

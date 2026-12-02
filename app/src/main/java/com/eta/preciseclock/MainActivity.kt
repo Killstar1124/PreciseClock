@@ -133,11 +133,9 @@ class MainActivity : ComponentActivity() {
             val monet = remember(rev) { prefs.monet }
             val scale = remember(rev) { prefs.uiScale }
             AppTheme(mode = mode, monet = monet, uiScale = scale) {
-                AppIcons.currentPack = prefs.iconPack
                 AppRoot(
                     prefs,
-                    onLanguageChanged = { activity.recreate() },
-                    onPackChanged = { activity.recreate() }
+                    onLanguageChanged = { activity.recreate() }
                 )
             }
         }
@@ -212,7 +210,7 @@ private val rootRoutes = listOf(AppRoute.Time, AppRoute.Overlay, AppRoute.Settin
  * - 弹层由 Scaffold 的 MiuixPopupHost 承载，同样在录制层之外。
  */
 @Composable
-private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit, onPackChanged: () -> Unit) {
+private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     val ctx = LocalContext.current
     val backStack: NavBackStack = rememberNavBackStack<AppRoute>(AppRoute.Shell)
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
@@ -360,7 +358,6 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit, onPackChanged: 
                                     prefs = prefs,
                                     onOpenBackup = { open(AppRoute.Backup) },
                                     onLanguageChanged = onLanguageChanged,
-                                    onPackChanged = onPackChanged,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -369,6 +366,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit, onPackChanged: 
                                     onOpenChangelog = { open(AppRoute.Changelog) },
                                     onOpenPrivacy = { open(AppRoute.Privacy) },
                                     onOpenCredits = { open(AppRoute.Credits) },
+                                    onNewRelease = { pendingUpdate = it },
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
