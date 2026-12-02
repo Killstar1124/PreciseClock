@@ -29,7 +29,7 @@ data class NavItem(@StringRes val labelRes: Int, val icon: () -> ImageVector)
 
 val MainNav = listOf(
     NavItem(R.string.nav_time) { AppIcons.pptNotes },
-    NavItem(R.string.nav_display) { AppIcons.padDevice },
+    NavItem(R.string.nav_display) { AppIcons.screenMirroring },
     NavItem(R.string.nav_settings) { AppIcons.settings },
     NavItem(R.string.nav_about) { AppIcons.error2 }
 )

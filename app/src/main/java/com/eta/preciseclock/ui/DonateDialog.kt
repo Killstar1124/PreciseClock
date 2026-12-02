@@ -22,11 +22,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,35 +65,57 @@ private const val ALIPAY_LINK =
     "https://qr.alipay.com/fkx121251xwhzanj8qk9z4a"
 
 @Composable
-fun DonateDialog(onDismiss: () -> Unit) {
+fun DonateDialog(show: Boolean, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
 
+    // 两张码提前在后台线程编好缓存：逐像素编码很重（640²），若放在入场那一帧同步做，
+    // 主线程被占住，入场动画就会顿一下、看起来像「走位不对」。
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.Default) {
+            ensureQrBitmap(WECHAT_LINK)
+            ensureQrBitmap(ALIPAY_LINK)
+        }
+    }
+
     OverlayDialog(
-        show = true,
+        show = show,
         title = stringResource(R.string.donate_title),
         summary = stringResource(R.string.donate_summary),
         onDismissRequest = onDismiss
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // 外层列不滚动：底部关闭按钮固定常驻，只有中间二维码区可滑动。
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 320.dp)
+        ) {
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
             ) {
-                DonateQrCard(
-                    modifier = Modifier.weight(1f),
-                    label = stringResource(R.string.donate_wechat),
-                    brandIcon = painterResource(R.drawable.ic_brand_wechat),
-                    link = WECHAT_LINK,
-                    onClick = { openOrCopy(ctx, WECHAT_LINK) }
-                )
-                DonateQrCard(
-                    modifier = Modifier.weight(1f),
-                    label = stringResource(R.string.donate_alipay),
-                    brandIcon = painterResource(R.drawable.ic_brand_alipay),
-                    link = ALIPAY_LINK,
-                    onClick = { openOrCopy(ctx, ALIPAY_LINK) }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DonateQrCard(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.donate_wechat),
+                        brandIcon = painterResource(R.drawable.ic_brand_wechat),
+                        link = WECHAT_LINK,
+                        onClick = { openOrCopy(ctx, WECHAT_LINK) }
+                    )
+                    DonateQrCard(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.donate_alipay),
+                        brandIcon = painterResource(R.drawable.ic_brand_alipay),
+                        link = ALIPAY_LINK,
+                        onClick = { openOrCopy(ctx, ALIPAY_LINK) }
+                    )
+                }
             }
+
+            Spacer(Modifier.height(18.dp))
             Button(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColorsPrimary(),
@@ -168,28 +199,48 @@ private fun DonateQrCard(
     }
 }
 
-/** 用 ZXing 把链接编码成二维码位图；失败返回 null，界面回退展示品牌图标。 */
-@Composable
-private fun rememberQrImageBitmap(content: String): ImageBitmap? = remember(content) {
-    runCatching {
-        val size = 640
-        val hints = mapOf(
-            EncodeHintType.MARGIN to 1,
-            EncodeHintType.CHARACTER_SET to "UTF-8"
-        )
-        val matrix = MultiFormatWriter()
-            .encode(content, BarcodeFormat.QR_CODE, size, size, hints)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        for (x in 0 until matrix.width) {
-            for (y in 0 until matrix.height) {
-                bitmap.setPixel(
-                    x, y,
-                    if (matrix[x, y]) Color.BLACK else Color.WHITE
-                )
-            }
+/** 二维码位图缓存：同一链接只编码一次，后续开弹窗直接命中。 */
+private val qrCache = HashMap<String, ImageBitmap>()
+
+private fun ensureQrBitmap(content: String): ImageBitmap? {
+    synchronized(qrCache) { qrCache[content] }?.let { return it }
+    val bitmap = buildQrBitmap(content) ?: return null
+    synchronized(qrCache) { qrCache[content] = bitmap }
+    return bitmap
+}
+
+/** 用 ZXing 编码成二维码位图；失败返回 null，界面回退展示品牌图标。整段在调用方放到后台线程执行。 */
+private fun buildQrBitmap(content: String): ImageBitmap? = runCatching {
+    val size = 640
+    val hints = mapOf(
+        EncodeHintType.MARGIN to 1,
+        EncodeHintType.CHARACTER_SET to "UTF-8"
+    )
+    val matrix = MultiFormatWriter()
+        .encode(content, BarcodeFormat.QR_CODE, size, size, hints)
+    // 一并写进 IntArray 再 setPixels，比逐像素 setPixel 快一个量级。
+    val pixels = IntArray(size * size)
+    for (y in 0 until size) {
+        val row = y * size
+        for (x in 0 until size) {
+            pixels[row + x] = if (matrix[x, y]) Color.BLACK else Color.WHITE
         }
-        bitmap.asImageBitmap()
-    }.getOrNull()
+    }
+    Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()
+}.getOrNull()
+
+/** 组件里读缓存；没命中就在后台补算，界面先回退品牌图标，不阻塞动画。 */
+@Composable
+private fun rememberQrImageBitmap(content: String): ImageBitmap? {
+    var bitmap by remember(content) {
+        mutableStateOf(synchronized(qrCache) { qrCache[content] })
+    }
+    LaunchedEffect(content) {
+        if (bitmap == null) {
+            bitmap = withContext(Dispatchers.Default) { ensureQrBitmap(content) }
+        }
+    }
+    return bitmap
 }
 
 /** 先尝试直接唤起对应应用/浏览器；没有可处理的应用或跳转失败时，复制链接并提示手动打开。 */

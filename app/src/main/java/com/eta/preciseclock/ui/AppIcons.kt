@@ -33,6 +33,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Merge
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Months
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
@@ -48,6 +49,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Reply
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
 import top.yukonga.miuix.kmp.icon.symbol.RotateLeft
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.ScreenMirroring
 import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
 import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Settings
@@ -122,6 +124,8 @@ object AppIcons {
     private val fNotes = sym { MiuixIcons.Symbol.Notes }
     private val fWaiting = sym { MiuixIcons.Symbol.Waiting }
     private val fPadDevice = sym { MiuixIcons.Symbol.PadDevice }
+    private val fScreenMirroring = sym { MiuixIcons.Symbol.ScreenMirroring }
+    private val fMerge = sym { MiuixIcons.Symbol.Merge }
     private val fError2 = sym { MiuixIcons.Symbol.Error2 }
 
     // 显示与样式
@@ -187,5 +191,7 @@ object AppIcons {
     val notes: ImageVector get() = fNotes
     val waiting: ImageVector get() = fWaiting
     val padDevice: ImageVector get() = fPadDevice
+    val screenMirroring: ImageVector get() = fScreenMirroring
+    val merge: ImageVector get() = fMerge
     val error2: ImageVector get() = fError2
 }

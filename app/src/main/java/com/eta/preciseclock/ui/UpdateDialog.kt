@@ -18,6 +18,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -37,16 +41,21 @@ fun UpdateDialog(
     release: Updater.Release?,
     onDismiss: () -> Unit
 ) {
-    if (release == null) return
     val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
 
+    // 退场动画播放期间内容必须还留在组合树里，所以组件常驻、只把 show 交给 OverlayDialog；
+    // 记住最近一次非空的 release，show 关掉后仍用它渲染，避免像以前那样整块被移除导致没有退场。
+    var lastRelease by remember { mutableStateOf<Updater.Release?>(null) }
+    release?.let { lastRelease = it }
+    val shown = release ?: lastRelease ?: return
+
     OverlayDialog(
-        show = true,
+        show = release != null,
         title = stringResource(R.string.update_title),
         summary = stringResource(
-            R.string.update_summary, release.tag, BuildConfig.VERSION_NAME
+            R.string.update_summary, shown.tag, BuildConfig.VERSION_NAME
         ),
         onDismissRequest = onDismiss
     ) {
@@ -65,7 +74,7 @@ fun UpdateDialog(
                 Column(Modifier.fillMaxWidth()) {
                     // 版本号作为正文主标题，醒目但不抢对话框标题。
                     Text(
-                        text = release.tag,
+                        text = shown.tag,
                         style = styles.title3,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSurface
@@ -79,7 +88,7 @@ fun UpdateDialog(
                             .background(scheme.onSurfaceVariantSummary.copy(alpha = 0.15f))
                     )
 
-                    val notes = releaseNotes(release.notes)
+                    val notes = releaseNotes(shown.notes)
                     if (notes.isNotBlank()) {
                         Spacer(Modifier.height(14.dp))
                         Text(
@@ -105,7 +114,7 @@ fun UpdateDialog(
                             ctx.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    Uri.parse(release.pageUrl)
+                                    Uri.parse(shown.pageUrl)
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }

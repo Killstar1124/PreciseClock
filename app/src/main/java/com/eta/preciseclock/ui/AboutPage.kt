@@ -255,7 +255,7 @@ fun AboutPage(
                 ArrowPreference(
                     title = stringResource(R.string.route_changelog),
                     summary = stringResource(R.string.about_changelog_summary),
-                    startAction = { LeadingIcon(AppIcons.pptNotes) },
+                    startAction = { LeadingIcon(AppIcons.merge) },
                     onClick = onOpenChangelog
                 )
                 ArrowPreference(
@@ -306,9 +306,7 @@ fun AboutPage(
             }
         }
 
-        if (showDonate) {
-            DonateDialog(onDismiss = { showDonate = false })
-        }
+        DonateDialog(show = showDonate, onDismiss = { showDonate = false })
     }
 }
 
@@ -369,7 +367,7 @@ private fun CheckUpdateRow(
                     } else {
                         Toast.makeText(
                             ctx,
-                            ctx.getString(R.string.about_latest, rel.tag) + "（${rel.source}）",
+                            ctx.getString(R.string.about_latest, rel.tag),
                             Toast.LENGTH_LONG
                         ).show()
                     }
