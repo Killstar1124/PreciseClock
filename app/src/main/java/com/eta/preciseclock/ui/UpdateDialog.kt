@@ -7,6 +7,7 @@ package com.eta.preciseclock.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,28 +50,45 @@ fun UpdateDialog(
         ),
         onDismissRequest = onDismiss
     ) {
+        // 外层列不滚动：底部「取消 / 更新」按钮固定常驻，只有中间日志区可滑动。
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 320.dp)
-                .verticalScroll(rememberScrollState())
         ) {
-            // 版本号作为正文主标题，醒目但不抢对话框标题。
-            Text(
-                text = release.tag,
-                style = styles.title3,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface
-            )
+            // 可滑动的正文区：占满剩余高度，超长内容在这里滚动。
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    // 版本号作为正文主标题，醒目但不抢对话框标题。
+                    Text(
+                        text = release.tag,
+                        style = styles.title3,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface
+                    )
 
-            val notes = releaseNotes(release.notes)
-            if (notes.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = notes,
-                    style = styles.footnote1,
-                    color = scheme.onSurfaceVariantSummary
-                )
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(scheme.onSurfaceVariantSummary.copy(alpha = 0.15f))
+                    )
+
+                    val notes = releaseNotes(release.notes)
+                    if (notes.isNotBlank()) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = notes,
+                            style = styles.footnote1,
+                            color = scheme.onSurfaceVariantSummary
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(18.dp))

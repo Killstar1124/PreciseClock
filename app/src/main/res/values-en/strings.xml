@@ -47,10 +47,10 @@
     <string name="crash_title">Last Crash</string>
 
     <!-- Update dialog -->
-    <string name="update_title">New Version Available</string>
+    <string name="update_title">What\'s New</string>
     <string name="update_summary">%1$s · Current %2$s</string>
-    <string name="update_later">Later</string>
-    <string name="update_view">View Update</string>
+    <string name="update_later">Cancel</string>
+    <string name="update_view">Update</string>
 
     <!-- Input dialog -->
     <string name="input_invalid">Invalid format</string>
@@ -77,6 +77,7 @@
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
     <string name="about_current_version">Current version %1$s</string>
+    <string name="about_update_available">New version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>

@@ -31,6 +31,30 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.28", "2026-12-02", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复检测到新版本后更新对话框不弹出的问题：对话框状态未被弹窗宿主收集，已在根层级补宿主"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "检查更新新增 jsDelivr 镜像兜底：API 限流或网页不可达时，从镜像读取 version.json 获取最新版本号"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "更新对话框改为规范样式：标题「更新日志」，底部「取消 / 更新」按钮固定常驻，日志区独立滚动"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "有新版本时检查更新行显示「有新版本」摘要与红点，关闭对话框后提示保留，再点可重新打开"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "精简更新提示，移除与弹窗重复的成功 / 等待 Toast，失败与已是最新仍保留提示"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.27", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

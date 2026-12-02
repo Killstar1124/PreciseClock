@@ -47,10 +47,10 @@
     <string name="crash_title">上次崩溃记录</string>
 
     <!-- 更新弹窗 -->
-    <string name="update_title">发现新版本</string>
+    <string name="update_title">更新日志</string>
     <string name="update_summary">%1$s · 当前 %2$s</string>
-    <string name="update_later">稍后再说</string>
-    <string name="update_view">查看更新</string>
+    <string name="update_later">取消</string>
+    <string name="update_view">更新</string>
 
     <!-- 输入弹窗 -->
     <string name="input_invalid">内容格式不正确</string>
@@ -77,6 +77,7 @@
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>
     <string name="about_current_version">当前版本 %1$s</string>
+    <string name="about_update_available">有新版本 %1$s</string>
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
     <string name="about_latest">已是最新版本（%1$s）</string>

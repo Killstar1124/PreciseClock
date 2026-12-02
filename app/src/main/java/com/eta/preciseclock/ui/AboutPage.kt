@@ -8,6 +8,8 @@ package com.eta.preciseclock.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +72,7 @@ fun AboutPage(
     onOpenChangelog: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit,
+    pendingRelease: com.eta.preciseclock.data.Updater.Release?,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -144,7 +147,7 @@ fun AboutPage(
                     }
             )
             Text(
-                text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                text = "Version ${BuildConfig.VERSION_NAME}",
                 fontSize = 13.sp,
                 color = scheme.onSurfaceVariantSummary,
                 modifier = Modifier
@@ -211,7 +214,7 @@ fun AboutPage(
 
             groupTitle(projectTitle)
             groupCard {
-                CheckUpdateRow(onNewRelease = onNewRelease)
+                CheckUpdateRow(knownRelease = pendingRelease, onNewRelease = onNewRelease)
                 SwitchPreference(
                     title = stringResource(R.string.settings_auto_update_title),
                     summary = stringResource(R.string.settings_auto_update_summary),
@@ -315,36 +318,68 @@ fun AboutPage(
  */
 @Composable
 private fun CheckUpdateRow(
+    knownRelease: com.eta.preciseclock.data.Updater.Release?,
     onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit
 ) {
     val ctx = LocalContext.current
+    val scheme = MiuixTheme.colorScheme
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val summary = when {
+        checking -> stringResource(R.string.about_checking)
+        knownRelease != null -> stringResource(R.string.about_update_available, knownRelease.tag)
+        else -> stringResource(R.string.about_current_version, BuildConfig.VERSION_NAME)
+    }
     ArrowPreference(
         title = stringResource(R.string.about_check_update),
-        summary = if (checking) stringResource(R.string.about_checking)
-        else stringResource(R.string.about_current_version, BuildConfig.VERSION_NAME),
+        summary = summary,
         startAction = { LeadingIcon(AppIcons.refresh) },
+        endActions = {
+            // 有未处理的新版本时，行尾标一个红点。
+            if (knownRelease != null) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(scheme.error)
+                )
+            }
+        },
         onClick = {
             if (checking) return@ArrowPreference
             checking = true
             scope.launch {
-                val res = com.eta.preciseclock.data.Updater.latest()
-                checking = false
-                val rel = res.getOrNull()
-                if (rel == null) {
-                    AppSnackbar.show(
-                        ctx.getString(
-                            R.string.about_update_failed,
-                            res.exceptionOrNull()?.message
-                                ?: ctx.getString(R.string.about_network_error)
-                        )
-                    )
-                } else if (com.eta.preciseclock.data.Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
-                    // 有新版本：走与启动自动检查同一条规范更新对话框，不再用带按钮的 Snackbar。
-                    onNewRelease(rel)
-                } else {
-                    AppSnackbar.show(ctx.getString(R.string.about_latest, rel.tag))
+                try {
+                    val res = com.eta.preciseclock.data.Updater.latest()
+                    checking = false
+                    val rel = res.getOrNull()
+                    if (rel == null) {
+                        Toast.makeText(
+                            ctx,
+                            ctx.getString(
+                                R.string.about_update_failed,
+                                res.exceptionOrNull()?.message
+                                    ?: ctx.getString(R.string.about_network_error)
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else if (com.eta.preciseclock.data.Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
+                        // 有新版本：直接走规范更新对话框，不再叠“发现新版本”Toast（与弹窗重复）。
+                        onNewRelease(rel)
+                    } else {
+                        Toast.makeText(
+                            ctx,
+                            ctx.getString(R.string.about_latest, rel.tag) + "（${rel.source}）",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } catch (t: Throwable) {
+                    checking = false
+                    Toast.makeText(
+                        ctx,
+                        "异常：${t.javaClass.simpleName}: ${t.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }

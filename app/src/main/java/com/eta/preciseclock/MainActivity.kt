@@ -242,12 +242,16 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
 
     // 每次启动自动查一次 GitHub Releases：有更新就弹对话框；查不到、被限流、网络异常都静默，
     // 不打扰用户（关于页里的手动「检查更新」仍会把结果写成提示）。
-    var pendingUpdate by remember { mutableStateOf<Updater.Release?>(null) }
+    // 已知的新版本：关闭对话框后仍保留，检查更新行的红点/“有新版本”提示常驻，直到更新或下次检查。
+    var knownRelease by remember { mutableStateOf<Updater.Release?>(null) }
+    // 当前正在弹出的更新对话框；点「取消」只清这个，不清 knownRelease。
+    var dialogRelease by remember { mutableStateOf<Updater.Release?>(null) }
     LaunchedEffect(Unit) {
         if (prefs.autoCheckUpdate) {
             val rel = Updater.latest().getOrNull()
             if (rel != null && Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
-                pendingUpdate = rel
+                knownRelease = rel
+                dialogRelease = rel
             }
         }
     }
@@ -265,8 +269,16 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
         }
     }
 
-    // One route host. Each entry carries its own chrome, padding, backdrop and scroll owner.
-    NavDisplay(
+    // 最外层透明 Scaffold：提供 miuix 弹窗宿主（默认 MiuixPopupHost）。
+    // OverlayDialog 的状态必须处于某个 Scaffold 子树内才会被宿主收集渲染；此前更新对话框
+    // 挂在 AppRoot 里、所有 Scaffold 之外，检测到新版本也只是写进一个无人渲染的空列表，故不弹窗。
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
+    ) {
+        // One route host. Each entry carries its own chrome, padding, backdrop and scroll owner.
+        NavDisplay(
         backStack = backStack,
         modifier = Modifier.fillMaxSize(),
         onBack = pop,
@@ -366,7 +378,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     onOpenChangelog = { open(AppRoute.Changelog) },
                                     onOpenPrivacy = { open(AppRoute.Privacy) },
                                     onOpenCredits = { open(AppRoute.Credits) },
-                                    onNewRelease = { pendingUpdate = it },
+                                    onNewRelease = { knownRelease = it; dialogRelease = it },
+                                    pendingRelease = knownRelease,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -381,7 +394,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
         }
     }
 
-    UpdateDialog(release = pendingUpdate, onDismiss = { pendingUpdate = null })
+        UpdateDialog(release = dialogRelease, onDismiss = { dialogRelease = null })
+    }
 }
 
 
