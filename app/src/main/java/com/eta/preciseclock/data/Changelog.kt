@@ -31,6 +31,30 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.29", "2026-12-02", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复更新对话框关闭时没有退场动画的问题：弹窗改为常驻、由显示状态驱动进出场，退场期间继续渲染最近一次内容"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复捐赠弹窗入场动画卡顿、位置突兀的问题：收款码编码移到后台线程并加缓存，入场不再被主线程阻塞"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "「已是最新版本」提示只保留版本号，不再附带更新来源后缀"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "捐赠弹窗正文区加上高度上限并可滚动，关闭按钮固定在底部，与更新对话框保持一致"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "底栏「显示」图标改为 ScreenMirroring，关于页「更新日志」图标改为 Merge"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.28", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
