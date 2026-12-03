@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 
 internal object AppSnackbar {
     val state = SnackbarHostState()
@@ -21,8 +22,9 @@ internal object AppSnackbar {
 
     fun show(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
         scope.launch {
-            state.showSnackbar(message = message, actionLabel = actionLabel)
-            onAction?.invoke()
+            val result = state.showSnackbar(message = message, actionLabel = actionLabel)
+            // 只有真点了操作按钮才触发回调；单纯超时/滑走关闭不应当成点击。
+            if (result == SnackbarResult.ActionPerformed) onAction?.invoke()
         }
     }
 }

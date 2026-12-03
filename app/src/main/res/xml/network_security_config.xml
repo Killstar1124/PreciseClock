@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  明文 HTTP 只对拼多多那个校时接口放行：它的时间接口本身只有 http，没有可用 https。
+  其余所有域名（含用户自己填的自定义源）一律要求 HTTPS，
+  不再用 android:usesCleartextTraffic="true" 全局开门。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">api.pinduoduo.com</domain>
+    </domain-config>
+</network-security-config>

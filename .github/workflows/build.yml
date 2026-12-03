@@ -25,6 +25,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # 先跑单测：核心逻辑（重复顺延、备份字段钳制）回归失败就直接挡在这里，
+      # 不往下浪费一次打包。日志在失败时也要能拿到。
+      - name: Unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
+      # 静态检查关卡：lint 的 Error 全部清零后才能进 CI（API 兼容、资源格式、可访问性都在这层拦）。
+      - name: Lint
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:lintDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
       - name: Build debug APK
         run: |
           chmod +x ./gradlew

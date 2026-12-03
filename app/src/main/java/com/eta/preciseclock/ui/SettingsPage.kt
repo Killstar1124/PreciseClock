@@ -177,10 +177,13 @@ fun SettingsPage(
                     else -> R.string.theme_system
                 }
                 Text(
+                    // 开了 Mount 主题时多显示一段后缀：用完整格式串而不是拼接，
+                    // 中英文都能各自安排词序（以前把「 · Mount」写死在代码里，中文界面也冒出英文）
                     text = stringResource(
-                        R.string.settings_current_theme,
+                        if (prefs.monet) R.string.settings_current_theme_mount
+                        else R.string.settings_current_theme,
                         stringResource(themeLabelRes)
-                    ) + if (prefs.monet) " · Mount" else "",
+                    ),
                     style = styles.footnote1,
                     color = scheme.onSurfaceVariantSummary
                 )

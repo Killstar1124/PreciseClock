@@ -20,15 +20,28 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- 事件到点提醒走系统精确闹钟，否则进程被回收后就不会响。
+         USE_EXACT_ALARM 在 33+ 默认授予（无需引导用户去设置里点）；
+         SCHEDULE_EXACT_ALARM 覆盖 31~32，没授予时自动退化成窗口闹钟。 -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <!-- 重启后重建已排的闹钟 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- enableOnBackInvokedCallback 只在 API 33+ 生效，26–32 忽略；有意声明，tools:ignore 抑制 UnusedAttribute -->
     <application
         android:name=".PreciseClockApp"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
+        tools:ignore="UnusedAttribute"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.PreciseClock.Splash">
 
         <activity
@@ -61,6 +74,24 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="dynamic_island_clock" />
         </service>
+
+        <!-- 精确闹钟到点回调：显式广播，只有本应用能发，故不导出 -->
+        <receiver
+            android:name=".time.ReminderReceiver"
+            android:exported="false" />
+
+        <!-- 开机 / 应用更新 / 改时间后重建闹钟 -->
+        <receiver
+            android:name=".time.BootReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

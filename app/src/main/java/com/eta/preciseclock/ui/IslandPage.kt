@@ -71,13 +71,16 @@ fun IslandPage(
     val nativeIslandOk = remember { IslandService.nativeSupported(ctx) }
     var reload by remember { mutableStateOf(0) }
 
-    // 选自定义图标：拷贝进应用私有目录，避免重启后没有读外部图片的权限
+    // 选自定义图标：拷贝进应用私有目录，避免重启后没有读外部图片的权限。
+    // 文件名带时间戳，不用固定名覆盖：否则路径不变，岛上按路径缓存的旧位图不会刷新。
     val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             runCatching {
                 val dir = java.io.File(ctx.filesDir, "island")
                 dir.mkdirs()
-                val out = java.io.File(dir, "icon.png")
+                // 清掉上一张自定义图标，避免目录随换图次数堆积
+                dir.listFiles()?.forEach { it.delete() }
+                val out = java.io.File(dir, "icon_${System.currentTimeMillis()}.png")
                 ctx.contentResolver.openInputStream(uri)?.use { input ->
                     out.outputStream().use { output -> input.copyTo(output) }
                 }

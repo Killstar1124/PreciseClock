@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
@@ -55,6 +56,7 @@ fun CustomSourcePage(
     backdrop: Backdrop?
 ) {
     val ctx = LocalContext.current
+    val res = LocalResources.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
 
@@ -217,22 +219,47 @@ fun CustomSourcePage(
                     ) { Text(if (existing == null) stringResource(R.string.common_cancel) else stringResource(R.string.common_delete)) }
                     GlassDialogButton(
                         onClick = {
+                            val rawUrl = urlState.text.toString().trim()
+                            // 空地址先拦下，免得存进去之后同步失败却看不出原因
+                            if (rawUrl.isBlank()) {
+                                android.widget.Toast.makeText(
+                                    ctx,
+                                    res.getString(R.string.source_url_blank),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                                return@GlassDialogButton
+                            }
+                            // 系统网络安全策略已禁止明文 HTTP（只给拼多多接口留了例外），
+                            // 这里提前拦下，免得存进去之后同步失败却看不出原因
+                            if (rawUrl.startsWith("http://", ignoreCase = true)) {
+                                android.widget.Toast.makeText(
+                                    ctx,
+                                    res.getString(R.string.source_https_only),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                                return@GlassDialogButton
+                            }
                             if (existing != null) {
                                 val list = Sources.custom.toMutableList()
                                 val i = list.indexOfFirst { it.id == existing.id }
                                 if (i >= 0) {
                                     list[i] = existing.copy(
                                         label = nameState.text.toString().ifBlank { existing.label },
-                                        url = urlState.text.toString(),
+                                        url = rawUrl,
                                         regex = regexState.text.toString().ifBlank { null }
                                     )
                                 }
                                 Sources.saveCustom(ctx, list)
                             } else {
+                                // id 用随机短后缀并与本地已有源去重，避免同一毫秒连建两条撞 id
+                                val used = Sources.custom.map { it.id }.toMutableSet()
+                                var suffix = java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+                                var n = 1
+                                while ("custom_$suffix" in used) suffix = "${suffix}_${n++}"
                                 val list = Sources.custom + TimeEndpoint(
-                                    id = "custom_" + System.currentTimeMillis(),
-                                    label = nameState.text.toString().ifBlank { ctx.getString(R.string.source_custom) },
-                                    url = urlState.text.toString(),
+                                    id = "custom_$suffix",
+                                    label = nameState.text.toString().ifBlank { res.getString(R.string.source_custom) },
+                                    url = rawUrl,
                                     regex = regexState.text.toString().ifBlank { null },
                                     custom = true
                                 )

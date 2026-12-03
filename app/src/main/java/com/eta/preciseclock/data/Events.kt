@@ -1,6 +1,8 @@
 package com.eta.preciseclock.data
 
 import android.content.Context
+import androidx.core.content.edit
+import com.eta.preciseclock.time.ReminderAlarms
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -8,7 +10,8 @@ import java.util.Locale
 
 /**
  * 一个倒计时事件：标题 + 目标时刻（epoch 毫秒，按本机时区解析）。
- * repeat 为 none 时是一次性事件；daily / weekly 到点后自动顺延下一周期。
+ * repeat 为 none 时是一次性事件；daily / weekday / weekly / monthly 到点后自动顺延下一周期。
+ * leadMinutes 是提醒提前量：0 表示正好在目标时刻提醒。
  */
 data class ClockEvent(
     val id: String,
@@ -16,7 +19,8 @@ data class ClockEvent(
     val targetMillis: Long,
     val active: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val repeat: String = "none"
+    val repeat: String = "none",
+    val leadMinutes: Int = 0
 )
 
 object Events {
@@ -26,10 +30,30 @@ object Events {
 
     const val REPEAT_NONE = "none"
     const val REPEAT_DAILY = "daily"
+    /** 工作日：周一到周五，到点后跳过周末推到下一个工作日 */
+    const val REPEAT_WEEKDAY = "weekday"
     const val REPEAT_WEEKLY = "weekly"
+    const val REPEAT_MONTHLY = "monthly"
+
+    /** 重复周期白名单：备份里的脏值（拼错、旧版本残留）一律回落到一次性，避免被当成 daily 顺延。 */
+    fun normalizeRepeat(raw: String?): String = when (raw?.trim()?.lowercase(Locale.ROOT)) {
+        REPEAT_DAILY -> REPEAT_DAILY
+        REPEAT_WEEKDAY -> REPEAT_WEEKDAY
+        REPEAT_WEEKLY -> REPEAT_WEEKLY
+        REPEAT_MONTHLY -> REPEAT_MONTHLY
+        else -> REPEAT_NONE
+    }
+
+    /** 提醒提前量上限：一天。备份里的超大值/负值一律钳到合法区间。 */
+    internal const val MAX_LEAD_MINUTES = 1440
+
+    internal fun clampLead(raw: Int): Int = raw.coerceIn(0, MAX_LEAD_MINUTES)
 
     /** 目标时刻合法上限：约 2243 年，超出视为坏数据丢弃 */
     private const val MAX_TARGET = 8_640_000_000_000L
+
+    /** 目标时刻是否可用；本地存储和备份导入共用同一把尺子，纯函数供单测调用。 */
+    internal fun isValidTarget(target: Long): Boolean = target > 0L && target <= MAX_TARGET
 
     private var cache: List<ClockEvent> = emptyList()
 
@@ -41,24 +65,45 @@ object Events {
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val target = o.optLong("target", 0L)
-                if (target <= 0L || target > MAX_TARGET) return@mapNotNull null
+                if (!isValidTarget(target)) return@mapNotNull null
                 ClockEvent(
                     id = o.optString("id").ifBlank { "evt_$target" },
                     title = o.optString("title").ifBlank { "" },
                     targetMillis = target,
                     active = o.optBoolean("active", false),
                     createdAt = o.optLong("created", System.currentTimeMillis()),
-                    repeat = o.optString("repeat", REPEAT_NONE).ifBlank { REPEAT_NONE }
+                    repeat = normalizeRepeat(o.optString("repeat", REPEAT_NONE)),
+                    leadMinutes = clampLead(o.optInt("lead", 0))
                 )
             }
         }.getOrDefault(emptyList())
         val now = System.currentTimeMillis()
-        val changed = parsed.any { it.active && it.targetMillis <= now }
-        cache = if (changed) parsed.map {
-            if (it.active && it.targetMillis <= now) it.copy(active = false) else it
-        } else parsed
-        if (changed) persist(ctx, cache)
+        val normalized = normalizeOnLoad(parsed, now)
+        cache = normalized
+        if (normalized != parsed) persist(ctx, cache)
     }
+
+    /**
+     * 读回时的归一化（纯函数，便于单测）：
+     * - 一次性事件过期 → 取消激活（已结束）；
+     * - 重复事件整个周期都过去了（关机 / 进程被系统停掉）→ 顺延到下一个未来周期，**保留激活**。
+     *   这里若清激活，闹钟把进程拉起来那一刻重排就排不出下一颗，提醒链会永久断掉。
+     */
+    internal fun normalizeOnLoad(list: List<ClockEvent>, now: Long): List<ClockEvent> = list.map { e ->
+        when {
+            !e.active || e.targetMillis > now -> e
+            e.repeat != REPEAT_NONE ->
+                e.copy(targetMillis = nextOccurrence(e.targetMillis, e.repeat, now))
+            else -> e.copy(active = false)
+        }
+    }
+
+    /**
+     * 到点之后这条重复事件的新目标：按「被触发的那一次到点」顺延到下一个未来时刻；
+     * 如果传进来的基准已经是未来时刻就直接沿用（防止重复调用一次跳两格）。纯函数，便于单测。
+     */
+    internal fun nextAfterDue(base: Long, repeat: String, now: Long): Long =
+        if (base > now) base else nextOccurrence(base, repeat, now)
 
     fun all(): List<ClockEvent> = cache
 
@@ -74,18 +119,35 @@ object Events {
     fun active(now: Long): ClockEvent? =
         cache.firstOrNull { it.active && it.targetMillis > now }
 
-    fun add(ctx: Context, title: String, targetMillis: Long, repeat: String = REPEAT_NONE): ClockEvent {
+    fun add(
+        ctx: Context,
+        title: String,
+        targetMillis: Long,
+        repeat: String = REPEAT_NONE,
+        leadMinutes: Int = 0
+    ): ClockEvent {
         val event = ClockEvent(
-            id = "evt_" + System.currentTimeMillis(),
+            // 同一毫秒内连续建两条会撞 id，加一小段随机后缀；时间前缀留着方便按创建序排查
+            id = "evt_" + System.currentTimeMillis() + "_" +
+                java.util.UUID.randomUUID().toString().replace("-", "").take(6),
             title = title.trim().ifBlank { ctx.getString(com.eta.preciseclock.R.string.event_default_title) },
-            targetMillis = targetMillis,
-            repeat = repeat
+            // 和 load/导入 同一把尺子：越界时刻钳到合法区间，别让非法值落库
+            targetMillis = targetMillis.coerceIn(1L, MAX_TARGET),
+            repeat = normalizeRepeat(repeat),
+            leadMinutes = clampLead(leadMinutes)
         )
         save(ctx, cache + event)
         return event
     }
 
-    fun update(ctx: Context, id: String, title: String, targetMillis: Long, repeat: String = REPEAT_NONE) {
+    fun update(
+        ctx: Context,
+        id: String,
+        title: String,
+        targetMillis: Long,
+        repeat: String = REPEAT_NONE,
+        leadMinutes: Int = 0
+    ) {
         val future = targetMillis > System.currentTimeMillis()
         save(ctx, cache.map { e ->
             if (e.id != id) e
@@ -93,7 +155,8 @@ object Events {
             else e.copy(
                 title = title.trim().ifBlank { e.title },
                 targetMillis = targetMillis,
-                repeat = repeat,
+                repeat = normalizeRepeat(repeat),
+                leadMinutes = clampLead(leadMinutes),
                 active = e.active && future
             )
         })
@@ -117,12 +180,17 @@ object Events {
         cache.firstOrNull { it.active && it.targetMillis <= now }
 
     /** 到点处理：重复事件顺延到下一个未来周期并保持激活；一次性事件取消激活。返回是否为重复事件。 */
-    fun onDue(ctx: Context, id: String): Boolean {
+    fun onDue(ctx: Context, id: String, fromMillis: Long = -1L): Boolean {
         val event = cache.firstOrNull { it.id == id } ?: return false
         val repeating = event.repeat != REPEAT_NONE
+        val now = System.currentTimeMillis()
+        // fromMillis 是"这次闹钟为哪一次到点排的"：冷启动时 load() 可能已经把目标顺延到下一周期，
+        // 按原始时刻顺延才不会一次跳过两个周期；已经是未来时刻就直接沿用（防重复调用再跳一格）。
+        val base = if (fromMillis > 0L) fromMillis else event.targetMillis
+        val nextTarget = nextAfterDue(base, event.repeat, now)
         save(ctx, cache.map { e ->
             if (e.id != id) e
-            else if (repeating) e.copy(targetMillis = nextOccurrence(e.targetMillis, e.repeat, System.currentTimeMillis()))
+            else if (repeating) e.copy(targetMillis = nextTarget, active = true)
             else e.copy(active = false)
         })
         return repeating
@@ -133,20 +201,47 @@ object Events {
         save(ctx, cache.filter { it.targetMillis > now })
     }
 
-    /** 顺延一周期；若错过多个周期，一直加到未来时刻。 */
-    private fun nextOccurrence(target: Long, repeat: String, now: Long): Long {
+    /** 「恢复默认设置」用：连事件一起清空，内存缓存与存储同时清掉，并撤掉所有已排的闹钟。 */
+    fun clearAll(ctx: Context) {
+        cache = emptyList()
+        sp(ctx).edit { remove(KEY) }
+        ReminderAlarms.cancel(ctx)
+    }
+
+    /**
+     * 顺延一周期；若错过多个周期，一直加到未来时刻。纯函数，供单测直接调用。
+     * 工作日会把落在周六、周日的目标推到下一个工作日；每月按自然月推（31 号遇到短月落到月末）。
+     */
+    internal fun nextOccurrence(target: Long, repeat: String, now: Long): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = target
-        val field = if (repeat == REPEAT_WEEKLY) Calendar.WEEK_OF_YEAR else Calendar.DAY_OF_YEAR
+        val field = when (repeat) {
+            REPEAT_WEEKLY -> Calendar.WEEK_OF_YEAR
+            REPEAT_MONTHLY -> Calendar.MONTH
+            else -> Calendar.DAY_OF_YEAR
+        }
         do {
             cal.add(field, 1)
+            if (repeat == REPEAT_WEEKDAY) {
+                while (cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY ||
+                    cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+                ) {
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
         } while (cal.timeInMillis <= now)
         return cal.timeInMillis
     }
 
+    /** 这条事件该在什么时候叫醒用户：目标时刻减去提前量。 */
+    fun remindAt(event: ClockEvent): Long = event.targetMillis - event.leadMinutes * 60_000L
+
     private fun save(ctx: Context, list: List<ClockEvent>) {
         cache = list
         persist(ctx, list)
+        // 任何一次增删改都可能改变「下一条要响的事件」，统一在这里重排精确闹钟，
+        // 免得每个调用点各自记得（漏掉一处就是到点不响）。
+        ReminderAlarms.reschedule(ctx)
     }
 
     /** 只写回本地，不动内存缓存（load 归一化后用）。 */
@@ -161,6 +256,7 @@ object Events {
                     put("active", e.active)
                     put("created", e.createdAt)
                     put("repeat", e.repeat)
+                    put("lead", e.leadMinutes)
                 }
             )
         }
@@ -182,6 +278,7 @@ object Events {
                     put("active", e.active)
                     put("created", e.createdAt)
                     put("repeat", e.repeat)
+                    put("lead", e.leadMinutes)
                 }
             )
         }
@@ -193,17 +290,31 @@ object Events {
         if (raw.isBlank()) return
         val incoming = runCatching {
             val arr = JSONArray(raw)
+            // 与本地已有 id 一起参与去重：备份里缺 id 的条目、或与本地撞 id 的条目，
+            // 都补随机后缀，避免同目标时刻两条互相覆盖、或覆盖掉本地事件。
+            val used = HashSet(cache.map { it.id })
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val target = o.optLong("target", 0L)
-                if (target <= 0L || target > MAX_TARGET) return@mapNotNull null
+                if (!isValidTarget(target)) return@mapNotNull null
+                var id = o.optString("id").ifBlank {
+                    "evt_${target}_" +
+                        java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+                }
+                if (id in used) {
+                    var n = 1
+                    while ("${id}_$n" in used) n++
+                    id = "${id}_$n"
+                }
+                used += id
                 ClockEvent(
-                    id = o.optString("id").ifBlank { "evt_$target" },
+                    id = id,
                     title = o.optString("title").ifBlank { "" },
                     targetMillis = target,
                     active = o.optBoolean("active", false),
                     createdAt = o.optLong("created", System.currentTimeMillis()),
-                    repeat = o.optString("repeat", REPEAT_NONE).ifBlank { REPEAT_NONE }
+                    repeat = normalizeRepeat(o.optString("repeat", REPEAT_NONE)),
+                    leadMinutes = clampLead(o.optInt("lead", 0))
                 )
             }
         }.getOrDefault(null) ?: return
@@ -212,16 +323,15 @@ object Events {
         val merged = cache.map { byId[it.id] ?: it }.toMutableList()
         incoming.filterNot { inc -> cache.any { it.id == inc.id } }.let { merged.addAll(it) }
 
-        // 全局只保留一条未过期的激活项；多条 active 时取最先遇到的一条。
+        // 归一化与 load 共用一套规则：一次性过期取消激活，重复事件过期顺延到下一周期并保留激活。
+        // 之前这里自己写了一份「过期一律清激活」，从备份恢复一条已过期的重复事件后提醒链会永久断掉。
         val now = System.currentTimeMillis()
-        var keptActive = false
-        val dedup = merged.map { e ->
-            when {
-                !e.active -> e
-                e.targetMillis <= now -> e.copy(active = false)
-                !keptActive -> { keptActive = true; e }
-                else -> e.copy(active = false)
-            }
+        val normalized = normalizeOnLoad(merged, now)
+
+        // 全局只保留一条激活项：多条 active 时取最先到点的那条。
+        val keepId = normalized.filter { it.active }.minByOrNull { it.targetMillis }?.id
+        val dedup = normalized.map { e ->
+            if (e.active && e.id != keepId) e.copy(active = false) else e
         }
         save(ctx, dedup)
     }

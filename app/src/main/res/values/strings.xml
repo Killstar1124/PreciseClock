@@ -45,6 +45,7 @@
     <string name="event_card_pending_summary">%1$d 个待开始事件</string>
     <string name="event_dialog_title_new">新建事件</string>
     <string name="event_dialog_title_edit">编辑事件</string>
+    <string name="event_past_target">所选时刻已过去，请选择未来时间</string>
     <string name="event_title_label">事件名称</string>
     <string name="event_date_label">日期</string>
     <string name="event_time_label">时间</string>
@@ -53,11 +54,28 @@
     <string name="event_repeat_daily">每天</string>
     <string name="event_repeat_weekly">每周</string>
     <string name="event_clear_ended">清空已结束</string>
+    <string name="event_delete_title">删除这条事件？</string>
+    <string name="event_delete_message">「%1$s」将被永久删除，且无法恢复。</string>
     <string name="event_remind_title">到点提醒</string>
-    <string name="event_remind_summary">倒计时到期时发通知、震动并播放提示音</string>
+    <string name="event_remind_summary">按提前量提醒、到点再响一次，通知带震动与提示音</string>
     <string name="event_remind_channel_name">到点提醒</string>
     <string name="event_remind_channel_desc">倒计时事件到期时通知提醒</string>
     <string name="event_remind_text">倒计时已到点</string>
+    <string name="event_repeat_weekday">工作日</string>
+    <string name="event_repeat_monthly">每月</string>
+    <string name="event_remind_soon_text">还有 %1$d 分钟</string>
+    <string name="event_remind_snooze">稍后 %1$d 分钟</string>
+    <string name="event_lead_label">提前提醒</string>
+    <string name="event_lead_none">准时</string>
+    <string name="event_lead_minutes">提前 %1$d 分钟</string>
+    <string name="event_permission_title">提醒可能不会响</string>
+    <string name="event_permission_alarm_short">去授予「闹钟与提醒」</string>
+    <string name="event_permission_battery_short">去关闭电池优化</string>
+    <string name="event_permission_notify">通知权限被关闭，到点提醒不会显示，也听不到提示音。点此去系统通知设置打开。</string>
+    <string name="event_permission_notify_short">去开启通知权限</string>
+    <string name="event_permission_alarm">没有授予「闹钟与提醒」权限，现在只能按一分钟误差触发。点此去系统设置打开。</string>
+    <string name="event_permission_battery">电池优化仍在限制本应用，深度休眠时提醒可能被推迟。点此把本应用设为不受限制。</string>
+    <string name="event_permission_hint">部分机型还需在系统设置里允许本应用自启动，否则重启后提醒不会恢复。</string>
 
     <!-- 更新日志分类 -->
     <string name="changelog_cat_added">新增</string>
@@ -118,11 +136,13 @@
     <string name="about_log_save">保存日志</string>
     <string name="about_log_send">发送日志</string>
     <string name="about_log_saved">日志已保存到所选位置</string>
+    <string name="about_log_save_failed">日志保存失败，请换个位置再试</string>
     <string name="about_log_share_noapp">没有可用于发送日志的应用</string>
     <string name="about_log_empty">暂无日志记录</string>
     <string name="about_footer">时间来源为各平台公开接口，仅用于校准本机时钟。</string>
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>
+    <string name="about_version">版本 %1$s</string>
     <string name="about_current_version">当前版本 %1$s</string>
     <string name="about_update_available">有新版本 %1$s</string>
     <string name="about_update_failed">检查更新失败：%1$s</string>
@@ -166,6 +186,7 @@
     <string name="settings_blur_summary">顶栏和底栏的毛玻璃，关掉后两处都变成实心底色</string>
     <string name="settings_backup_summary">导出成一段文本，或从文本恢复</string>
     <string name="settings_current_theme">当前主题：%1$s</string>
+    <string name="settings_current_theme_mount">当前主题：%1$s · Mount 主题</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
@@ -181,6 +202,7 @@
     <string name="time_synced">已同步 · %1$dms</string>
     <string name="time_sync_failed">同步失败：%1$s</string>
     <string name="sync_fail_ntp">NTP 服务器无响应</string>
+    <string name="sync_fail_cleartext">该地址是 http 明文连接，系统已禁止。请把它改成 https 地址</string>
     <string name="sync_fail_parse">响应内容无法解析时间</string>
     <string name="sync_fail_no_time">响应内容中未找到时间</string>
     <string name="sync_fail_connect">无法连接时间源</string>
@@ -293,8 +315,10 @@
     <string name="backup_import_file_title">从文件导入</string>
     <string name="backup_import_file_summary">选择此前导出的 .json 配置文件</string>
     <string name="backup_reset_title">恢复默认设置</string>
-    <string name="backup_reset_summary">把所有选项恢复到初始状态</string>
-    <string name="backup_reset_done">已恢复默认设置</string>
+    <string name="backup_reset_summary">恢复全部设置，并清空事件、校准记录与自定义时间源</string>
+    <string name="backup_reset_confirm_title">恢复默认设置？</string>
+    <string name="backup_reset_confirm_message">所有设置会回到初始值，事件、校准记录与自定义时间源也会一并清除，且无法恢复。</string>
+    <string name="backup_reset_done">已恢复默认设置，事件与自定义源一并清除</string>
     <string name="backup_dialog_label">粘贴配置文本</string>
     <string name="backup_dialog_summary">粘贴此前导出的配置文本，导入会覆盖同名选项；老备份（没有 schema 字段）也能导入，缺的字段保持现状。</string>
 
@@ -314,6 +338,8 @@
     <string name="src_ntsc_ntp">国家授时中心</string>
     <string name="source_current"> · 当前</string>
     <string name="source_remove">移除 %1$s</string>
+    <string name="sources_hidden_title">已隐藏</string>
+    <string name="source_unhide">恢复 %1$s</string>
     <string name="source_add_title">新增自定义时间源</string>
     <string name="source_add_summary">填一个返回服务器时间的 URL，可选正则提取秒数</string>
     <string name="source_sync_title">同步设置</string>
@@ -405,6 +431,8 @@
     <string name="desc_app_icon">精准时间图标</string>
     <string name="desc_avatar">Yuan 的 GitHub 头像</string>
     <string name="source_custom">自定义</string>
+    <string name="source_https_only">出于安全考虑，自定义时间源只支持 https 地址</string>
+    <string name="source_url_blank">请填写接口地址</string>
 
     <!-- 语言 -->
     <string name="language_title">语言</string>

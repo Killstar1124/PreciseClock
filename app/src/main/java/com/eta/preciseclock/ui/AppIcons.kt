@@ -117,7 +117,6 @@ object AppIcons {
     private val fReplyAll = sym { MiuixIcons.Symbol.ReplyAll }
     private val fPptNotes = sym { MiuixIcons.Symbol.PptNotes }
     private val fNotes = sym { MiuixIcons.Symbol.Notes }
-    private val fWaiting = sym { MiuixIcons.Symbol.Waiting }
     private val fScreenMirroring = sym { MiuixIcons.Symbol.ScreenMirroring }
     private val fMerge = sym { MiuixIcons.Symbol.Merge }
     private val fError2 = sym { MiuixIcons.Symbol.Error2 }
@@ -183,7 +182,8 @@ object AppIcons {
     val replyAll: ImageVector get() = fReplyAll
     val pptNotes: ImageVector get() = fPptNotes
     val notes: ImageVector get() = fNotes
-    val waiting: ImageVector get() = fWaiting
+    // 与 hourglass 同一个 Symbol.Waiting，合并成一个入口，不再单列一份
+    val waiting: ImageVector get() = fHourglass
     val screenMirroring: ImageVector get() = fScreenMirroring
     val merge: ImageVector get() = fMerge
     val error2: ImageVector get() = fError2

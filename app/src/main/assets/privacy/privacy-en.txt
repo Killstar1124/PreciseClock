@@ -1,0 +1,73 @@
+Last updated: December 3, 2026
+
+PreciseClock ("the app") is an on-device time-sync and floating-clock tool. There is no account system: the app does not collect, upload, or sell any of your personal information, and it ships no advertising or analytics SDK. Below is a point-by-point account of the data and permissions the app actually touches.
+
+1. What the app does NOT collect
+
+· No name, phone number, email, ID documents, contacts, SMS, call logs, location, photos, clipboard, or installed-app list — none of it.
+· No device-unique identifier is generated. No user profiling, no behavioral analytics, no crash upload.
+· Nothing you do in other apps is read or recorded. The floating window and the island only show time computed by this app.
+
+2. Network requests made by time sync
+
+· Only when you tap sync, or with auto-sync enabled, does the app query the time source you selected to read that server's time.
+· Requests carry only the standard HTTP headers needed to fetch time — no device info, no account info, nothing that identifies you.
+· You choose the source yourself: system time (fully offline), a few built-in public e-commerce and bank time endpoints, or a custom address you add.
+· As with any network request, the server may log the originating IP. That happens on a third party's server; the app neither receives nor stores it, and its handling is governed by that server's own privacy policy.
+· Custom sources are typed in by you and requests go straight to the address you specified — only enter endpoints you trust.
+
+3. Local data storage
+
+· Your settings (theme, colors, font size, floating-window position and style, time format, sync interval, custom sources, UI scale) are stored as key-value pairs in the app's private directory, unreadable by other apps.
+· Event countdowns and the reminder switch/schedule are likewise stored only in the private directory on this device.
+· None of this is uploaded anywhere, and none of it is cloud-synced. Uninstalling the app deletes all of it.
+· "Export configuration" writes the content to the system clipboard or to a file you pick — where it goes is up to you. "Import configuration" only reads the text or file you actively provide.
+· When importing a custom font, the app reads exactly the one file you selected, uses it only to render the clock text, and never scans or uploads anything else.
+
+4. Why each permission is used
+
+· Network and network state (INTERNET / ACCESS_NETWORK_STATE): solely for time-sync requests and for checking connectivity.
+· Draw over other apps (SYSTEM_ALERT_WINDOW): solely to render the floating clock above other apps. This permission cannot read screen content; the app does not screenshot, record the screen, or use accessibility services to observe you.
+· Notifications (POST_NOTIFICATIONS): for the island status, the foreground-service notice, and event due reminders.
+· Vibration (VIBRATE): used only for haptic feedback when an event reminder fires. It stops once reminders are off, and you can turn off vibration for this app in system settings without affecting anything else.
+· Foreground service (FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE): keeps the app running while the floating window or background sync is on; a persistent notification is shown and can be dismissed at any time.
+· Alarms and reminders (USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM): used only to fire your event reminder on time. This permission does not read your calendar, does not touch system alarms, and does not change any system setting.
+· Run at boot (RECEIVE_BOOT_COMPLETED): used only to re-arm reminders you already set and that have not yet come due, so they survive a reboot. It performs no networking and no background residency at boot.
+· Install unknown apps (REQUEST_INSTALL_PACKAGES): used only to hand a downloaded update to the system installer; installing always requires your confirmation.
+· Every permission above is requested at the moment you turn on the matching feature and can be revoked in system settings at any time. Revoking one stops that feature only; the rest keeps working.
+
+5. The island
+
+· Native island integration writes the time into the system notification's focus parameters. The app only supplies its own time text and icon.
+· The app does not read notification content, does not listen to other apps' notifications, and uploads nothing to any Xiaomi cloud service.
+
+6. Third-party components and links
+
+· The open-source libraries listed under "Credits" (MiuiX, AndroidLiquidGlass, KernelSU liquid glass, HyperIsland ToolKit, AboutLibraries and others) run as local code and collect nothing.
+· Tapping a project link opens an external browser; once you leave the app, the destination site's privacy policy applies.
+· The app bundles no analytics, advertising, push, or crash-reporting SDK. Crash records are written locally and only leave the device if you export them yourself.
+
+7. Sharing and security
+
+· The app never sells, rents, transfers, or discloses your data to any third party.
+· Since there is no upload channel, there is no server-side retention either. The exposure surface is this device only — avoid granting other tools read access to the app's private directory after rooting.
+
+8. Minors
+
+· The app collects nothing from minors (in fact from anyone). Minors may use it under guardian supervision.
+
+9. Your rights
+
+· View and change: every setting is visible and editable inside the app.
+· Export: Settings → Backup & Restore → Export configuration carries your settings away. Besides preferences and events, the file also contains custom time sources you added, calibration records on this device, the overlay position, and your custom font and island icon (embedded as text; any single file larger than 8 MB is skipped).
+· Delete: uninstalling clears all local data; individual sources can be removed under "Time Sources", individual events under the Events page.
+
+10. Disclaimer and accuracy
+
+· Sync accuracy depends on network round-trip latency and third-party server state; absolute precision is not guaranteed. Leave a margin for flash-sale scenarios.
+· The app offers no transaction guarantee of any kind and accepts no liability for consequences of time error.
+
+11. Policy updates and contact
+
+· This policy evolves with releases; changes appear on this page and in the changelog, and material changes are called out in the release notes.
+· Questions, data-related requests, or feedback: open an issue on GitHub (@Killstar1124).

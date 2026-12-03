@@ -50,12 +50,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.provider.Settings
+import android.net.Uri
+import android.os.Build
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.ClockEvent
 import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
+import com.eta.preciseclock.time.ReminderAlarms
 import com.eta.preciseclock.time.Clock
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -89,6 +97,8 @@ fun EventPage(
     var now by remember { mutableLongStateOf(Clock.now) }
     var dialogOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ClockEvent?>(null) }
+    // 删除是永久操作、没有撤销，先确认一次再删
+    var pendingDelete by remember { mutableStateOf<ClockEvent?>(null) }
 
     // 倒计时按秒刷新；和时间页一样只在文本变化时驱动重组。
     LaunchedEffect(Unit) {
@@ -101,6 +111,17 @@ fun EventPage(
     val upcoming = Events.upcoming(now)
     val ended = Events.ended(now)
 
+    // 提醒开着但系统还在限制：精确闹钟被拒 / 电池优化未豁免时给一条可点的横幅，
+    // 否则用户只会看到「提醒迟了」却查不出原因。
+    var permTick by remember { mutableIntStateOf(0) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { permTick++ }
+    val exactOk = remember(rev, permTick) { ReminderAlarms.canScheduleExact(ctx) }
+    val batteryOk = remember(rev, permTick) { ReminderAlarms.batteryUnrestricted(ctx) }
+    // 13+ 通知权限被拒后，闹钟照常触发但通知根本不显示：这是最容易被误认为"提醒坏了"的一种
+    val notifyOk = remember(rev, permTick) { ReminderAlarms.canNotify(ctx) }
+
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
             SwitchPreference(
@@ -108,8 +129,112 @@ fun EventPage(
                 summary = stringResource(R.string.event_remind_summary),
                 checked = prefs.eventRemind,
                 startAction = { LeadingIcon(AppIcons.alarm) },
-                onCheckedChange = { prefs.eventRemind = it }
+                onCheckedChange = {
+                    prefs.eventRemind = it
+                    // 开关一变就重排/取消闹钟，否则关掉后已排的那颗还会照常响
+                    if (it) ReminderAlarms.reschedule(ctx) else ReminderAlarms.cancel(ctx)
+                }
             )
+        }
+
+        // 提醒开着但系统还在限制：精确闹钟被拒 / 电池优化未豁免时给一条可点的横幅，
+        // 否则用户只会看到「提醒迟了」却查不出原因。
+        item {
+            if (prefs.eventRemind && (!notifyOk || !exactOk || !batteryOk)) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                        Text(
+                            text = stringResource(R.string.event_permission_title),
+                            style = styles.title3,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface
+                        )
+                        if (!notifyOk) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.event_permission_notify),
+                                style = styles.footnote2,
+                                color = scheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        permLauncher.launch(
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.event_permission_notify_short)) }
+                        }
+                        if (!exactOk) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.event_permission_alarm),
+                                style = styles.footnote2,
+                                color = scheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        val ok = runCatching {
+                                            permLauncher.launch(
+                                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                                    .setData(Uri.fromParts("package", ctx.packageName, null))
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }.isSuccess
+                                        if (!ok) runCatching {
+                                            permLauncher.launch(
+                                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                                    .setData(Uri.fromParts("package", ctx.packageName, null))
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.event_permission_alarm_short)) }
+                        }
+                        if (!batteryOk) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.event_permission_battery),
+                                style = styles.footnote2,
+                                color = scheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        permLauncher.launch(
+                                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.event_permission_battery_short)) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.event_permission_hint),
+                            style = styles.footnote2,
+                            color = scheme.onSurfaceVariantSummary.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+            }
         }
 
         groupCard {
@@ -197,7 +322,7 @@ fun EventPage(
                                     onActivate = { Events.activate(ctx, event.id); rev++ },
                                     onDeactivate = { Events.deactivate(ctx, event.id); rev++ },
                                     onEdit = { editing = event; dialogOpen = true },
-                                    onDelete = { Events.remove(ctx, event.id); rev++ }
+                                    onDelete = { pendingDelete = event }
                                 )
                             }
                         }
@@ -220,20 +345,52 @@ fun EventPage(
         show = dialogOpen,
         initial = editing,
         onDismiss = { dialogOpen = false; editing = null },
-        onSave = { title, target, repeat ->
+        onSave = { title, target, repeat, lead ->
             val current = editing
-            if (current == null) Events.add(ctx, title, target, repeat)
-            else Events.update(ctx, current.id, title, target, repeat)
+            if (current == null) Events.add(ctx, title, target, repeat, lead)
+            else Events.update(ctx, current.id, title, target, repeat, lead)
             rev++
             dialogOpen = false
             editing = null
         }
     )
+
+    // 删除确认：常驻组合树、由状态驱动进出场，和其他弹窗一致
+    OverlayDialog(
+        show = pendingDelete != null,
+        title = stringResource(R.string.event_delete_title),
+        onDismissRequest = { pendingDelete = null }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(
+                    R.string.event_delete_message,
+                    pendingDelete?.title?.ifBlank { stringResource(R.string.event_default_title) }.orEmpty()
+                ),
+                style = styles.footnote1,
+                color = scheme.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { pendingDelete = null }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                Button(
+                    onClick = {
+                        pendingDelete?.let { Events.remove(ctx, it.id); rev++ }
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.common_delete)) }
+            }
+        }
+    }
 }
 
 /**
- * 待开始 / 已结束连体分段切换：浅灰胶囊轨道，蓝色指示器在两段间平滑滑动，
- * 尺寸对齐 miuix GlassSegmentedTabRow：轨道 40dp、间隔 8dp、指示器内缩 3dp。
+ * 待开始 / 已结束连体分段：一整条浅灰胶囊轨道，蓝色浮起指示器在两段间平滑滑动，
+ * 指示器四周内缩 3dp；未选中文字用次级灰，选中白字。
  */
 @Composable
 private fun SegmentedSwitcher(
@@ -243,15 +400,15 @@ private fun SegmentedSwitcher(
     val scheme = MiuixTheme.colorScheme
     val density = LocalDensity.current
     var rowWidthPx by remember { mutableIntStateOf(0) }
-    val gapDp = 8.dp
-    val gapPx = with(density) { gapDp.roundToPx() }
-    val segWidthPx = if (rowWidthPx > 0) (rowWidthPx - gapPx * (tabs.size - 1)) / tabs.size else 0
+    val segCount = tabs.size
+    val segWidthPx = if (rowWidthPx > 0) rowWidthPx / segCount else 0
     val segWidthDp = with(density) { segWidthPx.toDp() }
     val trackHeight = 40.dp
-    val trackPadding = 3.dp
+    val insetDp = 3.dp
+    val insetPx = with(density) { insetDp.roundToPx() }
     val selectedIndex = tabs.indexOfFirst { it.second }.coerceAtLeast(0)
     val offsetDp by animateDpAsState(
-        targetValue = with(density) { (selectedIndex * (segWidthPx + gapPx)).toDp() },
+        targetValue = with(density) { (selectedIndex * segWidthPx).toDp() },
         animationSpec = tween(220),
         label = "segOffset"
     )
@@ -262,7 +419,7 @@ private fun SegmentedSwitcher(
             .padding(12.dp)
             .onGloballyPositioned { rowWidthPx = it.size.width }
     ) {
-        // 底层浅灰胶囊轨道
+        // 连体浅灰轨道（整条一条胶囊，段间不留缝）
         Box(
             Modifier
                 .fillMaxWidth()
@@ -270,22 +427,19 @@ private fun SegmentedSwitcher(
                 .clip(RoundedCornerShape(trackHeight / 2))
                 .background(scheme.onSurfaceVariantSummary.copy(alpha = 0.08f))
         )
-        // 滑动指示器（上下内缩 3dp）
+        // 浮起的选中指示器，四周内缩 3dp
         Box(
             Modifier
-                .offset(x = offsetDp, y = trackPadding)
-                .width(segWidthDp)
-                .height(trackHeight - trackPadding * 2)
-                .clip(RoundedCornerShape((trackHeight - trackPadding * 2) / 2))
+                .offset { IntOffset(offsetDp.roundToPx() + insetPx, insetPx) }
+                .width(segWidthDp - insetDp * 2)
+                .height(trackHeight - insetDp * 2)
+                .clip(RoundedCornerShape((trackHeight - insetDp * 2) / 2))
                 .background(scheme.primary)
         )
-        Row(
-            Modifier.fillMaxWidth().height(trackHeight),
-            horizontalArrangement = Arrangement.spacedBy(gapDp)
-        ) {
+        Row(Modifier.fillMaxWidth().height(trackHeight)) {
             tabs.forEachIndexed { i, (text, selected) ->
                 val fg by animateColorAsState(
-                    targetValue = if (selected) Color.White else scheme.onSurface,
+                    targetValue = if (selected) Color.White else scheme.onSurfaceVariantSummary,
                     animationSpec = tween(220),
                     label = "segFg"
                 )
@@ -322,13 +476,28 @@ private fun EventCard(
     val cal = remember(event.targetMillis) {
         Calendar.getInstance().apply { timeInMillis = event.targetMillis }
     }
-    val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
+    val dateFmt = remember {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", eventLocale())
+    }
     val ended = event.targetMillis <= now
     val repeatLabel = when (event.repeat) {
         Events.REPEAT_DAILY -> stringResource(R.string.event_repeat_daily)
+        Events.REPEAT_WEEKDAY -> stringResource(R.string.event_repeat_weekday)
         Events.REPEAT_WEEKLY -> stringResource(R.string.event_repeat_weekly)
+        Events.REPEAT_MONTHLY -> stringResource(R.string.event_repeat_monthly)
         else -> ""
     }
+    val leadLabel = if (event.leadMinutes > 0) {
+        stringResource(R.string.event_lead_minutes, event.leadMinutes)
+    } else ""
+
+    // 月份名交给 DateFormatSymbols：中文的 shortMonths 本身就是「12月」，英文是「Dec」，
+    // 这样中英各按本语言习惯出形态，不用在资源里拼「%d月」再靠另一套资源覆盖。
+    val monthIdx = cal.get(Calendar.MONTH)
+    val monthText = java.text.DateFormatSymbols(eventLocale()).shortMonths
+        .getOrNull(monthIdx)
+        ?.takeIf { it.isNotBlank() }
+        ?: (monthIdx + 1).toString()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -345,7 +514,7 @@ private fun EventCard(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "${cal.get(Calendar.MONTH) + 1}月",
+                        text = monthText,
                         style = styles.footnote2,
                         color = scheme.onSurfaceVariantSummary
                     )
@@ -390,6 +559,7 @@ private fun EventCard(
                     text = buildString {
                         append(dateFmt.format(event.targetMillis))
                         if (repeatLabel.isNotBlank()) append(" · ").append(repeatLabel)
+                        if (leadLabel.isNotBlank()) append(" · ").append(leadLabel)
                     },
                     style = styles.footnote2,
                     color = scheme.onSurfaceVariantSummary
@@ -412,6 +582,8 @@ private fun EventCard(
         ) {
             Button(
                 onClick = if (event.active) onDeactivate else onActivate,
+                // 已结束的条目不该再被「设为倒计时」：点了会把 active 写脏，界面却什么都不变
+                enabled = !ended,
                 colors = if (event.active) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.weight(1f)
             ) {
@@ -449,10 +621,15 @@ private fun EventEditDialog(
     show: Boolean,
     initial: ClockEvent?,
     onDismiss: () -> Unit,
-    onSave: (title: String, targetMillis: Long, repeat: String) -> Unit
+    onSave: (title: String, targetMillis: Long, repeat: String, leadMinutes: Int) -> Unit
 ) {
     val state = rememberTextFieldState(initial?.title ?: "")
-    val baseCal = remember {
+    val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
+    // key 必须跟 initial 走：这个弹窗常驻组合树，进页面时 initial 还是 null，
+    // 无 key 的 remember 会把 baseCal 冻在「进页面那一刻」，之后再编辑远期事件，
+    // 年份滚轮的 range 仍然只有 今年-1..今年+10，值越界被钳掉。
+    val baseCal = remember(initial) {
         Calendar.getInstance().apply {
             timeInMillis = initial?.targetMillis ?: (Clock.now + 3_600_000L)
         }
@@ -466,15 +643,31 @@ private fun EventEditDialog(
     var minute by remember { mutableIntStateOf(baseCal.get(Calendar.MINUTE)) }
     var second by remember { mutableIntStateOf(baseCal.get(Calendar.SECOND)) }
     var repeat by remember { mutableStateOf(initial?.repeat ?: Events.REPEAT_NONE) }
+    var lead by remember { mutableIntStateOf(initial?.leadMinutes ?: 0) }
 
     val yearNow = remember { Calendar.getInstance().get(Calendar.YEAR) }
-    val yearRange = yearNow - 1..yearNow + 10
+    // 编辑远期已存事件（如导入的几年后事件）时，初始年份必须落在范围内，
+    // 否则滚轮会把越界值钳到边界，保存年份被悄悄改掉。
+    val initialYear = baseCal.get(Calendar.YEAR)
+    val yearRange = minOf(initialYear, yearNow - 1)..maxOf(initialYear, yearNow + 10)
 
-    val repeatKeys = listOf(Events.REPEAT_NONE, Events.REPEAT_DAILY, Events.REPEAT_WEEKLY)
+    val repeatKeys = listOf(
+        Events.REPEAT_NONE, Events.REPEAT_DAILY, Events.REPEAT_WEEKDAY,
+        Events.REPEAT_WEEKLY, Events.REPEAT_MONTHLY
+    )
     val repeatLabels = listOf(
         stringResource(R.string.event_repeat_none),
         stringResource(R.string.event_repeat_daily),
-        stringResource(R.string.event_repeat_weekly)
+        stringResource(R.string.event_repeat_weekday),
+        stringResource(R.string.event_repeat_weekly),
+        stringResource(R.string.event_repeat_monthly)
+    )
+    val leadValues = listOf(0, 10, 30, 60)
+    val leadLabels = listOf(
+        stringResource(R.string.event_lead_none),
+        stringResource(R.string.event_lead_minutes, 10),
+        stringResource(R.string.event_lead_minutes, 30),
+        stringResource(R.string.event_lead_minutes, 60)
     )
 
     // 重新打开时按本次条目重置标题、周期与时刻。
@@ -491,6 +684,7 @@ private fun EventEditDialog(
             minute = src.get(Calendar.MINUTE)
             second = src.get(Calendar.SECOND)
             repeat = initial?.repeat ?: Events.REPEAT_NONE
+            lead = initial?.leadMinutes ?: 0
         }
     }
 
@@ -614,17 +808,58 @@ private fun EventEditDialog(
                         )
                     )
                     Spacer(Modifier.height(8.dp))
+                    // 五个周期挤一行会折字，按 3 + 2 分两行
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        repeatKeys.forEachIndexed { i, key ->
+                        repeatKeys.take(3).forEachIndexed { i, key ->
                             Button(
                                 onClick = { repeat = key },
                                 colors = if (repeat == key) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(repeatLabels[i])
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        repeatKeys.drop(3).forEachIndexed { i, key ->
+                            Button(
+                                onClick = { repeat = key },
+                                colors = if (repeat == key) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(repeatLabels[i + 3])
+                            }
+                        }
+                        // 第二行只有两项，补一个等宽占位让两行左右对齐
+                        Spacer(Modifier.weight(1f))
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.event_lead_label),
+                        style = androidx.compose.ui.text.TextStyle(
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        leadValues.forEachIndexed { i, value ->
+                            Button(
+                                onClick = { lead = value },
+                                colors = if (lead == value) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(leadLabels[i])
                             }
                         }
                     }
@@ -643,8 +878,18 @@ private fun EventEditDialog(
                     onClick = {
                         val saved = Calendar.getInstance().apply {
                             set(year, month - 1, day, hour, minute, second)
+                            // 滚轮只到秒：不清毫秒就会带着「进页面那一刻」的亚秒值落库，
+                            // 闹钟与倒计时差值都多出一截，到点时刻对不上界面显示的值
+                            set(Calendar.MILLISECOND, 0)
                         }
-                        onSave(state.text.toString(), saved.timeInMillis, repeat)
+                        val target = saved.timeInMillis
+                        // 一次性事件选到过去时刻：不静默落进「已结束」区，拦住并提示重选；
+                        // 重复事件交给 normalizeOnLoad 顺延到下一周期，这里不拦。
+                        if (target <= Clock.now && repeat == Events.REPEAT_NONE) {
+                            toast(ctx, res.getString(R.string.event_past_target))
+                            return@Button
+                        }
+                        onSave(state.text.toString(), target, repeat, lead)
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.weight(1f)
@@ -680,6 +925,10 @@ private fun WheelColumn(
 }
 
 private fun twoDigits(v: Int): String = "%02d".format(v)
+
+/** 跟随应用内所选语言的 Locale；未显式选择时回落系统默认。 */
+private fun eventLocale(): Locale =
+    com.eta.preciseclock.LocaleHelper.appLocale ?: Locale.getDefault()
 
 /** 某年某月的最大天数；month 取值 1..12。 */
 private fun maxDayOfMonth(year: Int, month: Int): Int {

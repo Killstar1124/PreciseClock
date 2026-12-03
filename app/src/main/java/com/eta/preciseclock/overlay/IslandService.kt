@@ -75,12 +75,35 @@ class IslandService : Service() {
     }
 
     private lateinit var prefs: Prefs
+
+    /** 应用内语言包裹后的 Context 缓存（切换语言后重建一次） */
+    private var uiLang: String? = null
+    private var uiCtx: Context? = null
+
+    /**
+     * 按应用内所选语言包裹过的 Context：Service 不走 attachBaseContext，
+     * 直接用 this.getString 拿到的是系统语言，和站内切换的语言对不上。
+     */
+    private fun ui(): Context {
+        val lang = prefs.appLang
+        if (uiCtx == null || uiLang != lang) {
+            uiCtx = com.eta.preciseclock.LocaleHelper.wrap(this, lang)
+            uiLang = lang
+        }
+        return uiCtx!!
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var ticker: Runnable? = null
     private var scope: CoroutineScope? = null
     private var nativeIsland = false
-    private var lastText = ""
     private var lastSub = ""
+    // 自定义岛图标按「路径 + 文件修改时间/长度」缓存：push 的变化签名含每秒都在变的时间文本，
+    // 不缓存就会每秒在主线程 decodeFile 一次。仅记路径时，换图若覆盖同一路径会复用旧位图，
+    // 因此文件变了（lastModified/长度变化）必须重新解码。
+    private var iconBmpPath: String? = null
+    private var iconBmpKey: Long = 0L
+    private var iconBmp: android.graphics.Bitmap? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -99,7 +122,6 @@ class IslandService : Service() {
                         return@collect
                     }
                     // 设置改了（格式/时间源/是否显示延迟）要强制重推一次
-                    lastText = ""
                     lastSub = ""
                     push()
                 }
@@ -112,7 +134,6 @@ class IslandService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        lastText = ""
         lastSub = ""
         startForeground(NOTIFY_ID, build())
         startTicker()
@@ -159,7 +180,7 @@ class IslandService : Service() {
 
     /** 岛左侧：有倒计时事件时显示事件名，否则用自定义通知文字；没开自定义就是空的 */
     private fun islandLeft(): String {
-        activeEvent()?.let { return it.title.ifBlank { getString(R.string.event_default_title) } }
+        activeEvent()?.let { return it.title.ifBlank { ui().getString(R.string.event_default_title) } }
         return if (prefs.islandContentOn) prefs.islandLeftText.trim() else ""
     }
 
@@ -189,16 +210,30 @@ class IslandService : Service() {
             "hourglass" -> HyperPicture(key, this, R.drawable.ic_island_hourglass)
             "flag" -> HyperPicture(key, this, R.drawable.ic_island_flag)
             "custom" -> {
-                val path = prefs.islandIconPath
-                val bmp = if (path.isNotBlank()) {
-                    runCatching { android.graphics.BitmapFactory.decodeFile(path) }.getOrNull()
-                } else null
+                val bmp = customIconBitmap(prefs.islandIconPath)
                 if (bmp != null) HyperPicture(key, bmp)
                 else HyperPicture(key, this, R.drawable.ic_island_clock)
             }
             "clock" -> HyperPicture(key, this, R.drawable.ic_island_clock)
             else -> HyperPicture(key, this, R.drawable.ic_island_clock)
         }
+    }
+
+    /** 自定义图标按路径+文件指纹缓存：路径或文件内容变了才重新解码。 */
+    private fun customIconBitmap(path: String): android.graphics.Bitmap? {
+        if (path.isBlank()) return null
+        val f = java.io.File(path)
+        // 文件不在 / 长度为 0 时 key 记为 -1（与任何真实指纹都不同）：
+        // 以前统一记 0，路径也没变，之后用户把图补回来这里会一直沿用「失败」的缓存，
+        // 岛就永远是回落的时钟图标，只能重启应用才恢复。
+        val key = if (f.isFile && f.length() > 0L) f.lastModified() * 31L + f.length() else -1L
+        if (path != iconBmpPath || key != iconBmpKey) {
+            iconBmpPath = path
+            iconBmpKey = key
+            iconBmp = if (key == -1L) null
+            else runCatching { android.graphics.BitmapFactory.decodeFile(path) }.getOrNull()
+        }
+        return iconBmp
     }
 
     /** 文本没变就不推：岛上每次更新都要过 SystemUI 的焦点通知管线，白推只会让动画排队。 */
@@ -216,7 +251,7 @@ class IslandService : Service() {
     }
 
     private fun subtitle(): String = buildString {
-        append(Sources.byId(Clock.currentId).labelText(this@IslandService))
+        append(Sources.byId(Clock.currentId).labelText(ui()))
         if (prefs.showRtt) {
             append(" · ")
             append(Clock.rttMs)
@@ -261,14 +296,15 @@ class IslandService : Service() {
             .setUsesChronometer(true)
             .setChronometerCountDown(false)
             .setContentIntent(contentIntent())
-            .setCategory(Notification.CATEGORY_STOPWATCH)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // CATEGORY_STOPWATCH 是 API 31 才有的分类，26–30 不设也不影响显示（只是少了「秒表」归类）。
+            builder.setCategory(Notification.CATEGORY_STOPWATCH)
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
         // 关闭按钮：部分实现会把 action 显示成岛上的按钮
-        builder.addAction(Notification.Action.Builder(null, getString(R.string.common_close), stopIntent()).build())
+        builder.addAction(Notification.Action.Builder(null, ui().getString(R.string.common_close), stopIntent()).build())
 
         val notif = builder.build()
         if (nativeIsland) {
@@ -327,11 +363,11 @@ class IslandService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.channel_island_name),
+                ui().getString(R.string.channel_island_name),
                 // 焦点通知/超级岛只接管高重要性的通知通道
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = getString(R.string.channel_island_desc)
+                description = ui().getString(R.string.channel_island_desc)
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setSound(null, null)

@@ -16,6 +16,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Arrays
+import java.util.Locale
 
 /**
  * 检查更新：读最新 Release 版本号；API 链路同时取附件 APK 直链，支持应用内下载与安装，
@@ -93,7 +94,7 @@ object Updater {
         val pageUrl = json.optString("html_url").ifBlank {
             "https://github.com/$OWNER/$REPO/releases/latest"
         }
-        val notes = json.optString("body").take(600)
+        val notes = truncateJsonText(json.optString("body"), 600)
         val apkUrl = json.optJSONArray("assets")?.let { assets ->
             (0 until assets.length()).mapNotNull { i ->
                 assets.optJSONObject(i)?.let { a ->
@@ -179,17 +180,52 @@ object Updater {
     /** 把 "v1.10" / "1.10" 这类 tag 归一成可比较的数字串 */
     fun numeric(tag: String): String = tag.trim().removePrefix("v").removePrefix("V")
 
-    /** a 比 b 新则返回 true */
+    /**
+     * 按字符数截断；若切到一半的 UTF-16 高代理位（emoji 等增补平面字符），
+     * 回退一位丢掉孤立代理，避免尾巴上出现半个乱码字符。
+     */
+    internal fun truncateJsonText(s: String, max: Int): String {
+        if (s.length <= max) return s
+        var end = max
+        if (end > 0 && Character.isHighSurrogate(s[end - 1])) end--
+        return s.substring(0, end)
+    }
+
+    /** a 比 b 新则返回 true。数字段相同再看预发布后缀：1.34-rc03 比 1.34 旧。 */
     fun isNewer(a: String, b: String): Boolean {
-        val pa = numeric(a).split('.', '-').mapNotNull { it.toIntOrNull() }
-        val pb = numeric(b).split('.', '-').mapNotNull { it.toIntOrNull() }
-        if (pa.isEmpty() || pb.isEmpty()) return false
-        for (i in 0 until maxOf(pa.size, pb.size)) {
-            val x = pa.getOrElse(i) { 0 }
-            val y = pb.getOrElse(i) { 0 }
+        val pa = parseVersion(a) ?: return false
+        val pb = parseVersion(b) ?: return false
+        for (i in 0 until maxOf(pa.nums.size, pb.nums.size)) {
+            val x = pa.nums.getOrElse(i) { 0 }
+            val y = pb.nums.getOrElse(i) { 0 }
             if (x != y) return x > y
         }
-        return false
+        return when {
+            // 同号时：正式版新于预发布版
+            !pa.pre && !pb.pre -> false
+            pa.pre && !pb.pre -> false
+            !pa.pre && pb.pre -> true
+            else -> pa.preSeq > pb.preSeq
+        }
+    }
+
+    private class Ver(val nums: List<Int>, val pre: Boolean, val preSeq: Int)
+
+    /**
+     * 拆版本号：纯数字部分参与逐段比较，剩下带字母的尾巴算预发布（rc / beta / alpha）并按其中的序号排。
+     * 之前按 '.' 和 '-' 一刀切再取数字，「1.34-rc03」会被当成「1.34.3」或「1.34」，和正式版比容易误判。
+     */
+    private fun parseVersion(tag: String): Ver? {
+        val raw = numeric(tag)
+        val body = raw.takeWhile { it.isDigit() || it == '.' }
+        val nums = body.split('.').mapNotNull { it.toIntOrNull() }
+        if (nums.isEmpty()) return null
+        val suffix = raw.substring(body.length).lowercase(Locale.ROOT)
+        return Ver(
+            nums = nums,
+            pre = suffix.any { it.isLetter() },
+            preSeq = suffix.filter { it.isDigit() }.toIntOrNull() ?: 0
+        )
     }
 
     /**
@@ -240,6 +276,13 @@ object Updater {
             target.delete()
             throw IllegalStateException("Empty APK")
         }
+        // 服务端给了长度就必须对齐：连接被中途掐断时流会正常结束，落盘的是半个包，
+        // 这种截断包不该留到安装器那一步才报「解析失败」。
+        if (total > 0 && target.length() != total) {
+            val got = target.length()
+            target.delete()
+            throw IllegalStateException("Truncated APK: $got/$total")
+        }
         target
     }
 
@@ -281,13 +324,25 @@ object Updater {
     fun installApk(ctx: Context, file: File): Boolean {
         if (!verifyApk(ctx, file)) return false
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+        // Android 10 起 ACTION_INSTALL_PACKAGE 弃用：ACTION_VIEW 同样会落到系统安装器，
+        // 老系统上仍用旧动作，避免个别 ROM 的安装器不认 VIEW。
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            }
         }
-        ctx.startActivity(intent)
-        return true
+        val started = runCatching { ctx.startActivity(intent) }.isSuccess
+        return started
     }
 }

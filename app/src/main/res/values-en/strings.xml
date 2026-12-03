@@ -45,6 +45,7 @@
     <string name="event_card_pending_summary">%1$d upcoming</string>
     <string name="event_dialog_title_new">New event</string>
     <string name="event_dialog_title_edit">Edit event</string>
+    <string name="event_past_target">The selected time has passed; please pick a time in the future.</string>
     <string name="event_title_label">Event name</string>
     <string name="event_date_label">Date</string>
     <string name="event_time_label">Time</string>
@@ -53,11 +54,28 @@
     <string name="event_repeat_daily">Daily</string>
     <string name="event_repeat_weekly">Weekly</string>
     <string name="event_clear_ended">Clear ended</string>
+    <string name="event_delete_title">Delete this event?</string>
+    <string name="event_delete_message">“%1$s” will be permanently deleted. This cannot be undone.</string>
     <string name="event_remind_title">Due reminder</string>
-    <string name="event_remind_summary">Notify, vibrate and play a sound when the countdown ends</string>
+    <string name="event_remind_summary">Remind ahead of time and again when due, with vibration and sound</string>
     <string name="event_remind_channel_name">Event reminder</string>
     <string name="event_remind_channel_desc">Notify when a countdown event ends</string>
     <string name="event_remind_text">Countdown reached</string>
+    <string name="event_repeat_weekday">Weekdays</string>
+    <string name="event_repeat_monthly">Monthly</string>
+    <string name="event_remind_soon_text">%1$d min left</string>
+    <string name="event_remind_snooze">Snooze %1$d min</string>
+    <string name="event_lead_label">Remind ahead</string>
+    <string name="event_lead_none">On time</string>
+    <string name="event_lead_minutes">%1$d min early</string>
+    <string name="event_permission_title">Reminders may not fire</string>
+    <string name="event_permission_alarm_short">Grant alarm permission</string>
+    <string name="event_permission_battery_short">Disable battery limits</string>
+    <string name="event_permission_notify">Notification permission is off, so a due reminder shows nothing and plays no sound. Tap to open the system notification settings.</string>
+    <string name="event_permission_notify_short">Open notification settings</string>
+    <string name="event_permission_alarm">Exact alarm permission is not granted, so reminders can drift by up to a minute. Tap to open the system setting.</string>
+    <string name="event_permission_battery">Battery optimization still restricts this app, so reminders may be delayed in deep sleep. Tap to mark it unrestricted.</string>
+    <string name="event_permission_hint">Some devices also require enabling autostart, otherwise reminders are not restored after a reboot.</string>
 
     <!-- Changelog categories -->
     <string name="changelog_cat_added">Added</string>
@@ -118,11 +136,13 @@
     <string name="about_log_save">Save log</string>
     <string name="about_log_send">Share log</string>
     <string name="about_log_saved">Log saved to the chosen location</string>
+    <string name="about_log_save_failed">Failed to save the log. Try another location.</string>
     <string name="about_log_share_noapp">No app available to share the log</string>
     <string name="about_log_empty">No log entries yet</string>
     <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
+    <string name="about_version">Version %1$s</string>
     <string name="about_current_version">Current version %1$s</string>
     <string name="about_update_available">New version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
@@ -166,6 +186,7 @@
     <string name="settings_blur_summary">Frosted blur on top and bottom bars; off = solid color</string>
     <string name="settings_backup_summary">Export to text or restore from text</string>
     <string name="settings_current_theme">Current theme: %1$s</string>
+    <string name="settings_current_theme_mount">Current theme: %1$s · Mount Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -181,6 +202,7 @@
     <string name="time_synced">Synced · %1$dms</string>
     <string name="time_sync_failed">Sync failed: %1$s</string>
     <string name="sync_fail_ntp">NTP server did not respond</string>
+    <string name="sync_fail_cleartext">This source uses plain http, which the system blocks. Please switch it to https</string>
     <string name="sync_fail_parse">Could not parse the time from the response</string>
     <string name="sync_fail_no_time">No time found in the response</string>
     <string name="sync_fail_connect">Could not reach the time source</string>
@@ -294,8 +316,10 @@
     <string name="backup_import_file_title">Import from File</string>
     <string name="backup_import_file_summary">Pick a previously exported .json settings file</string>
     <string name="backup_reset_title">Reset to Defaults</string>
-    <string name="backup_reset_summary">Restore all options to their defaults</string>
-    <string name="backup_reset_done">Defaults restored</string>
+    <string name="backup_reset_summary">Restore every setting and clear events, calibration and custom sources</string>
+    <string name="backup_reset_confirm_title">Reset to defaults?</string>
+    <string name="backup_reset_confirm_message">All settings return to their initial values, and events, calibration records and custom time sources are deleted permanently.</string>
+    <string name="backup_reset_done">Defaults restored; events and custom sources cleared</string>
     <string name="backup_dialog_label">Paste settings text</string>
     <string name="backup_dialog_summary">Paste previously exported settings; import overwrites matching options. Older backups without the schema field are supported; missing fields stay as-is.</string>
 
@@ -315,6 +339,8 @@
     <string name="src_ntsc_ntp">NTSC</string>
     <string name="source_current"> · Current</string>
     <string name="source_remove">Remove %1$s</string>
+    <string name="sources_hidden_title">Hidden</string>
+    <string name="source_unhide">Restore %1$s</string>
     <string name="source_add_title">Add Custom Source</string>
     <string name="source_add_summary">Enter a URL returning server time; optional regex to extract the timestamp</string>
     <string name="source_sync_title">Sync Settings</string>
@@ -406,6 +432,8 @@
     <string name="desc_app_icon">PreciseClock icon</string>
     <string name="desc_avatar">Yuan\'s GitHub avatar</string>
     <string name="source_custom">Custom</string>
+    <string name="source_https_only">For security, custom time sources must use https</string>
+    <string name="source_url_blank">Please enter the endpoint URL</string>
 
     <!-- Language -->
     <string name="language_title">Language</string>

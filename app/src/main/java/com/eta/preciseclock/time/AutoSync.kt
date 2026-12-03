@@ -69,6 +69,8 @@ object AutoSync {
 
         job?.cancel()
         job = null
+        // 重启循环时复位退避：换源/改间隔是一次新的尝试，别沿用旧源攒下的失败计数
+        failures = 0
         val s = scope ?: return
 
         if (interval <= 0) {
@@ -78,13 +80,21 @@ object AutoSync {
         }
 
         job = s.launch {
-            // 改了设置先同步一次
-            if (syncOnce(prefs)) failures = 0 else failures++
+            // 改了设置先同步一次；null（重入）不动退避计数
+            when (syncOnce(prefs)) {
+                true -> failures = 0
+                false -> failures++
+                null -> {}
+            }
             while (isActive) {
                 delay(nextDelay(interval))
                 if (!isActive) break
                 // 设置中途被改短/关掉时，下一轮 applyIfChanged 会重启或取消
-                if (syncOnce(prefs)) failures = 0 else failures++
+                when (syncOnce(prefs)) {
+                    true -> failures = 0
+                    false -> failures++
+                    null -> {}
+                }
             }
         }
     }
@@ -100,8 +110,13 @@ object AutoSync {
         return minOf(base * step, 300_000L)
     }
 
-    private suspend fun syncOnce(prefs: Prefs): Boolean {
-        if (syncing) return true
+    /**
+     * 单次同步。重入（上一次还没跑完）时返回 null 表示「本次没得到结论」：
+     * 以前这里直接 return true，会被当成一次成功把退避计数清零，
+     * 主源持续失败时退避就被反复打断，变成固定频率撞请求。
+     */
+    private suspend fun syncOnce(prefs: Prefs): Boolean? {
+        if (syncing) return null
         syncing = true
         return try {
             Clock.applyPrefs(prefs)

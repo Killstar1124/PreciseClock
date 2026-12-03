@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 132
-        versionName = "1.32"
+        versionCode = 140
+        versionName = "1.40"
     }
 
     signingConfigs {
@@ -75,6 +75,21 @@ android {
         buildConfig = true
     }
 
+    bundle {
+        language {
+            // 应用内自带中英两套文案、并支持应用内切换语言（LocaleHelper），
+            // 若按语言拆分，AAB 侧会只下发一种语言的资源，切换后可能落不到对应语言。
+            enableSplit = false
+        }
+    }
+
+    testOptions {
+        unitTests {
+            // 纯逻辑单测跑在 JVM 上，Android 桩方法返回默认值而不是抛 "not mocked"
+            isReturnDefaultValues = true
+        }
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
@@ -88,18 +103,18 @@ kotlin {
 
 dependencies {
     // MiuiX（HyperOS 风格组件库），Android 专用构件
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc03")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc03")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc03")
-    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc04")
 
     // Kyant Backdrop：用于 iOS 26 风格真实背景采样与镜头折射
 
     // 液态玻璃（Glass）与模糊管线：官方 miuix-glass / miuix-blur
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc03")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc04")
     // 上游示例用到的 EdgeStroke / 倾斜传感器 / RuntimeShader 工具
-    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc04")
 
     // 统一图标：Material Symbols Rounded（官方图标集，粗细一致，全靠 ImageVector，无外部资源）
     implementation(compose.materialIconsExtended)
@@ -116,4 +131,7 @@ dependencies {
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)
     implementation(compose.foundation)
+
+    // JVM 单测：事件重复顺延、备份字段钳制等纯逻辑
+    testImplementation("junit:junit:4.13.2")
 }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ fun UpdateDialog(
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val strRes = LocalResources.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val scope = rememberCoroutineScope()
@@ -99,7 +101,7 @@ fun UpdateDialog(
             res.onFailure {
                 if (downloadJob?.isActive == true) {
                     dlState = DlState.Failed
-                    toast(ctx, ctx.getString(R.string.update_download_failed))
+                    toast(ctx, strRes.getString(R.string.update_download_failed))
                 }
             }
         }
@@ -119,7 +121,7 @@ fun UpdateDialog(
         if (ok) {
             onDismiss()
         } else {
-            toast(ctx, ctx.getString(R.string.update_verify_failed))
+            toast(ctx, strRes.getString(R.string.update_verify_failed))
         }
     }
 

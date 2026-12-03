@@ -24,6 +24,7 @@ class PreciseClockApp : Application() {
         // 读回各时间源的校准结果，并把显示切到设置里选中的那个源
         Clock.init(this, Prefs.get(this).sourceId)
         AutoSync.start(this)
-        com.eta.preciseclock.time.EventReminder.start(this)
+        // 进程每次起来都重排一次到点提醒：闹钟靠系统调度，不靠进程常驻
+        com.eta.preciseclock.time.ReminderAlarms.reschedule(this)
     }
 }

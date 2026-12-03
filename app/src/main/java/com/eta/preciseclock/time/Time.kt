@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -12,7 +13,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.LinkedHashMap
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** 一个可校时的时间源。regex 用于从响应体里抠毫秒时间戳，抠不到就退化用 Date 响应头。 */
 data class TimeEndpoint(
@@ -93,22 +96,39 @@ object Sources {
     fun loadCustom(ctx: Context) {
         val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = sp.getString(KEY, null) ?: return
-        customCache = runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val name = o.optString("name").ifBlank { return@mapNotNull null }
-                val url = o.optString("url").ifBlank { return@mapNotNull null }
-                TimeEndpoint(
-                    id = "custom_" + o.optString("id", name.hashCode().toString()),
-                    label = name,
-                    url = url,
-                    regex = o.optString("regex").ifBlank { null },
-                    custom = true
-                )
-            }
-        }.getOrDefault(emptyList())
+        customCache = parseCustomRaw(raw)
     }
+
+    /** 解析自定义源原始 JSON：缺名字/地址的坏条目丢弃；id 缺失时在本批内去重兜底。 */
+    private fun parseCustomRaw(raw: String): List<TimeEndpoint> = runCatching {
+        val arr = JSONArray(raw)
+        val seen = HashSet<String>()
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.optString("name").ifBlank { return@mapNotNull null }
+            val url = o.optString("url").ifBlank { return@mapNotNull null }
+            val storedId = o.optString("id", "")
+            val suffix = when {
+                storedId.isNotBlank() -> storedId
+                else -> {
+                    // 缺 id 用随机短后缀，不用名字哈希：不同名字可能哈希碰撞，
+                    // 跨备份导入时会挤掉同名/同哈希的已有源。
+                    var fallback = java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+                    var n = 1
+                    while (fallback in seen) fallback = "${fallback}_${n++}"
+                    fallback
+                }
+            }
+            seen += suffix
+            TimeEndpoint(
+                id = "custom_$suffix",
+                label = name,
+                url = url,
+                regex = o.optString("regex").ifBlank { null },
+                custom = true
+            )
+        }
+    }.getOrDefault(emptyList())
 
     fun saveCustom(ctx: Context, list: List<TimeEndpoint>) {
         customCache = list
@@ -127,6 +147,57 @@ object Sources {
             .edit().putString(KEY, arr.toString()).apply()
     }
 
+    // ---------------- 备份：时间源状态 ----------------
+
+    /**
+     * 导出时间源状态（自定义源 + 排列顺序）为一段 JSON。
+     * 直接搬运存储里的原始串，保证备份格式与本地格式永远一致，不会各写一套解析。
+     */
+    fun exportState(ctx: Context): String {
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return JSONObject().apply {
+            sp.getString(KEY, null)?.let { put("custom", it) }
+            sp.getString(KEY_ORDER, null)?.let { put("order", it) }
+            sp.getString(KEY_HIDDEN, null)?.let { put("hidden", it) }
+        }.toString()
+    }
+
+    /** 从备份恢复；字段缺失或格式不对就不动当前状态。 */
+    fun importState(ctx: Context, raw: String?) {
+        if (raw.isNullOrBlank()) return
+        runCatching {
+            val obj = JSONObject(raw)
+            val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val e = sp.edit()
+
+            // 自定义源先过一遍解析校验：合法条目才序列化写回，坏备份不污染本地存储；
+            // 一条都解析不出来就保留当前本地源不动。
+            obj.optString("custom", "").takeIf { it.isNotBlank() }?.let { rawCustom ->
+                val parsed = parseCustomRaw(rawCustom)
+                if (parsed.isNotEmpty()) {
+                    val arr = JSONArray()
+                    parsed.forEach { ep ->
+                        arr.put(
+                            JSONObject().apply {
+                                put("id", ep.id.removePrefix("custom_"))
+                                put("name", ep.label)
+                                put("url", ep.url)
+                                put("regex", ep.regex ?: "")
+                            }
+                        )
+                    }
+                    e.putString(KEY, arr.toString())
+                    customCache = parsed
+                }
+            }
+            obj.optString("order", "").takeIf { it.isNotBlank() }?.let { e.putString(KEY_ORDER, it) }
+            obj.optString("hidden", "").takeIf { it.isNotBlank() }?.let { e.putString(KEY_HIDDEN, it) }
+            e.apply()
+            // 备份里的隐藏集可能指向本机没有的源，落盘后顺手清一遍
+            pruneHidden(ctx)
+        }
+    }
+
     val custom: List<TimeEndpoint>
         get() = customCache
 
@@ -135,6 +206,7 @@ object Sources {
         val list = customCache.filterNot { it.id == id }
         if (list.size == customCache.size) return false
         saveCustom(ctx, list)
+        pruneHidden(ctx)
         return true
     }
 
@@ -163,17 +235,30 @@ object Sources {
 
     /**
      * 界面上真正要显示的时间源（按用户排好的顺序）：
-     * 顺序表里出现过但已不存在的 id 会被丢弃；后来新增的自定义源自动补到末尾。
+     * 顺序表里出现过但已不存在的 id 会被丢弃；后来新增的自定义源自动补到末尾；
+     * 被隐藏的内置源不进列表（见 [hidden] / [unhide]）。
      */
     fun visible(ctx: Context): List<TimeEndpoint> {
         val all = ALL
         val byId = all.associateBy { it.id }
+        val hidden = hiddenIds(ctx).toSet()
+        val base = all.filter { it.id !in hidden }
         val ids = savedIds(ctx)
-        val ordered = if (ids.isEmpty()) all else {
-            ids.mapNotNull { byId[it] } + all.filter { it.id !in ids }
+        val ordered = if (ids.isEmpty()) base else {
+            ids.mapNotNull { byId[it]?.takeIf { e -> e.id !in hidden } } +
+                base.filter { it.id !in ids }
         }
         // 「系统」是其它源的基准（offset 恒为 0、不发请求），永远排第一，不参与排序
         return listOf(SYSTEM) + ordered.filterNot { it.id == SYSTEM.id }
+    }
+
+    /** 当前被隐藏的内置源（自定义源删除后不在此列）。 */
+    fun hidden(ctx: Context): List<TimeEndpoint> =
+        ALL.filter { it.id in hiddenIds(ctx) }
+
+    /** 恢复一个被隐藏的内置源，回到列表末尾。 */
+    fun unhide(ctx: Context, id: String) {
+        saveHidden(ctx, hiddenIds(ctx).filterNot { it == id })
     }
 
     /** 拖拽排序（跨屏版）：按 id 搬，id 为 draggingId 的源落到 targetId 的位置 */
@@ -188,15 +273,53 @@ object Sources {
         return true
     }
 
-    /** 从列表里移掉一个源；自定义源同时从存储里删除 */
+    /** 从列表里移掉一个源；自定义源同时从存储里删除，内置源记入隐藏集（可恢复）。 */
     fun hide(ctx: Context, id: String): Boolean {
         if (id == SYSTEM.id) return false // 系统时间是最后兜底，不允许移除
-        val list = visible(ctx).toMutableList()
-        val removed = list.removeAll { it.id == id }
-        if (!removed) return false
-        saveIds(ctx, list.map { it.id })
-        if (customCache.any { it.id == id }) removeCustom(ctx, id)
+        if (customCache.any { it.id == id }) return removeCustom(ctx, id)
+        val h = hiddenIds(ctx).toMutableList()
+        if (id in h) return false
+        h += id
+        saveHidden(ctx, h)
+        saveIds(ctx, savedIds(ctx).filterNot { it == id })
         return true
+    }
+
+    private fun hiddenIds(ctx: Context): List<String> {
+        val raw = orderPrefs(ctx).getString(KEY_HIDDEN, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+        }.getOrDefault(emptyList())
+    }
+
+    /**
+     * 隐藏集里剔掉已经不存在的源 id。
+     * 导入旧备份时常见：备份里隐藏了某个源，本机却没这条源，id 会一直挂在存储里，
+     * 界面上看不到（hidden() 按 ALL 过滤），但脏数据不清就不会掉。
+     */
+    private fun pruneHidden(ctx: Context) {
+        val ids = hiddenIds(ctx)
+        if (ids.isEmpty()) return
+        val known = ALL.map { it.id }.toSet()
+        val kept = ids.filter { it in known }
+        if (kept.size != ids.size) saveHidden(ctx, kept)
+    }
+
+    private fun saveHidden(ctx: Context, ids: List<String>) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        orderPrefs(ctx).edit().putString(KEY_HIDDEN, arr.toString()).apply()
+    }
+
+    /** 恢复默认用：清掉自定义源、排列顺序与隐藏集，内存缓存一并清空。 */
+    fun resetAll(ctx: Context) {
+        customCache = emptyList()
+        orderPrefs(ctx).edit {
+            remove(KEY)
+            remove(KEY_ORDER)
+            remove(KEY_HIDDEN)
+        }
     }
 
     fun byId(id: String): TimeEndpoint = ALL.firstOrNull { it.id == id } ?: SYSTEM
@@ -204,11 +327,14 @@ object Sources {
     private const val PREFS = "precise_clock_sources"
     private const val KEY = "custom_sources"
     private const val KEY_ORDER = "source_order"
+    private const val KEY_HIDDEN = "source_hidden"
 }
 
 /** 同步失败的归类原因；文案在界面层按当前语言取，避免这里写死中文。 */
 enum class SyncFailure(val labelRes: Int) {
     NtpNoResponse(com.eta.preciseclock.R.string.sync_fail_ntp),
+    /** 地址是 http 明文，被系统网络安全策略拦下（只有内置拼多多接口留了例外） */
+    CleartextBlocked(com.eta.preciseclock.R.string.sync_fail_cleartext),
     ParseFailed(com.eta.preciseclock.R.string.sync_fail_parse),
     NoTimeInResponse(com.eta.preciseclock.R.string.sync_fail_no_time),
     ConnectFailed(com.eta.preciseclock.R.string.sync_fail_connect),
@@ -230,10 +356,14 @@ data class SyncResult(
  */
 object Clock {
 
-    /** 每个源各自的校准结果，互不干扰：id -> 偏移 / 往返延迟 / 校准时刻 */
-    private val offsets = HashMap<String, Long>()
-    private val rtts = HashMap<String, Long>()
-    private val syncedAt = HashMap<String, Long>()
+    /**
+     * 每个源各自的校准结果，互不干扰：id -> 偏移 / 往返延迟 / 校准时刻。
+     * sync 在 IO 线程写、select / forget / load 在主线程读写，必须用并发容器，
+     * 普通 HashMap 在并发扩容时可能丢条目甚至死循环。
+     */
+    private val offsets = ConcurrentHashMap<String, Long>()
+    private val rtts = ConcurrentHashMap<String, Long>()
+    private val syncedAt = ConcurrentHashMap<String, Long>()
 
     /** 当前用于显示的源（由设置里的时间源决定） */
     @Volatile
@@ -299,42 +429,99 @@ object Clock {
         select(selectedId)
     }
 
-    /** 切换显示的源：立刻用它上次的校准结果，不必等下一次同步 */
+    /** 切换显示的源：立刻用它上次的校准结果，不必等下一次同步。 */
     fun select(id: String) {
-        currentId = id
-        offsetMs = offsets[id] ?: 0L
-        rttMs = rtts[id] ?: 0L
-        lastSyncAt = syncedAt[id] ?: 0L
-        currentIsNtp = Sources.byId(id).ntpHost != null
+        // id 可能来自老备份或已被删除的自定义源：byId 找不到会兜底系统时间，
+        // currentId 必须存命中后的真实 id，不能挂在一个查不到的 id 上还取它的残留校准。
+        val real = Sources.byId(id)
+        currentId = real.id
+        offsetMs = offsets[real.id] ?: 0L
+        rttMs = rtts[real.id] ?: 0L
+        lastSyncAt = syncedAt[real.id] ?: 0L
+        currentIsNtp = real.ntpHost != null
         bump()
     }
 
     /** 删掉某个源的校准记录（自定义源被移除时调用，避免残留数据跟着备份走） */
     fun forget(id: String) {
-        if (offsets.remove(id) != null || syncedAt.remove(id) != null) {
-            rtts.remove(id)
+        // 三张表都要无条件清：以前只在 offsets/syncedAt 命中时才删 rtts，
+        // 只在 rtts 里留了残值的 id 会一直躺着。
+        val hadOffset = offsets.remove(id) != null
+        val hadSynced = syncedAt.remove(id) != null
+        rtts.remove(id)
+        if (hadOffset || hadSynced) {
             save()
             bump()
         }
+    }
+
+    /** 导出各源的校准记录（偏移 / RTT / 校准时刻）原始 JSON。 */
+    fun exportCalib(): String = saveJson()
+
+    /** 从备份恢复校准记录：写回本地并重建内存表，当前源立刻用上恢复后的偏移。 */
+    fun importCalib(ctx: Context, raw: String?) {
+        if (raw.isNullOrBlank()) return
+        // 先解析到临时表再落库：坏备份直接丢弃，不能先把现有校准清空、再发现解析失败，
+        // 那样当前源会静默回退到 0 偏移，看起来像「校时突然不准了」。
+        val parsed = parseCalib(raw) ?: return
+        runCatching {
+            ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
+                .edit().putString(CALIB_KEY, raw).apply()
+            applyCalib(parsed)
+            select(currentId)
+        }
+    }
+
+    /** 恢复默认用：清空所有源的校准记录，并把显示回落到系统时间。 */
+    fun clearCalib(ctx: Context) {
+        offsets.clear()
+        rtts.clear()
+        syncedAt.clear()
+        ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE).edit { remove(CALIB_KEY) }
+        select(Sources.SYSTEM.id)
     }
 
     private fun load() {
         val ctx = appCtx ?: return
         val raw = ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
             .getString(CALIB_KEY, null) ?: return
-        runCatching {
-            val obj = JSONObject(raw)
-            obj.keys().forEach { id ->
-                val o = obj.optJSONObject(id) ?: return@forEach
-                offsets[id] = o.optLong("offset", 0L)
-                rtts[id] = o.optLong("rtt", 0L)
-                syncedAt[id] = o.optLong("at", 0L)
-            }
-        }
+        loadWith(ctx, raw)
     }
 
-    private fun save() {
-        val ctx = appCtx ?: return
+    private fun loadWith(ctx: Context, raw: String) {
+        val parsed = parseCalib(raw) ?: return
+        applyCalib(parsed)
+    }
+
+    /** 三张表一起换：偏移 / RTT / 校准时刻。 */
+    private fun applyCalib(t: Calibration) {
+        offsets.clear(); offsets.putAll(t.offset)
+        rtts.clear(); rtts.putAll(t.rtt)
+        syncedAt.clear(); syncedAt.putAll(t.at)
+    }
+
+    private class Calibration(
+        val offset: Map<String, Long>,
+        val rtt: Map<String, Long>,
+        val at: Map<String, Long>
+    )
+
+    /** 解析校准 JSON；结构不对返回 null，调用方据此拒绝整份备份。 */
+    private fun parseCalib(raw: String): Calibration? = runCatching {
+        val obj = JSONObject(raw)
+        val offset = HashMap<String, Long>()
+        val rtt = HashMap<String, Long>()
+        val at = HashMap<String, Long>()
+        obj.keys().forEach { id ->
+            val o = obj.optJSONObject(id) ?: return@forEach
+            offset[id] = o.optLong("offset", 0L)
+            rtt[id] = o.optLong("rtt", 0L)
+            at[id] = o.optLong("at", 0L)
+        }
+        Calibration(offset, rtt, at)
+    }.getOrNull()
+
+    private fun saveJson(): String {
         val obj = JSONObject()
         offsets.keys.forEach { id ->
             obj.put(
@@ -346,8 +533,13 @@ object Clock {
                 }
             )
         }
+        return obj.toString()
+    }
+
+    private fun save() {
+        val ctx = appCtx ?: return
         ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-            .edit().putString(CALIB_KEY, obj.toString()).apply()
+            .edit().putString(CALIB_KEY, saveJson()).apply()
     }
 
     private const val CALIB_PREFS = "precise_clock_calibration"
@@ -424,49 +616,77 @@ object Clock {
             return@withContext SyncResult(true, hit.first, hit.second, endpoint.label, note)
         }
 
+        // 明文 HTTP 自 1.33 起被网络安全策略全局禁止（只有内置拼多多接口例外）。
+        // 老用户的自定义源或备份导入里可能还留着 http 地址，这里直接给出可读原因，
+        // 而不是让它在几秒超时后报一句含糊的「连接失败」。
+        if (endpoint.url.startsWith("http://", ignoreCase = true) && endpoint.id != "pdd") {
+            lastError = "cleartext blocked"
+            lastFailure = SyncFailure.CleartextBlocked
+            bump()
+            return@withContext SyncResult(
+                false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.CleartextBlocked
+            )
+        }
+
         var bestOffset = 0L
         var bestRtt = Long.MAX_VALUE
         var found = false
         var error = ""
+        // 解析类失败的归类：网络层异常仍归 ConnectFailed，响应里抠不到时间另算。
+        var parseFailure: SyncFailure? = null
 
         // 单次 HTTP 采样：成功就更新最优结果，失败返回异常信息。
         fun attempt(): String? {
+            var conn: HttpURLConnection? = null
             return try {
                 val t0 = System.currentTimeMillis()
 
-                val conn = (URL(endpoint.url).openConnection() as HttpURLConnection).apply {
+                val c = (URL(endpoint.url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 4000
                     readTimeout = 4000
                     requestMethod = "GET"
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                     useCaches = false
                 }
-                conn.connect()
-                val dateHeader = conn.getHeaderFieldDate("Date", 0L)
+                conn = c
+                c.connect()
+                val dateHeader = c.getHeaderFieldDate("Date", 0L)
 
                 var body = ""
                 try {
-                    body = conn.inputStream.bufferedReader().use { it.readText() }.take(4096)
+                    body = c.inputStream.bufferedReader().use { it.readText() }.take(4096)
                 } catch (_: Exception) {
                     // 有些源会返回 4xx，但 Date 头依然可用
                 }
-                conn.disconnect()
 
                 val t1 = System.currentTimeMillis()
-                val server = parseTime(endpoint, body, dateHeader)
-                    ?: throw IllegalStateException("cannot parse server time")
+                when (val outcome = parseOutcome(endpoint, body, dateHeader)) {
+                    is ParseOutcome.Ok -> {
+                        val server = outcome.ms
+                        val rtt = t1 - t0
+                        val offset = server + rtt / 2 - t1
 
-                val rtt = t1 - t0
-                val offset = server + rtt / 2 - t1
-
-                if (rtt < bestRtt) {
-                    bestRtt = rtt
-                    bestOffset = offset
-                    found = true
+                        if (rtt < bestRtt) {
+                            bestRtt = rtt
+                            bestOffset = offset
+                            found = true
+                        }
+                        null
+                    }
+                    ParseOutcome.NoTime -> {
+                        parseFailure = SyncFailure.NoTimeInResponse
+                        throw IllegalStateException("no time in response")
+                    }
+                    ParseOutcome.BadFormat -> {
+                        parseFailure = SyncFailure.ParseFailed
+                        throw IllegalStateException("cannot parse server time")
+                    }
                 }
-                null
             } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
+            } finally {
+                // 异常路径也要断开，否则 connect / 读流失败时连接只能等 GC 回收
+                runCatching { conn?.disconnect() }
             }
         }
 
@@ -480,11 +700,11 @@ object Clock {
 
         if (!found) {
             lastError = error.ifBlank { "sync failed" }
-            lastFailure = SyncFailure.ConnectFailed
+            lastFailure = parseFailure ?: SyncFailure.ConnectFailed
             bump()
             android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: $lastError")
             return@withContext SyncResult(
-                false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.ConnectFailed
+                false, offsetMs, rttMs, endpoint.label, lastError, lastFailure
             )
         }
 
@@ -508,16 +728,29 @@ object Clock {
         SyncResult(true, offsetMs, rttMs, endpoint.label, "")
     }
 
-    private fun parseTime(endpoint: TimeEndpoint, body: String, dateHeader: Long): Long? {
+    private sealed class ParseOutcome {
+        data class Ok(val ms: Long) : ParseOutcome()
+        /** 响应能打开，但正则没命中、Date 头也为 0，里面没有可取的时间。 */
+        object NoTime : ParseOutcome()
+        /** 正则命中了片段，但抠出来的内容不是合法数字。 */
+        object BadFormat : ParseOutcome()
+    }
+
+    private fun parseOutcome(endpoint: TimeEndpoint, body: String, dateHeader: Long): ParseOutcome {
         endpoint.regex?.let { pattern ->
             val m = runCatching { Regex(pattern).find(body) }.getOrNull()
             if (m != null) {
                 val raw = m.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: m.value
                 val v = raw.toLongOrNull()
-                if (v != null) return if (v < 10_000_000_000L) v * 1000 else v
+                if (v != null) {
+                    val ms = if (v < 10_000_000_000L) v * 1000 else v
+                    return ParseOutcome.Ok(ms)
+                }
+                // 数字不可解析：Date 头也没有时才算格式坏了，否则退到 Date 头再试
+                if (dateHeader <= 0L) return ParseOutcome.BadFormat
             }
         }
-        return dateHeader.takeIf { it > 0L }
+        return if (dateHeader > 0L) ParseOutcome.Ok(dateHeader) else ParseOutcome.NoTime
     }
 
 }
@@ -525,11 +758,28 @@ object Clock {
 object TimeFmt {
     private const val FALLBACK = "HH:mm:ss.SSS"
 
+    /**
+     * SimpleDateFormat 既昂贵又非线程安全，悬浮窗每帧都要格式化时间，
+     * 因此按「格式 + 语言」缓存实例，同一时刻只在一处同步里复用。
+     * 用带访问序的 LRU 封顶：反复改格式、切语言不会把实例无限攒下去。
+     */
+    private const val CACHE_MAX = 12
+    private val cache = object : LinkedHashMap<String, SimpleDateFormat>(CACHE_MAX, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, SimpleDateFormat>?
+        ): Boolean = size > CACHE_MAX
+    }
+
     fun format(ms: Long, pattern: String): String {
-        return try {
-            SimpleDateFormat(pattern.ifBlank { FALLBACK }, Locale.getDefault()).format(Date(ms))
-        } catch (e: Exception) {
-            SimpleDateFormat(FALLBACK, Locale.getDefault()).format(Date(ms))
+        // 跟随应用内所选语言；未显式选择时回落系统默认。不依赖 Locale.setDefault 的进程级改写。
+        val loc = com.eta.preciseclock.LocaleHelper.appLocale ?: Locale.getDefault()
+        val key = (pattern.ifBlank { FALLBACK }) + "|" + loc.toLanguageTag()
+        return synchronized(cache) {
+            val fmt = cache.getOrPut(key) {
+                runCatching { SimpleDateFormat(key.substringBefore('|'), loc) }
+                    .getOrElse { SimpleDateFormat(FALLBACK, loc) }
+            }
+            fmt.format(Date(ms))
         }
     }
 

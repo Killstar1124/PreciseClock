@@ -27,6 +27,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # 单测作为发版关卡：核心逻辑回归失败就不该出包，宁可让 tag 的流水线红掉
+      - name: Unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace
+
+      # 静态检查关卡：lint 的 Error 全部清零后才能进 CI（API 兼容、资源格式、可访问性都在这层拦）。
+      - name: Lint
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:lintDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
       - name: Decode keystore
         id: keystore
         env:
@@ -78,3 +97,36 @@ jobs:
           files: ${{ steps.apk.outputs.path }}
           body_path: CHANGELOG.md
           fail_on_unmatched_files: true
+
+      # 版本号只有 build.gradle.kts 是唯一事实来源；version.json 每次手工同步总会漏，
+      # 这里在发版成功后由 CI 生成并提交回 main，jsDelivr 镜像的兜底检查随即指向新版本。
+      - name: Sync version.json
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts | head -1)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin main
+          git checkout -B main FETCH_HEAD
+          python3 - "$VERSION" "$CODE" "$TAG" <<'PY'
+          import json, sys
+          version, code, tag = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          data = {
+              "versionName": version,
+              "versionCode": code,
+              "pageUrl": f"https://github.com/Killstar1124/PreciseClock/releases/tag/{tag}",
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+          git add version.json
+          if git diff --cached --quiet; then
+            echo "version.json 已是最新，无需提交"
+            exit 0
+          fi
+          git commit -m "chore: version.json 同步至 ${VERSION}"
+          git push "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main

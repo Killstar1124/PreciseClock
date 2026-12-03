@@ -35,6 +35,11 @@ class DotClockView @JvmOverloads constructor(
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
+    private companion object {
+        /** 毫秒段相对主时间的缩放：测量与绘制必须用同一个值，否则整块会偏 */
+        const val MS_SCALE = 0.62f
+    }
+
     private val glyphs: Map<Char, Array<String>> = mapOf(
         '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
         '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
@@ -50,10 +55,10 @@ class DotClockView @JvmOverloads constructor(
         '.' to arrayOf("00000", "00000", "00000", "00000", "00000", "00000", "00100")
     )
 
-    private fun columnsOf(s: String, mainScale: Float, msScale: Float): Float {
+    /** 一段文字占多少列（含每字符后的一列间距）；毫秒段按 [scale] 缩小，所以按缩小后的宽度算。 */
+    private fun columnsOf(s: String, scale: Float): Float {
         var c = 0f
         s.forEach { ch ->
-            val scale = if (ch.isDigit()) mainScale else mainScale
             c += (if (ch == ':' || ch == '.') 1 else 5) * scale
             c += scale
         }
@@ -61,11 +66,13 @@ class DotClockView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = if (heightMeasureSpec > 0) resolveSize(60, heightMeasureSpec) else 120
+        val h = resolveSize(60, heightMeasureSpec)
         val height = if (h > 0) h else 120
         val pitch = height / 9f
         val (main, ms) = split(text)
-        val cols = columnsOf(main, 1f, 0.62f) + columnsOf(ms, 1f, 0.62f)
+        // 毫秒段绘制时是「.ms」，测量也要把那一点算进去，否则整块会偏左、右侧留白
+        val cols = columnsOf(main, 1f) +
+            (if (ms.isNotEmpty()) columnsOf(".$ms", MS_SCALE) else 0f)
         val width = (cols * pitch + pitch * 2).toInt()
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), height)
     }
@@ -79,13 +86,14 @@ class DotClockView @JvmOverloads constructor(
         val (main, ms) = split(s)
         val pitch = height / 9f
         val baseRadius = pitch * 0.45f
-        val totalCols = columnsOf(main, 1f, 0.62f) + columnsOf(ms, 1f, 0.62f)
+        val totalCols = columnsOf(main, 1f) +
+            (if (ms.isNotEmpty()) columnsOf(".$ms", MS_SCALE) else 0f)
         var x = (width - totalCols * pitch) / 2f + pitch / 2f
         val y0 = (height - 7 * pitch) / 2f + pitch / 2f
 
         x = drawRun(canvas, main, x, y0, pitch, baseRadius, 1f, 1f)
         if (ms.isNotEmpty()) {
-            drawRun(canvas, ".$ms", x, y0 + pitch * 1.4f, pitch, baseRadius * 0.62f, 0.62f, 0.5f)
+            drawRun(canvas, ".$ms", x, y0 + pitch * 1.4f, pitch, baseRadius * MS_SCALE, MS_SCALE, 0.5f)
         }
     }
 

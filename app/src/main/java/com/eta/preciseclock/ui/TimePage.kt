@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +61,7 @@ fun TimePage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
+    val res = LocalResources.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val tSource = stringResource(R.string.group_time_source)
@@ -71,11 +73,16 @@ fun TimePage(
     val hasMillis = remember(prefs.format) { prefs.format.contains('S') }
     var timeText by remember(prefs.format) { mutableStateOf(TimeFmt.format(Clock.now, prefs.format)) }
     var nowState by remember { mutableLongStateOf(Clock.now) }
+    // 有进行中倒计时时默认显示剩余时长；事件切换（id 变）时重置回倒计时态。
+    var showCountdown by remember { mutableStateOf(true) }
     LaunchedEffect(prefs.format) {
-        val interval = if (hasMillis) TICK_MILLIS_NANOS else TICK_SECOND_NANOS
         var lastTick = 0L
         while (true) {
             withFrameNanos { frame ->
+                // 倒计时主文本只到秒：处于倒计时态时按整秒刷新，不跑 30fps；
+                // 切回当前时间显示且格式带毫秒时，再恢复毫秒频率。
+                val counting = Events.active(Clock.now) != null && showCountdown
+                val interval = if (hasMillis && !counting) TICK_MILLIS_NANOS else TICK_SECOND_NANOS
                 if (frame - lastTick >= interval) {
                     lastTick = frame
                     nowState = Clock.now
@@ -99,11 +106,11 @@ fun TimePage(
             scope.launch {
                 val r = Clock.sync(Sources.byId(prefs.sourceId))
                 syncing = false
-                message = if (r.ok) ctx.getString(R.string.time_synced, r.rttMs)
+                message = if (r.ok) res.getString(R.string.time_synced, r.rttMs)
                 // 失败原因用归类标签，按当前界面语言取文案；没有归类才回退到原始异常消息。
-                else ctx.getString(
+                else res.getString(
                     R.string.time_sync_failed,
-                    r.failure?.let { ctx.getString(it.labelRes) } ?: r.message
+                    r.failure?.let { res.getString(it.labelRes) } ?: r.message
                 )
             }
         }
@@ -114,9 +121,8 @@ fun TimePage(
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
             val active = Events.active(nowState)
-            // 有进行中的倒计时：默认大数字显示剩余时长；点按时钟区在「倒计时 / 当前时间」间切换。
             // 事件切换（id 变）时重置回倒计时态。
-            var showCountdown by remember(active?.id) { mutableStateOf(true) }
+            LaunchedEffect(active?.id) { showCountdown = true }
             val inCountdown = active != null && showCountdown
             val mainText = if (inCountdown) {
                 Events.countdownText(active.targetMillis, nowState)

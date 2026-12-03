@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.eta.preciseclock.MainActivity
 import com.eta.preciseclock.R
+import com.eta.preciseclock.LocaleHelper
 import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
@@ -48,6 +49,8 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_SHOW = "com.eta.preciseclock.action.SHOW"
         const val ACTION_HIDE = "com.eta.preciseclock.action.HIDE"
+        /** 「按 prefs 里的坐标重新摆放」：重置位置 / 导入备份后让已挂载的窗口跟着挪 */
+        const val EXTRA_REPOSITION = "com.eta.preciseclock.extra.REPOSITION"
         private const val CHANNEL_ID = "overlay_clock"
         private const val NOTIFY_ID = 1001
 
@@ -60,8 +63,10 @@ class OverlayService : Service() {
             instance?.detachViews()
         }
 
-        fun start(ctx: Context) {
-            val intent = Intent(ctx, OverlayService::class.java).setAction(ACTION_SHOW)
+        fun start(ctx: Context, reposition: Boolean = false) {
+            val intent = Intent(ctx, OverlayService::class.java)
+                .setAction(ACTION_SHOW)
+                .putExtra(EXTRA_REPOSITION, reposition)
             ctx.startForegroundService(intent)
         }
 
@@ -72,6 +77,25 @@ class OverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private lateinit var prefs: Prefs
+
+    /** 应用内语言包裹后的 Context 缓存（切换语言后重建一次） */
+    private var uiLang: String? = null
+    private var uiCtx: Context? = null
+
+    /**
+     * 按应用内所选语言包裹过的 Context。
+     *
+     * Activity 侧由 attachBaseContext 包了，Service 没有包，直接 getString 拿到的是系统语言；
+     * 于是「系统中文 + 应用内切英文」时，悬浮窗的通知、默认事件名、时间源名仍是中文。
+     */
+    private fun ui(): Context {
+        val lang = prefs.appLang
+        if (uiCtx == null || uiLang != lang) {
+            uiCtx = LocaleHelper.wrap(this, lang)
+            uiLang = lang
+        }
+        return uiCtx!!
+    }
 
     private var root: LinearLayout? = null
     private var dotView: DotClockView? = null
@@ -88,6 +112,9 @@ class OverlayService : Service() {
     private var closeAdded = false
 
     private val handler = Handler(Looper.getMainLooper())
+
+    /** 上一次 ticker 是按毫秒精度还是整秒精度跑的 */
+    private var lastTickMillis = false
     private var ticker: Runnable? = null
     private var scope: CoroutineScope? = null
 
@@ -123,6 +150,8 @@ class OverlayService : Service() {
                         return@collect
                     }
                     applyStyle()
+                    // 「毫秒」开关会改变刷新频率：从 33ms 切到整秒（或反过来）需要重建 ticker
+                    restartTickerIfNeeded()
                 }
             }
         }
@@ -138,6 +167,9 @@ class OverlayService : Service() {
             showOverlay()
         } else {
             applyStyle()
+            // 重置位置 / 导入备份后，把已挂载的窗口挪到 prefs 记的新坐标；
+            // 以前只改 prefs、窗口原地不动，得关掉再开才生效。
+            if (intent?.getBooleanExtra(EXTRA_REPOSITION, false) == true) repositionToPrefs()
         }
         return START_STICKY
     }
@@ -207,6 +239,25 @@ class OverlayService : Service() {
         return p
     }
 
+    /** 把已挂载窗口挪到 prefs 里的坐标（重置位置、导入备份后调用），并让 ✕ 跟着走。 */
+    private fun repositionToPrefs() {
+        val p = params ?: return
+        val v = root ?: return
+        p.x = if (prefs.posX >= 0) prefs.posX else 40
+        p.y = if (prefs.posY >= 0) prefs.posY else 300
+        clampPosition(p, v)
+        try {
+            wm.updateViewLayout(v, p)
+        } catch (_: Exception) {
+        }
+        placeCloseHandle()
+    }
+
+    /**
+     * 悬浮窗整套触摸逻辑在 [onTouch] 里，抬手未拖动时已经调用了 performClick（无障碍可识别为点击）；
+     * lint 只静态检查 setOnTouchListener 的那个 lambda 里有没有 performClick，所以在方法上标注豁免。
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun showOverlay() {
         if (!Settings.canDrawOverlays(this)) {
             prefs.overlayOn = false
@@ -499,15 +550,30 @@ class OverlayService : Service() {
 
         val subTextLine = if (activeEvent != null) {
             // 倒计时进行时副行只留事件名，收起时间源与 RTT；标题留空用默认名兜底。
-            activeEvent.title.ifBlank { getString(R.string.event_default_title) }
+            activeEvent.title.ifBlank { ui().getString(R.string.event_default_title) }
         } else {
             val parts = ArrayList<String>(2)
-            if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(this))
+            if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(ui()))
             if (prefs.showRtt) parts.add("${Clock.rttMs}ms")
             parts.joinToString("  ")
         }
         subText?.text = subTextLine
     }
+
+    /**
+     * 只有格式里带毫秒（SSS）且当前不是倒计时才需要 30fps 刷新；
+     * 倒计时主文本只到秒（见 Events.countdownText），走整秒刷新即可，省掉无意义的 33ms 重绘。
+     * 只显示到秒时对齐到下一个整秒再刷。
+     */
+    private fun needsMillisecondTick(): Boolean =
+        Events.active(Clock.now) == null && prefs.format.contains('S')
+
+    private fun tickDelayMs(): Long =
+        if (needsMillisecondTick()) 33L
+        else {
+            val now = System.currentTimeMillis()
+            1000L - now % 1000L
+        }
 
     private fun startTicker() {
         stopTicker()
@@ -515,11 +581,20 @@ class OverlayService : Service() {
         val r = object : Runnable {
             override fun run() {
                 updateContent()
-                handler.postDelayed(this, 33L)
+                handler.postDelayed(this, tickDelayMs())
             }
         }
         ticker = r
         handler.post(r)
+    }
+
+    /** 刷新频率变了就把旧的 ticker 拆掉重建，否则会一直沿用它创建时的间隔。 */
+    private fun restartTickerIfNeeded() {
+        val wasMs = lastTickMillis
+        val nowMs = needsMillisecondTick()
+        if (wasMs == nowMs) return
+        lastTickMillis = nowMs
+        startTicker()
     }
 
     private fun stopTicker() {
@@ -551,6 +626,7 @@ class OverlayService : Service() {
                 if (dragged && !prefs.lockPosition) {
                     p.x = startX + dx.toInt()
                     p.y = startY + dy.toInt()
+                    clampPosition(p, v)
                     try {
                         wm.updateViewLayout(v, p)
                     } catch (_: Exception) {
@@ -562,14 +638,16 @@ class OverlayService : Service() {
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (!dragged) {
+                    // 抬手未拖动算一次点击：先走 performClick，无障碍服务才能把这次点击识别成 click 动作
+                    v.performClick()
                     if (prefs.haptic) {
                         v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }
                     if (prefs.clickToApp) {
                         openApp()
                     }
-                } else {
-                    // 不管「记忆位置」开没开，手动拖过的位置都立刻落盘，避免重启回到默认点
+                } else if (prefs.rememberPosition) {
+                    // 只有开了「记忆位置」才把手动拖到的坐标落盘；关掉后拖动不持久化，重启回默认点
                     prefs.posX = p.x
                     prefs.posY = p.y
                 }
@@ -581,6 +659,17 @@ class OverlayService : Service() {
 
     /** 主胶囊挪了，跟着 ✕ 一起挪 */
     private fun syncCloseHandlePosition() = placeCloseHandle()
+
+    /** 把窗口坐标限制在屏幕可视范围内，避免整颗胶囊被拖出屏幕后回不来。 */
+    private fun clampPosition(p: WindowManager.LayoutParams, v: View) {
+        val vw = v.width
+        val vh = v.height
+        if (vw <= 0 || vh <= 0) return
+        val sw = resources.displayMetrics.widthPixels
+        val sh = resources.displayMetrics.heightPixels
+        p.x = p.x.coerceIn(0, (sw - vw).coerceAtLeast(0))
+        p.y = p.y.coerceIn(0, (sh - vh).coerceAtLeast(0))
+    }
 
     private fun openApp() {
         try {
@@ -598,10 +687,10 @@ class OverlayService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.channel_name),
+                ui().getString(R.string.channel_name),
                 NotificationManager.IMPORTANCE_LOW
             )
-            ch.description = getString(R.string.channel_desc)
+            ch.description = ui().getString(R.string.channel_desc)
             ch.setShowBadge(false)
             nm.createNotificationChannel(ch)
         }
@@ -609,8 +698,8 @@ class OverlayService : Service() {
 
     private fun buildNotification(): Notification =
         Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.overlay_notify_title))
-            .setContentText(getString(R.string.overlay_notify_text))
+            .setContentTitle(ui().getString(R.string.overlay_notify_title))
+            .setContentText(ui().getString(R.string.overlay_notify_text))
             .setSmallIcon(R.drawable.ic_stat_clock)
             .setOngoing(true)
             .setContentIntent(
@@ -625,7 +714,7 @@ class OverlayService : Service() {
             .addAction(
                 Notification.Action.Builder(
                     null,
-                    getString(R.string.overlay_action_close),
+                    ui().getString(R.string.overlay_action_close),
                     PendingIntent.getService(
                         this,
                         2,
@@ -668,14 +757,14 @@ object OverlayController {
      * - 悬浮窗：总开关 + 「悬浮窗」开关
      * - 超级岛：总开关 + 「超级岛」开关，并且当前不在本应用里才出现
      */
-    fun apply(ctx: Context) {
+    fun apply(ctx: Context, reposition: Boolean = false) {
         val prefs = Prefs.get(ctx.applicationContext)
         val master = prefs.overlayOn
         val wantOverlay = master && prefs.overlayWindow
         val wantIsland = master && prefs.islandOn && !AppGate.visible
 
         if (wantOverlay) {
-            runCatching { OverlayService.start(ctx) }
+            runCatching { OverlayService.start(ctx, reposition) }
         } else {
             OverlayService.detachNow()
             OverlayService.stop(ctx)

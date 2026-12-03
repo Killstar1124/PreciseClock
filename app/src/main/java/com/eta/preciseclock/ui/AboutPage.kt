@@ -40,6 +40,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -154,7 +155,7 @@ fun AboutPage(
                         }
                 )
                 Text(
-                    text = "Version ${BuildConfig.VERSION_NAME}",
+                    text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                     fontSize = 13.sp,
                     color = scheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -248,7 +249,8 @@ fun AboutPage(
                             ctx.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/Killstar1124")
+                                    // 这一行写的是仓库名，点的就该是仓库，不是作者主页
+                                    Uri.parse("https://github.com/Killstar1124/PreciseClock")
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
@@ -301,7 +303,8 @@ fun AboutPage(
                             ctx.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/Killstar1124")
+                                    // 反馈走 issue 列表，比丢到作者主页更能落地
+                                    Uri.parse("https://github.com/Killstar1124/PreciseClock/issues")
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
@@ -335,6 +338,7 @@ private fun CheckUpdateRow(
     onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit
 ) {
     val ctx = LocalContext.current
+    val strRes = LocalResources.current
     val scheme = MiuixTheme.colorScheme
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -369,10 +373,10 @@ private fun CheckUpdateRow(
                     if (rel == null) {
                         Toast.makeText(
                             ctx,
-                            ctx.getString(
+                            strRes.getString(
                                 R.string.about_update_failed,
                                 res.exceptionOrNull()?.message
-                                    ?: ctx.getString(R.string.about_network_error)
+                                    ?: strRes.getString(R.string.about_network_error)
                             ),
                             Toast.LENGTH_LONG
                         ).show()
@@ -382,7 +386,7 @@ private fun CheckUpdateRow(
                     } else {
                         Toast.makeText(
                             ctx,
-                            ctx.getString(R.string.about_latest, rel.tag),
+                            strRes.getString(R.string.about_latest, rel.tag),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -390,7 +394,7 @@ private fun CheckUpdateRow(
                     checking = false
                     Toast.makeText(
                         ctx,
-                        ctx.getString(
+                        strRes.getString(
                             R.string.about_check_error,
                             "${t.javaClass.simpleName}: ${t.message}"
                         ),

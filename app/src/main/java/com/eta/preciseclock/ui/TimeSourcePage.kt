@@ -45,7 +45,7 @@ import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.labelText
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyColumnState
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -83,6 +83,7 @@ fun TimeSourcePage(
     var editing by remember { mutableStateOf(false) }
 
     val allSources = remember(rev) { Sources.visible(ctx) }
+    val hiddenSources = remember(rev) { Sources.hidden(ctx) }
 
     val holder = LocalTopBarActions.current
     SideEffect {
@@ -105,7 +106,7 @@ fun TimeSourcePage(
     val listState = rememberLazyListState()
     // 页面级拖拽：key 就是源的 id，所以中间夹着标题/卡片这些非源条目也不会算错位置。
     // 拖到边缘自动滚动由这个 state 自己处理（它持有 LazyListState 和滚动器）。
-    val reorderState = rememberReorderableLazyColumnState(listState) { from, to ->
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         val dragged = from.key as? String
         val target = to.key as? String
         if (dragged != null && target != null) {
@@ -212,6 +213,55 @@ fun TimeSourcePage(
                             } else null
                         )
                     }
+                }
+            }
+        }
+
+        if (hiddenSources.isNotEmpty()) {
+            item { Spacer(Modifier.height(8.dp)) }
+            item { SmallTitle(stringResource(R.string.sources_hidden_title)) }
+            items(hiddenSources, key = { it.id }) { endpoint ->
+                val hIndex = hiddenSources.indexOfFirst { it.id == endpoint.id }
+                val hFirst = hIndex == 0
+                val hLast = hIndex == hiddenSources.lastIndex
+                val hShape: Shape = RoundedCornerShape(
+                    topStart = if (hFirst) corner else 0.dp,
+                    topEnd = if (hFirst) corner else 0.dp,
+                    bottomStart = if (hLast) corner else 0.dp,
+                    bottomEnd = if (hLast) corner else 0.dp
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = if (hLast) 12.dp else 0.dp)
+                        .clip(hShape)
+                        .background(scheme.surfaceContainer)
+                ) {
+                    BasicComponent(
+                        title = endpoint.labelText(ctx),
+                        summary = endpoint.url.ifBlank { stringResource(R.string.source_local_fallback) },
+                        insideMargin = PaddingValues(18.dp, 12.dp),
+                        onClick = { Sources.unhide(ctx, endpoint.id); rev++ },
+                        endActions = {
+                            IconButton(
+                                onClick = { Sources.unhide(ctx, endpoint.id); rev++ },
+                                modifier = Modifier.size(44.dp),
+                                minWidth = 44.dp,
+                                minHeight = 44.dp,
+                                cornerRadius = 22.dp
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.check,
+                                    contentDescription = stringResource(
+                                        R.string.source_unhide, endpoint.labelText(ctx)
+                                    ),
+                                    modifier = Modifier.size(20.dp),
+                                    tint = scheme.primary
+                                )
+                            }
+                        }
+                    )
                 }
             }
         }

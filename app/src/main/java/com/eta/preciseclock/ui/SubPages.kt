@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,12 +33,15 @@ import com.eta.preciseclock.data.ChangelogCategory
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.TimeFmt
 import org.json.JSONObject
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // ---------------- 主题与颜色 ----------------
@@ -106,7 +111,10 @@ fun BackupPage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
+    val res = LocalResources.current
     var showImportDialog by remember { mutableStateOf(false) }
+    // 重置现在会连事件、校准与自定义源一起清（不可恢复），先弹一次确认
+    var showResetDialog by remember { mutableStateOf(false) }
     // 弹窗常驻，剪贴板只在打开那一刻读一次，避免每次重组都读剪贴板。
     var importInitial by remember { mutableStateOf("") }
 
@@ -127,8 +135,8 @@ fun BackupPage(
                 map[k] = obj.opt(k)
             }
             prefs.import(map)
-            toast(ctx, ctx.getString(R.string.backup_imported_file))
-        }.onFailure { toast(ctx, ctx.getString(R.string.backup_parse_failed)) }
+            toast(ctx, res.getString(R.string.backup_imported_file))
+        }.onFailure { toast(ctx, res.getString(R.string.backup_parse_failed)) }
     }
 
     // 导出为文件：走系统文件保存选择器（SAF），让用户自选保存位置落盘，不拉起分享面板。
@@ -139,8 +147,8 @@ fun BackupPage(
         runCatching {
             val json = JSONObject(prefs.export()).toString(2)
             ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
-            toast(ctx, ctx.getString(R.string.backup_exported_file))
-        }.onFailure { toast(ctx, ctx.getString(R.string.backup_export_failed)) }
+            toast(ctx, res.getString(R.string.backup_exported_file))
+        }.onFailure { toast(ctx, res.getString(R.string.backup_export_failed)) }
     }
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
@@ -155,7 +163,7 @@ fun BackupPage(
                     val json = JSONObject(prefs.export()).toString(2)
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("precise_clock_config", json))
-                    toast(ctx, ctx.getString(R.string.backup_copied))
+                    toast(ctx, res.getString(R.string.backup_copied))
                 }
             )
             ArrowPreference(
@@ -187,11 +195,47 @@ fun BackupPage(
                 title = stringResource(R.string.backup_reset_title),
                 summary = stringResource(R.string.backup_reset_summary),
                 startAction = { LeadingIcon(AppIcons.refresh) },
-                onClick = {
-                    prefs.resetAll()
-                    toast(ctx, ctx.getString(R.string.backup_reset_done))
-                }
+                onClick = { showResetDialog = true }
             )
+        }
+    }
+
+    // 恢复默认：清设置 + 事件 + 校准 + 自定义源，不可撤销，故先确认
+    OverlayDialog(
+        show = showResetDialog,
+        title = stringResource(R.string.backup_reset_confirm_title),
+        onDismissRequest = { showResetDialog = false }
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Text(
+                text = stringResource(R.string.backup_reset_confirm_message),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { showResetDialog = false },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                Button(
+                    onClick = {
+                        showResetDialog = false
+                        val langBefore = prefs.appLang
+                        prefs.resetAll()
+                        toast(ctx, res.getString(R.string.backup_reset_done))
+                        // 重置会把应用内语言改回「跟随系统」：Activity 的 base context 仍是旧语言包过的，
+                        // 不重建的话英文界面会一直显示英文，和「跟随系统（中文）」的设置对不上。
+                        if (langBefore.isNotBlank()) (ctx as? android.app.Activity)?.recreate()
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.backup_reset_title))
+                }
+            }
         }
     }
 
@@ -202,10 +246,14 @@ fun BackupPage(
         label = stringResource(R.string.backup_dialog_label),
         singleLine = false,
         summary = stringResource(R.string.backup_dialog_summary),
+        // 失败时用备份专用的错误文案，别再退化成通用的「输入不正确」
+        errorText = res.getString(R.string.backup_parse_failed),
         onDismiss = { showImportDialog = false },
         onConfirm = { text ->
-            runCatching {
+            val ok = runCatching {
                 val obj = JSONObject(text)
+                // 空对象当坏备份处理：以前这种「合法 JSON、但没有一个字段」会静默成功
+                if (obj.length() == 0) return@runCatching false
                 val map = HashMap<String, Any?>()
                 val keys = obj.keys()
                 while (keys.hasNext()) {
@@ -213,7 +261,11 @@ fun BackupPage(
                     map[k] = obj.opt(k)
                 }
                 prefs.import(map)
-            }.isSuccess
+                true
+            }.getOrDefault(false)
+            // 成功也给一声回执，否则弹窗一关用户不知道到底导入了没有
+            if (ok) toast(ctx, res.getString(R.string.backup_imported_file))
+            ok
         }
     )
 }
@@ -255,6 +307,8 @@ fun ChangelogPage(
 ) {
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
+    // 更新日志条目是数据而非资源，按当前生效语言取中文或英文（appLang 为空时即系统语言）
+    val english = LocalConfiguration.current.locales.let { if (it.size() > 0) it[0].language else "" } == "en"
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         CHANGELOG.forEach { version ->
@@ -294,7 +348,7 @@ fun ChangelogPage(
                         Spacer(Modifier.height(6.dp))
                         items.forEach { entry ->
                             Text(
-                                text = "· ${entry.text}",
+                                text = "· ${if (english) entry.en else entry.zh}",
                                 style = styles.body2,
                                 color = scheme.onSurface
                             )

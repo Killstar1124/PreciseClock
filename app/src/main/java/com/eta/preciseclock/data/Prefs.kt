@@ -194,6 +194,15 @@ class Prefs private constructor(ctx: Context) {
         get() = b("event_remind", true)
         set(v) = put("event_remind", v)
 
+    /**
+     * 13+ 的通知权限是否已经主动请求过一次。
+     * 系统在被拒两次后不再弹系统对话框，而是一直请求又会显得很烦，所以只主动问一次，
+     * 之后交给事件页的横幅（可反复点进系统设置）。
+     */
+    var notifAsked: Boolean
+        get() = b("notif_asked", false)
+        set(v) = put("notif_asked", v)
+
     /** 原生上岛：直接写 miui.focus.param 交给系统渲染，不再经 HyperIsland 代理转发。 */
     var nativeIsland: Boolean
         get() = b("native_island", true)
@@ -313,6 +322,22 @@ class Prefs private constructor(ctx: Context) {
     fun resetAll() {
         cache.clear()
         sp.edit().clear().apply()
+        // 除设置本身，事件、各源校准、自定义源（含排列顺序与隐藏集）也一并清掉：
+        // 用户点「恢复默认」时预期是回到全新状态，留着这些数据会出现「设置没了、事件还在」的割裂感。
+        runCatching { Events.clearAll(appCtx) }
+        runCatching { com.eta.preciseclock.time.Sources.resetAll(appCtx) }
+        runCatching { com.eta.preciseclock.time.Clock.clearCalib(appCtx) }
+        runCatching { com.eta.preciseclock.time.ReminderAlarms.cancel(appCtx) }
+        // 配置清掉后，私有目录里的字体 / 岛图标 / 已下载更新包 / 崩溃栈一并清掉，
+        // 否则恢复默认后这些残留文件还在，重新选对应功能会读到旧文件。
+        runCatching {
+            listOf("fonts", "island", "update").forEach { dir ->
+                java.io.File(appCtx.filesDir, dir).listFiles()?.forEach { it.deleteRecursively() }
+            }
+            java.io.File(appCtx.filesDir, "crash.txt").delete()
+        }
+        // 校准清空后补偿量也要归零，否则时钟还会带着旧的 customOffset / 半程补偿
+        runCatching { com.eta.preciseclock.time.Clock.applyPrefs(this) }
         bump()
     }
 
@@ -366,7 +391,14 @@ class Prefs private constructor(ctx: Context) {
         "island_content_on" to islandContentOn,
         "island_left_text" to islandLeftText,
         "island_right_pattern" to islandRightPattern,
-        "events" to Events.exportJson()
+        "events" to Events.exportJson(),
+        // 以下都是 1.33 起才进备份的：换机后不用重建自定义源、不用重新校准、位置和字体也跟着走
+        "source_state" to com.eta.preciseclock.time.Sources.exportState(appCtx),
+        "calib" to com.eta.preciseclock.time.Clock.exportCalib(),
+        "pos_x" to posX,
+        "pos_y" to posY,
+        "font_b64" to readFileB64(java.io.File(java.io.File(appCtx.filesDir, "fonts"), customFontFile)),
+        "island_icon_b64" to readFileB64(java.io.File(islandIconPath.ifBlank { "" }))
     )
 
     fun import(map: Map<String, Any?>) {
@@ -399,7 +431,10 @@ class Prefs private constructor(ctx: Context) {
         (map["auto_interval"] as? Number)?.let { autoIntervalSec = it.toInt().coerceIn(0, 300) }
         (map["font_size"] as? Number)?.let { fontSize = it.toInt() }
         map["clock_font"]?.let { clockFont = it.toString() }
-        map["custom_font_file"]?.let { customFontFile = it.toString() }
+        // 文件名过一遍与 setter 同一把正则，挡住备份里夹带路径分隔符/非法字符的脏值
+        map["custom_font_file"]?.let { raw ->
+            customFontFile = raw.toString().takeIf { it.matches(Regex("[A-Za-z0-9._-]{1,120}")) } ?: ""
+        }
         map["clock_weight"]?.let { clockWeight = it.toString() }
         (map["bg_color"] as? Number)?.let { bgColor = it.toInt() }
         (map["text_color"] as? Number)?.let { textColor = it.toInt() }
@@ -422,7 +457,67 @@ class Prefs private constructor(ctx: Context) {
         map["island_left_text"]?.let { islandLeftText = it.toString() }
         map["island_right_pattern"]?.let { islandRightPattern = it.toString() }
         map["events"]?.let { Events.restoreJson(appCtx, it.toString()) }
+        map["source_state"]?.let { com.eta.preciseclock.time.Sources.importState(appCtx, it.toString()) }
+        map["calib"]?.let { com.eta.preciseclock.time.Clock.importCalib(appCtx, it.toString()) }
+        (map["pos_x"] as? Number)?.let { posX = it.toInt().coerceIn(0, 10_000) }
+        (map["pos_y"] as? Number)?.let { posY = it.toInt().coerceIn(0, 10_000) }
+        (map["font_b64"] as? String)?.takeIf { it.isNotBlank() }?.let { b64 ->
+            writeB64(java.io.File(appCtx.filesDir, "fonts"), customFontFile, b64)
+        }
+        (map["island_icon_b64"] as? String)?.takeIf { it.isNotBlank() }?.let { b64 ->
+            // 备份里的 path 是旧机绝对路径，不能直接用：文件落到新机目录后，
+            // 必须把 path 回写成新机的真实绝对路径，否则岛服务按旧路径解码会失败、静默回退时钟图标。
+            val dir = java.io.File(appCtx.filesDir, "island")
+            val name = islandIconPath.substringAfterLast('/').ifBlank { "island.png" }
+            val written = writeB64(dir, name, b64)
+            // 写盘失败（目录不可建 / base64 损坏 / 超上限）时把路径清空：
+            // 留着旧机的绝对路径只会让岛一直按一个本机不存在的文件解码失败，界面上还显示「自定义」。
+            islandIconPath = written?.absolutePath ?: ""
+        }
+        // 字体只在文件真的存在时才保持「自定义」；否则静默回落系统字，避免界面显示自定义但实际是默认字体
+        if (clockFont == "custom" &&
+            !java.io.File(java.io.File(appCtx.filesDir, "fonts"), customFontFile).isFile
+        ) {
+            clockFont = "sans"
+            customFontFile = ""
+        }
+        // 岛图标同理：标成「自定义」但文件不在本机（写盘失败 / 备份内没带图）时回落到内置时钟图标，
+        // 别让设置页显示一个永远渲染不出来的自定义项。
+        if (islandIcon == "custom" && !java.io.File(islandIconPath).isFile) {
+            islandIcon = "clock"
+            islandIconPath = ""
+        }
+        // 备份里的源可能已经不存在（删过自定义源 / 老备份）→ 回退到系统时间，
+        // 否则 currentId 会一直挂着一个查不到的 id，界面显示的仍是旧源的偏移。
+        val sources = com.eta.preciseclock.time.Sources
+        if (sources.ALL.none { it.id == sourceId }) sourceId = sources.SYSTEM.id
+        // 导入后立刻把新的源与校准用上，不需要用户重启 App：applyPrefs 刷新补偿量，select 取新偏移。
+        runCatching {
+            com.eta.preciseclock.time.Clock.applyPrefs(this)
+            com.eta.preciseclock.time.Clock.select(sourceId)
+        }
         bump()
+    }
+
+    /** 备份里的文件上限：超过就跳过（避免一个 10MB 字体把备份文件撑到不可用） */
+    private val MAX_EMBED_BYTES = 8L * 1024 * 1024
+
+    private fun readFileB64(file: java.io.File?): String? {
+        if (file == null || !file.isFile || file.length() <= 0) return null
+        if (file.length() > MAX_EMBED_BYTES) return null
+        return runCatching {
+            android.util.Base64.encodeToString(file.readBytes(), android.util.Base64.NO_WRAP)
+        }.getOrNull()
+    }
+
+    private fun writeB64(dir: java.io.File, name: String, b64: String): java.io.File? {
+        if (name.isBlank()) return null
+        return runCatching {
+            if (!dir.exists() && !dir.mkdirs()) return@runCatching null
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.NO_WRAP)
+            if (bytes.size > MAX_EMBED_BYTES) return@runCatching null
+            java.io.File(dir, name).also { it.writeBytes(bytes) }
+        }.getOrNull()
     }
 
     companion object {

@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import java.io.File
@@ -19,6 +20,7 @@ data class FontResult(val ok: Boolean, val message: String)
 /** Open the system document picker, then copy and validate the selected font privately. */@Composable
 internal fun rememberFontPicker(prefs: Prefs, onMessage: (FontResult) -> Unit): () -> Unit {
     val context = LocalContext.current
+    val res = LocalResources.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onMessage(importClockFont(context, uri, prefs))
     }
@@ -26,7 +28,7 @@ internal fun rememberFontPicker(prefs: Prefs, onMessage: (FontResult) -> Unit): 
         try {
             launcher.launch(arrayOf("font/ttf", "font/*", "application/octet-stream", "application/x-font-ttf", "application/x-font-opentype"))
         } catch (_: Exception) {
-            onMessage(FontResult(false, context.getString(R.string.font_msg_no_picker)))
+            onMessage(FontResult(false, res.getString(R.string.font_msg_no_picker)))
         }
     }
 }
@@ -76,12 +78,20 @@ private fun installFont(context: Context, originalName: String, input: InputStre
     try {
         temp.outputStream().use { output -> input.copyTo(output) }
         Typeface.createFromFile(temp) // validate before replacing current selection
-        if (dest.exists() && !dest.delete()) return FontResult(false, context.getString(R.string.font_msg_replace_fail))
+        if (dest.exists() && !dest.delete()) {
+            temp.delete()
+            return FontResult(false, context.getString(R.string.font_msg_replace_fail))
+        }
         if (!temp.renameTo(dest)) {
             temp.copyTo(dest, overwrite = true)
             temp.delete()
         }
         Typeface.createFromFile(dest)
+        // 只保留这一份自定义字体：换了个文件名导入后，旧字体已经没人引用，
+        // 以前会一直留在 fonts/ 里，连同失败时残留的 .tmp 一起越攒越多。
+        runCatching {
+            dir.listFiles()?.forEach { f -> if (f.name != dest.name) f.delete() }
+        }
         prefs.customFontFile = dest.name
         prefs.clockFont = "custom"
         return FontResult(true, context.getString(R.string.font_msg_success, safeName))

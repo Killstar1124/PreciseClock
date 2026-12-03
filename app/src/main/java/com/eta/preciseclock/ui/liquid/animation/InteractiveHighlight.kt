@@ -11,6 +11,7 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -54,7 +55,9 @@ internal class InteractiveHighlight(
                 y = pos.y.coerceIn(0f, size.height),
             )
             val spotColor = Color.White.copy(alpha = 0.12f * progress)
-            if (spotShader != null) {
+            // RuntimeShader.asBrush() 只在 API 33+ 存在；26–32 上 spotShader 恒为 null，
+            // 这里再显式判一次版本，既保证老系统不会摸到 33+ 的 API，也让 lint 能静态确认安全。
+            if (Build.VERSION.SDK_INT >= 33 && spotShader != null) {
                 spotShader.setColorUniform("color", spotColor)
                 spotShader.setFloatUniform("radius", radius)
                 spotShader.setFloatUniform("position", center.x, center.y)

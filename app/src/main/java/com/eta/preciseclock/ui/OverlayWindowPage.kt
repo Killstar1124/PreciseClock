@@ -132,7 +132,8 @@ fun OverlayWindowPage(
                 onClick = {
                     prefs.posX = 40
                     prefs.posY = 300
-                    OverlayController.apply(ctx)
+                    // 已挂载的窗口不会因为改 prefs 自己挪位，这里明确要求按新坐标重摆
+                    OverlayController.apply(ctx, reposition = true)
                 }
             )
         }

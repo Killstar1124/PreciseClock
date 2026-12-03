@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
 import com.eta.preciseclock.BuildConfig
 import com.eta.preciseclock.data.Prefs
+import com.eta.preciseclock.data.Privacy
 import com.eta.preciseclock.data.Updater
 import com.eta.preciseclock.ui.UpdateDialog
 import com.eta.preciseclock.overlay.OverlayController
@@ -101,6 +102,20 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
 
+    /** 通知点进来的「打开某条事件」请求：冷启动读 onCreate 的 Intent，热启动走 onNewIntent。 */
+    private fun consumeOpenIntent(intent: Intent?) {
+        val id = intent?.getStringExtra(com.eta.preciseclock.data.OpenRequest.EXTRA) ?: return
+        // 清掉，避免下次从桌面图标进入又跳一次事件页
+        intent.removeExtra(com.eta.preciseclock.data.OpenRequest.EXTRA)
+        com.eta.preciseclock.data.OpenRequest.eventId.value = id
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeOpenIntent(intent)
+    }
+
     override fun attachBaseContext(newBase: Context) {
         // 按应用内所选语言包裹上下文；"" 时原样跟随系统
         val lang = Prefs.get(newBase).appLang
@@ -113,6 +128,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         showLastCrashIfAny()
+        consumeOpenIntent(intent)
         val prefs = Prefs.get(this)
         com.eta.preciseclock.time.Sources.loadCustom(this)
         com.eta.preciseclock.data.Events.load(this)
@@ -218,6 +234,15 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     val open: (AppRoute) -> Unit = { destination ->
         if (backStack.last() != destination && destination != AppRoute.Shell) backStack.add(destination)
     }
+    // 通知 / 岛要求打开事件页：消费一次就置空，避免反复跳转
+    val openEventId by com.eta.preciseclock.data.OpenRequest.eventId.collectAsState()
+    LaunchedEffect(openEventId) {
+        if (!openEventId.isNullOrBlank()) {
+            open(AppRoute.Event)
+            com.eta.preciseclock.data.OpenRequest.eventId.value = null
+        }
+    }
+
     var overlayPermitted by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
     var fontMessage by remember { mutableStateOf<FontResult?>(null) }
     val pickFont = rememberFontPicker(Prefs.get(ctx)) { message ->
@@ -233,10 +258,15 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { prefs.notifAsked = true }
 
+    // 通知权限只主动问一次：被拒后系统就不会再弹对话框，反复请求既没用也打扰；
+    // 之后由事件页的横幅把用户引到系统通知设置里改。
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !prefs.notifAsked &&
+            !com.eta.preciseclock.time.ReminderAlarms.canNotify(ctx)
+        ) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -328,7 +358,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     scrollBehavior = entryScrollBehavior
                                 )
                                 AppRoute.Privacy -> TextInfoPage(
-                                    paragraphs = PRIVACY,
+                                    paragraphs = remember { Privacy.paragraphs(ctx) },
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -508,9 +538,14 @@ private fun ClockPageFrame(
     // 上报给外壳：底栏直接采样这一层，不再自己录一遍全屏。
     val backdropSink = LocalPageBackdropSink.current
     SideEffect { if (glassBackdrop != null) backdropSink?.invoke(backdrop) }
-    val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val wide = config.screenWidthDp >= 840 ||
-        (config.screenWidthDp >= 600 && config.screenWidthDp > 0 && config.screenHeightDp.toFloat() / config.screenWidthDp < 1.2f)
+    // 用当前窗口实际尺寸判断宽屏，而不是整块屏幕的 dp：分屏/小窗下屏幕宽度不变但可用宽度会小很多，
+    // 按屏幕判断会把小窗当成平板布局。
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val windowWidthDp = if (windowSize.width > 0) density.run { windowSize.width.toDp().value } else 0f
+    val windowHeightDp = if (windowSize.height > 0) density.run { windowSize.height.toDp().value } else 0f
+    val wide = windowWidthDp >= 840 ||
+        (windowWidthDp >= 600 && windowWidthDp > 0f && windowHeightDp / windowWidthDp < 1.2f)
     val backIcon: @Composable () -> Unit = {
         if (onBack != null) {
             if (glassBackdrop != null) GlassIconButton(onClick = onBack) {
@@ -587,61 +622,3 @@ private fun backgroundBrush(
     )
     else -> Brush.verticalGradient(listOf(surface, surface))
 }
-private val PRIVACY = listOf(
-    "最后更新：2026 年 12 月 1 日",
-    "精准时间（PreciseClock，以下简称「本应用」）是一个完全在本机运行的校时与悬浮时钟工具。本应用没有账号体系，不收集、不上传、不出售你的任何个人信息，也不包含广告或统计 SDK。下面是本应用实际会处理的数据与权限，逐项说明。",
-    "",
-    "一、本应用不收集的信息",
-    "· 不收集姓名、手机号、邮箱、身份证件、通讯录、短信、通话记录、位置、相册、剪贴板、应用列表等任何个人信息。",
-    "· 不生成设备唯一标识，不做用户画像，不做行为分析，不做崩溃上报。",
-    "· 不读取、不记录你在其他应用中的任何内容。悬浮窗与超级岛只显示本应用自己计算出来的时间。",
-    "",
-    "二、校时产生的网络请求",
-    "· 只有当你点击同步，或开启了自动同步时，本应用才会向你选择的时间源发起请求，用于获取该服务器的时间。",
-    "· 请求只包含获取时间所必需的标准 HTTP 请求头，不含设备信息、账号信息或任何可用于识别你的内容。",
-    "· 时间源地址由你自行选择，包括系统时间（完全不联网）、内置的若干电商与银行公开时间接口，以及你手动添加的自定义地址。",
-    "· 与任何网络请求一样，服务器可能记录来源 IP 地址。这部分数据在第三方服务器上产生，本应用既不接收也不保存，其处理方式受该服务器所属方的隐私政策约束。",
-    "· 自定义时间源由你填写，请求会直接发往你指定的地址；请只填写你信任的接口。",
-    "",
-    "三、本地数据存储",
-    "· 你的配置（主题、颜色、字号、悬浮窗位置与样式、时间格式、同步间隔、自定义时间源、界面缩放等）以键值形式保存在本应用的私有目录中，其它应用无法读取。",
-    "· 这些数据不会上传到任何服务器，也不参与云同步；卸载应用即全部删除。",
-    "· 如果你使用「导出配置」，内容会写入系统剪贴板，由你自行决定粘贴到哪里；使用「导入配置」时只读取你主动粘贴的文本。",
-    "· 导入自定义字体时，本应用读取你手动选择的那一个字体文件，仅用于渲染时间文字，不扫描、不上传其它文件。",
-    "",
-    "四、权限用途",
-    "· 网络与网络状态（INTERNET / ACCESS_NETWORK_STATE）：仅用于校时请求与判断网络是否可用。",
-    "· 显示在其他应用上层（SYSTEM_ALERT_WINDOW）：仅用于把悬浮时钟画在其它应用之上。该权限不具备读取屏幕内容的能力，本应用也不截屏、不录屏、不做无障碍监听。",
-    "· 通知（POST_NOTIFICATIONS）：用于超级岛状态展示与前台服务常驻通知。",
-    "· 前台服务（FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE）：在你开启悬浮窗或后台持续校时时保持运行，通知栏会常驻提示，可随时关闭。",
-    "· 以上权限均在你主动开启对应功能时申请，可随时在系统设置中撤销；撤销后相关功能停止，其余功能不受影响。",
-    "",
-    "五、超级岛",
-    "· 原生上岛通过系统通知的焦点参数把时间显示在超级岛，本应用只写入自己的时间文本与图标。",
-    "· 本应用不读取系统通知内容，不监听其它应用的通知，也不向小米云端上传任何内容。",
-    "",
-    "六、第三方组件与外部链接",
-    "· 「引用项目」中列出的开源库（MiuiX、AndroidLiquidGlass、KernelSU 液态玻璃、HyperIsland ToolKit、AboutLibraries 等）均在本机以代码形式运行，不承担数据收集功能。",
-    "· 点击其中的官网链接会跳转到外部浏览器，离开本应用后的访问行为由对应网站的隐私政策约束。",
-    "· 本应用不集成统计、广告、推送、崩溃收集类 SDK。",
-    "",
-    "七、数据共享与安全",
-    "· 本应用不向任何第三方出售、出租、转让或披露你的数据。",
-    "· 由于不存在上传通道，也就不存在服务器端留存；风险面仅限本机，建议不要 Root 后随意授予本应用之外的其它工具读取私有目录的权限。",
-    "",
-    "八、未成年人",
-    "· 本应用不面向未成年人收集任何信息（事实上不向任何人收集信息），未成年人可在监护人指导下使用。",
-    "",
-    "九、你的权利",
-    "· 查看与修改：所有配置都在应用内可见可改。",
-    "· 导出：设置 → 备份与恢复 → 导出配置，可把当前配置复制走。",
-    "· 删除：卸载应用即可清除全部本地数据；单个时间源可在「时间源管理」中移除。",
-    "",
-    "十、免责与精度说明",
-    "· 校时结果取决于网络往返延迟与第三方服务器状态，本应用不保证绝对精度；抢购等场景请预留余量。",
-    "· 本应用不提供任何形式的交易担保，不对因时间误差导致的后果承担责任。",
-    "",
-    "十一、政策更新与联系方式",
-    "· 本政策随版本更新，变更会体现在本页与更新日志中；若涉及实质变化会在版本说明中单独标注。",
-    "· 有任何疑问、数据相关请求或问题反馈，可通过 GitHub（@Killstar1124）的 Issues 联系我们。"
-)
