@@ -31,6 +31,22 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.32", "2026-12-03", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "关于页新增「发送日志」入口：把版本、机型与崩溃记录汇总成一段，可自选文件夹保存为 .log 文件，或拉起系统分享面板发给他人，便于反馈问题"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复关闭悬浮窗后，✕ 关闭按钮残留成屏幕上孤立图标的问题：用独立挂载标记替代不可靠的挂载标志判断；重复挂载按已挂载处理并对齐布局、不再清空引用；服务启动首帧去重避免重复初始化；关闭路径主动摘除视图，服务销毁时兜底清场"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复悬浮窗开关瞬间，✕ 先在左上角闪现再跳到胶囊右侧的问题：按钮先隐藏，等胶囊测量完、坐标对准后再显示"
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.31", "2026-12-03", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

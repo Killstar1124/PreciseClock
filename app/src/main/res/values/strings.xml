@@ -113,6 +113,13 @@
     <string name="about_privacy_summary">本应用如何处理数据</string>
     <string name="about_feedback">问题反馈</string>
     <string name="about_feedback_summary">反馈机型、系统版本与复现步骤</string>
+    <string name="about_log_title">发送日志</string>
+    <string name="about_log_summary">导出版本、机型与崩溃记录</string>
+    <string name="about_log_save">保存日志</string>
+    <string name="about_log_send">发送日志</string>
+    <string name="about_log_saved">日志已保存到所选位置</string>
+    <string name="about_log_share_noapp">没有可用于发送日志的应用</string>
+    <string name="about_log_empty">暂无日志记录</string>
     <string name="about_footer">时间来源为各平台公开接口，仅用于校准本机时钟。</string>
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>

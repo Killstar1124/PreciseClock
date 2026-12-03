@@ -88,6 +88,7 @@ fun AboutPage(
     val heroTop = contentPadding.calculateTopPadding()
     var heroHeight by remember { mutableStateOf(180.dp) }
     var showDonate by remember { mutableStateOf(false) }
+    var showLogDialog by remember { mutableStateOf(false) }
     val developerTitle = stringResource(R.string.about_developer)
     val projectTitle = stringResource(R.string.about_project)
 
@@ -277,6 +278,12 @@ fun AboutPage(
                     startAction = { LeadingIcon(AppIcons.shieldCheck) },
                     onClick = onOpenPrivacy
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.about_log_title),
+                    summary = stringResource(R.string.about_log_summary),
+                    startAction = { LeadingIcon(AppIcons.report) },
+                    onClick = { showLogDialog = true }
+                )
                 BasicComponent(
                     title = stringResource(R.string.about_feedback),
                     summary = stringResource(R.string.about_feedback_summary),
@@ -314,6 +321,7 @@ fun AboutPage(
         }
 
         DonateDialog(show = showDonate, onDismiss = { showDonate = false })
+        LogDialog(show = showLogDialog, onDismiss = { showLogDialog = false })
     }
 }
 

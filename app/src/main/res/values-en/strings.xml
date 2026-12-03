@@ -113,6 +113,13 @@
     <string name="about_privacy_summary">How this app handles your data</string>
     <string name="about_feedback">Feedback</string>
     <string name="about_feedback_summary">Device, OS version and reproduction steps</string>
+    <string name="about_log_title">Send logs</string>
+    <string name="about_log_summary">Export version, device info and crash records</string>
+    <string name="about_log_save">Save log</string>
+    <string name="about_log_send">Share log</string>
+    <string name="about_log_saved">Log saved to the chosen location</string>
+    <string name="about_log_share_noapp">No app available to share the log</string>
+    <string name="about_log_empty">No log entries yet</string>
     <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>

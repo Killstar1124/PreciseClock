@@ -43,7 +43,10 @@ import top.yukonga.miuix.kmp.icon.symbol.PptNotes
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Reply
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
+import top.yukonga.miuix.kmp.icon.symbol.Report
+import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.ScreenMirroring
 import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
 import top.yukonga.miuix.kmp.icon.symbol.Security2
@@ -118,6 +121,9 @@ object AppIcons {
     private val fScreenMirroring = sym { MiuixIcons.Symbol.ScreenMirroring }
     private val fMerge = sym { MiuixIcons.Symbol.Merge }
     private val fError2 = sym { MiuixIcons.Symbol.Error2 }
+    private val fReport = sym { MiuixIcons.Symbol.Report }
+    private val fSave = sym { MiuixIcons.Symbol.Save }
+    private val fShare = sym { MiuixIcons.Symbol.Share }
 
     // 显示与样式
     val layout: ImageVector get() = fLayout
@@ -181,4 +187,7 @@ object AppIcons {
     val screenMirroring: ImageVector get() = fScreenMirroring
     val merge: ImageVector get() = fMerge
     val error2: ImageVector get() = fError2
+    val report: ImageVector get() = fReport
+    val save: ImageVector get() = fSave
+    val share: ImageVector get() = fShare
 }

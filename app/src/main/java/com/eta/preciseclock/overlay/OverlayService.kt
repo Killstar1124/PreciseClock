@@ -51,6 +51,15 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "overlay_clock"
         private const val NOTIFY_ID = 1001
 
+        /** 当前存活的服务实例，供控制器在关闭时立即摘视图，不依赖 stopService 的时序 */
+        @Volatile
+        private var instance: OverlayService? = null
+
+        /** 关闭开关时立即把已挂上的悬浮窗视图摘掉（视图不存在则空操作） */
+        fun detachNow() {
+            instance?.detachViews()
+        }
+
         fun start(ctx: Context) {
             val intent = Intent(ctx, OverlayService::class.java).setAction(ACTION_SHOW)
             ctx.startForegroundService(intent)
@@ -73,6 +82,10 @@ class OverlayService : Service() {
     /** 透明穿透样式专用：胶囊本身点不中，所以单独挂一个可点的 ✕ 小窗 */
     private var closeHandle: TextView? = null
     private var closeParams: WindowManager.LayoutParams? = null
+    /** closeHandle 是否已经挂到 WindowManager 上。
+     *  不能用 isAttachedToWindow 判断：刚 addView 的那一帧 attach 回调还没跑完，
+     *  标志仍为 false，会被误判成没挂载而重复 addView，抛 already-added。 */
+    private var closeAdded = false
 
     private val handler = Handler(Looper.getMainLooper())
     private var ticker: Runnable? = null
@@ -86,18 +99,27 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         prefs = Prefs.get(this)
         createChannel()
         Clock.applyPrefs(prefs)
 
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { s ->
+            var firstCollect = true
             s.launch {
                 prefs.revision.collect {
                     Clock.applyPrefs(prefs)
                     // 兜底自检：总开关或悬浮窗子开关已关，就自己收掉，避免关闭链路漏停
                     if (!prefs.overlayOn || !prefs.overlayWindow) {
+                        detachViews()
                         stopSelf()
+                        return@collect
+                    }
+                    // 首帧由 onStartCommand → showOverlay 建窗并套样式，这里不再重复一遍，
+                    // 否则 closeHandle 会被初始化两次，叠加挂载时序竞态
+                    if (firstCollect) {
+                        firstCollect = false
                         return@collect
                     }
                     applyStyle()
@@ -126,7 +148,34 @@ class OverlayService : Service() {
      * 整体退出（方案甲）：关掉总开关，悬浮窗与超级岛一起收，和首页总开关关闭行为一致。
      * 之前悬浮窗上的 ✕ 只停自己、漏停岛，导致岛在后台继续跑。
      */
-    private fun closeAll() = OverlayController.hide(this)
+    private fun closeAll() {
+        detachViews()
+        OverlayController.hide(this)
+    }
+
+    /**
+     * 彻底摘掉所有悬浮窗视图：主胶囊容器 + 透明穿透样式专用的独立 ✕ 小窗。
+     * 关闭路径先主动摘一遍，不依赖 onDestroy 的时序，避免服务停止竞态下窗口残留。
+     *
+     * 注意：这里不能用 isAttachedToWindow 做守卫——视图刚 addView 尚未走完 attach
+     * 回调、或正在 detach 的瞬间，该标志可能为 false；一旦跳过 removeView 却把字段
+     * 置空，旧窗口就会残留且引用丢失，反复开关后越积越多。无条件 removeView，异常吞掉即可。
+     */
+    private fun detachViews() {
+        root?.let { v -> runCatching { wm.removeView(v) } }
+        closeHandle?.let { v ->
+            v.visibility = View.INVISIBLE
+            runCatching { wm.removeView(v) }
+        }
+        root = null
+        closeHandle = null
+        closeParams = null
+        closeAdded = false
+        closeBtn = null
+        timeText = null
+        subText = null
+        dotView = null
+    }
 
     // ---------------- 悬浮窗 ----------------
 
@@ -164,6 +213,8 @@ class OverlayService : Service() {
             stopSelf()
             return
         }
+        // 重建前先清一遍：避免上一轮残留的窗口视图没摘干净，重复 addView 后叠加累积
+        detachViews()
 
         val dp = resources.displayMetrics.density
 
@@ -349,13 +400,11 @@ class OverlayService : Service() {
         val need = style == "pill" && prefs.showCloseButton
         if (!need) {
             closeHandle?.let {
-                try {
-                    wm.removeView(it)
-                } catch (_: Exception) {
-                }
+                runCatching { wm.removeView(it) }
             }
             closeHandle = null
             closeParams = null
+            closeAdded = false
             return
         }
         val dp = resources.displayMetrics.density
@@ -367,6 +416,9 @@ class OverlayService : Service() {
                 textSize = 12f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
+                // 先隐藏：等胶囊测量完、坐标对准到胶囊右侧后再显示，
+                // 避免小窗先挂在默认左上角 (0,0) 闪一下再跳过去
+                visibility = View.INVISIBLE
                 // 不画底、不描边：看起来就是胶囊里原有的那个 ✕
                 setOnClickListener {
                     closeAll()
@@ -387,7 +439,7 @@ class OverlayService : Service() {
         p.width = size
         p.height = size
         placeCloseHandle()
-        if (view.isAttachedToWindow) {
+        if (closeAdded) {
             try {
                 wm.updateViewLayout(view, p)
             } catch (_: Exception) {
@@ -395,10 +447,21 @@ class OverlayService : Service() {
         } else {
             try {
                 wm.addView(view, p)
-            } catch (_: Exception) {
-                closeHandle = null
-                closeParams = null
-                return
+                closeAdded = true
+            } catch (e: Exception) {
+                // 走到这里多是「already been added」：上一次 addView 其实已成功，
+                // 只是挂载标志还没就绪又进来一次。此时视图仍在窗口上，绝不能把引用清空，
+                // 否则就成了摘不掉的残留 ✕；按已挂载对齐布局即可。
+                val alreadyAdded = e.message?.contains("already", ignoreCase = true) == true
+                if (alreadyAdded) {
+                    closeAdded = true
+                    runCatching { wm.updateViewLayout(view, p) }
+                } else {
+                    closeHandle = null
+                    closeParams = null
+                    closeAdded = false
+                    return
+                }
             }
             // 刚加上去时主胶囊可能还没测量完，等一帧再对准
             root?.post { placeCloseHandle() }
@@ -416,6 +479,7 @@ class OverlayService : Service() {
         cp.x = main.x + w - cp.width - (6 * dp).toInt()
         cp.y = main.y + (h - cp.height) / 2
         closeHandle?.let {
+            it.visibility = View.VISIBLE
             try {
                 wm.updateViewLayout(it, cp)
             } catch (_: Exception) {
@@ -578,21 +642,8 @@ class OverlayService : Service() {
         stopTicker()
         scope?.cancel()
         scope = null
-        root?.let {
-            try {
-                wm.removeView(it)
-            } catch (_: Exception) {
-            }
-        }
-        root = null
-        closeHandle?.let {
-            try {
-                wm.removeView(it)
-            } catch (_: Exception) {
-            }
-        }
-        closeHandle = null
-        closeParams = null
+        detachViews()
+        instance = null
         runCatching {
             getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
         }
@@ -626,6 +677,7 @@ object OverlayController {
         if (wantOverlay) {
             runCatching { OverlayService.start(ctx) }
         } else {
+            OverlayService.detachNow()
             OverlayService.stop(ctx)
         }
         if (wantIsland) {
@@ -652,6 +704,7 @@ object OverlayController {
 
     fun hide(ctx: Context) {
         Prefs.get(ctx.applicationContext).overlayOn = false
+        OverlayService.detachNow()
         OverlayService.stop(ctx)
         IslandService.stop(ctx)
     }
