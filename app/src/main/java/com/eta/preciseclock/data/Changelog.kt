@@ -31,6 +31,90 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.31", "2026-12-03", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "事件倒计时：新建带目标时刻的事件，待开始 / 已结束分段切换，可设为当前倒计时；选中后首页大时钟、悬浮窗与超级岛切换为剩余时长（首页点按时钟区可切回当前时间）；事件随备份导出与导入"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "到点提醒：倒计时到期时发高重要性通知，播放系统默认提示音并震动；可在事件页开关，重复事件到点自动顺延到下一周期"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "事件支持每天 / 每周重复；已结束事件可在「已结束」分段手动一键清空"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "超级岛新增闹钟、秒表、沙漏、旗帜 4 个内置图标，全套岛图标改为与页面行标题一致的 miuix Symbol 线性单色风格，去掉彩色圆底；轮廓取自 Lucide Icons（ISC 协议），鸣谢页已列归属"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复自定义时间源新增 / 编辑弹窗关闭时跳过退场动画的问题：弹窗改为常驻组合树、由显示状态驱动进出场，打开时重置上次输入"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复倒计时秒数越界、出现 01:90 这类非法值的问题"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复同时开启悬浮窗与超级岛时，关闭悬浮窗后超级岛仍在后台运行的问题：关闭悬浮窗（✕ / 通知栏关闭）现在整体退出，悬浮窗与岛一并收起；两个服务在开关关闭时也会自检自停"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "输入、字体导入、自定义源弹窗的底部按钮固定在滚动区外，长文本或键盘弹起时不再随正文一起滚走"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "倒计时进行时悬浮窗与超级岛副行只显示事件名，收起时间源与 RTT；取消倒计时后恢复"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "事件入口卡与事件列表行不再重复显示剩余时长，未结束项副行改显计时中状态"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗玻璃卡片精修为磨砂质感：20dp 大圆角、顶部轻微提亮做玻璃高光、细白描边收边"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "更新包安装前校验包名与签名和本机一致，不一致则取消安装，避免损坏包或被替换包装上"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "备份导入增加字段范围钳制与事件时间合法性校验，坏备份不再写坏当前配置"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "同步失败改为指数退避重试：连续失败时间隔逐步拉长并封顶，一次成功后恢复正常间隔"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "事件页「待开始 / 已结束」分段切换时，高亮块平滑滑动、下方列表交叉淡入"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "事件新建 / 编辑的日期与时间改用 miuix 滚轮选择器，去掉系统原生日历 / 圆盘弹窗，风格与应用统一；修复滚轮拨动不生效的问题"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "「待开始 / 已结束」分段改为连体胶囊轨道，高度与间隔对齐 miuix 规范，选中 / 未选文字层级区分"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "事件目标时刻可选到秒：时间滚轮为时:分:秒，事件卡片目标时刻一并显示到秒"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "备份「导出为文件」改为系统保存选择器自选位置落盘 .json，不再拉起分享面板"
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "合并锁定位置与移动模式为单一锁定开关：开启锁定不可拖动，关闭即可自由拖动；旧备份的移动模式自动迁移为未锁定"
+            )
+        )
+    ),
+    ChangelogVersion(
         "1.30", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

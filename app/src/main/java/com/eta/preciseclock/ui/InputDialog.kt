@@ -5,6 +5,7 @@ package com.eta.preciseclock.ui
 // 标题 + 输入框 + 取消/保存，和 HyperOS 的「自动消失」弹窗一致。
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,52 +75,61 @@ fun InputDialog(
         title = title,
         onDismissRequest = onDismiss
     ) {
-        // 键盘弹起或长文本时，内容自己滚动，避免卡片被挤出屏幕。
+        // 外层列不滚动：取消 / 保存固定常驻在底部，键盘弹起或内容变长时只有中间正文区滑动，
+        // 不会出现「按钮被正文一起滚走」的情况（和捐赠、更新日志弹窗同一套结构）。
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 360.dp)
-                .verticalScroll(rememberScrollState())
         ) {
-            if (summary != null) {
-                Text(
-                    text = summary,
-                    style = styles.footnote1,
-                    color = scheme.onSurfaceVariantSummary
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-            TextField(
-                state = state,
-                label = label,
-                useLabelAsPlaceholder = true,
-                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
-                else TextFieldLineLimits.MultiLine(),
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (presets.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { (name, pattern) ->
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    if (summary != null) {
                         Text(
-                            text = name,
-                            style = styles.footnote2,
-                            color = scheme.onSurfaceVariantSummary,
-                            modifier = Modifier
-                                .border(1.dp, scheme.outline, RoundedCornerShape(50))
-                                .clickable {
-                                    state.edit { replace(0, length, pattern) }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                            text = summary,
+                            style = styles.footnote1,
+                            color = scheme.onSurfaceVariantSummary
                         )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    TextField(
+                        state = state,
+                        label = label,
+                        useLabelAsPlaceholder = true,
+                        lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
+                        else TextFieldLineLimits.MultiLine(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (presets.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            presets.forEach { (name, pattern) ->
+                                Text(
+                                    text = name,
+                                    style = styles.footnote2,
+                                    color = scheme.onSurfaceVariantSummary,
+                                    modifier = Modifier
+                                        .border(1.dp, scheme.outline, RoundedCornerShape(50))
+                                        .clickable {
+                                            state.edit { replace(0, length, pattern) }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+
+            Spacer(Modifier.height(18.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

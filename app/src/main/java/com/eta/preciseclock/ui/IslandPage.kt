@@ -4,8 +4,6 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
@@ -35,6 +31,7 @@ import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.AppGate
 import com.eta.preciseclock.overlay.IslandService
 import com.eta.preciseclock.overlay.OverlayController
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -42,7 +39,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val ISLAND_ICON_KEYS = listOf("clock", "calendar", "globe", "custom")
+private val ISLAND_ICON_KEYS = listOf("clock", "calendar", "globe", "alarm", "timer", "hourglass", "flag", "custom")
 
 /**
  * 二级页：超级岛。自己的启停开关 + 原生上岛、图标与自定义内容。
@@ -63,6 +60,10 @@ fun IslandPage(
         stringResource(R.string.island_icon_name_clock),
         stringResource(R.string.island_icon_name_calendar),
         stringResource(R.string.island_icon_name_globe),
+        stringResource(R.string.island_icon_name_alarm),
+        stringResource(R.string.island_icon_name_timer),
+        stringResource(R.string.island_icon_name_hourglass),
+        stringResource(R.string.island_icon_name_flag),
         stringResource(R.string.island_icon_name_custom)
     )
     val master = prefs.overlayOn
@@ -133,6 +134,10 @@ fun IslandPage(
                 summary = when (prefs.islandIcon) {
                     "calendar" -> stringResource(R.string.island_icon_calendar)
                     "globe" -> stringResource(R.string.island_icon_globe)
+                    "alarm" -> stringResource(R.string.island_icon_alarm)
+                    "timer" -> stringResource(R.string.island_icon_timer)
+                    "hourglass" -> stringResource(R.string.island_icon_hourglass)
+                    "flag" -> stringResource(R.string.island_icon_flag)
                     "custom" -> stringResource(R.string.island_icon_custom)
                     else -> stringResource(R.string.island_icon_clock)
                 },
@@ -192,7 +197,7 @@ fun IslandPage(
     }
 }
 
-/** 行首的小预览图：内置三张用 drawable，自定义读用户选的文件 */
+/** 行首预览：内置项用 miuix Symbol 线性图标，和页面其它行标题一致；自定义读用户选的图片 */
 @Composable
 private fun IslandIconPreview(prefs: Prefs, reload: Int) {
     val scheme = MiuixTheme.colorScheme
@@ -211,24 +216,21 @@ private fun IslandIconPreview(prefs: Prefs, reload: Int) {
                 .clip(RoundedCornerShape(8.dp))
         )
     } else {
-        val res = when (prefs.islandIcon) {
-            "calendar" -> R.drawable.ic_island_calendar
-            "globe" -> R.drawable.ic_island_globe
-            else -> R.drawable.ic_island_clock
+        val vector = when (prefs.islandIcon) {
+            "calendar" -> AppIcons.calendarClock
+            "globe" -> AppIcons.globe
+            "alarm" -> AppIcons.alarm
+            "timer" -> AppIcons.timer
+            "hourglass" -> AppIcons.hourglass
+            "flag" -> AppIcons.flag
+            else -> AppIcons.clock
         }
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(scheme.surfaceContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(res),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        Icon(
+            imageVector = vector,
+            contentDescription = null,
+            tint = scheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 

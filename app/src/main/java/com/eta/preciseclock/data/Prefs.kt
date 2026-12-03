@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class Prefs private constructor(ctx: Context) {
 
+    private val appCtx: Context = ctx.applicationContext
+
     private val sp: SharedPreferences =
         ctx.applicationContext.getSharedPreferences("precise_clock", Context.MODE_PRIVATE)
 
@@ -187,15 +189,15 @@ class Prefs private constructor(ctx: Context) {
         get() = b("island_on", false)
         set(v) = put("island_on", v)
 
+    /** 到点提醒：当前倒计时事件到期时发通知 + 震动 + 默认提示音 */
+    var eventRemind: Boolean
+        get() = b("event_remind", true)
+        set(v) = put("event_remind", v)
+
     /** 原生上岛：直接写 miui.focus.param 交给系统渲染，不再经 HyperIsland 代理转发。 */
     var nativeIsland: Boolean
         get() = b("native_island", true)
         set(v) = put("native_island", v)
-
-    /** 移动模式：穿透样式下临时让悬浮窗可拖动 */
-    var overlayMoving: Boolean
-        get() = b("overlay_moving", false)
-        set(v) = put("overlay_moving", v)
 
     /** 悬浮窗样式：pill 透明穿透胶囊 / glass 深色玻璃胶囊 / dot 点阵数字 */
     var overlayStyle: String
@@ -334,9 +336,9 @@ class Prefs private constructor(ctx: Context) {
         "wallpaper" to wallpaper,
         "overlay_window" to overlayWindow,
         "island_on" to islandOn,
+        "event_remind" to eventRemind,
         "native_island" to nativeIsland,
         "overlay_style" to overlayStyle,
-        "overlay_moving" to overlayMoving,
         "source_id" to sourceId,
         "remember_source" to rememberSource,
         "auto_interval" to autoIntervalSec,
@@ -363,22 +365,24 @@ class Prefs private constructor(ctx: Context) {
         "island_icon_path" to islandIconPath,
         "island_content_on" to islandContentOn,
         "island_left_text" to islandLeftText,
-        "island_right_pattern" to islandRightPattern
+        "island_right_pattern" to islandRightPattern,
+        "events" to Events.exportJson()
     )
 
     fun import(map: Map<String, Any?>) {
         map["theme_mode"]?.let { themeMode = it.toString() }
         map["app_lang"]?.let { appLang = it.toString() }
         (map["monet"] as? Boolean)?.let { monet = it }
-        (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat() }
+        (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.75f, 1.1f) }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
         (map["glass_bar"] as? Boolean)?.let { glassBar = it }
         (map["blur_enabled"] as? Boolean)?.let { blurEnabled = it }
-        (map["blur_radius"] as? Number)?.let { blurRadius = it.toInt() }
-        (map["back_distance"] as? Number)?.let { backDistance = it.toInt() }
+        (map["blur_radius"] as? Number)?.let { blurRadius = it.toInt().coerceIn(0, 30) }
+        (map["back_distance"] as? Number)?.let { backDistance = it.toInt().coerceIn(20, 100) }
         map["wallpaper"]?.let { wallpaper = it.toString() }
         (map["overlay_window"] as? Boolean)?.let { overlayWindow = it }
         (map["island_on"] as? Boolean)?.let { islandOn = it }
+        (map["event_remind"] as? Boolean)?.let { eventRemind = it }
         // 老备份只有 display_mode，按同样规则翻译一次
         map["display_mode"]?.let { m ->
             if (map["overlay_window"] == null) overlayWindow = m.toString() != "island"
@@ -386,10 +390,13 @@ class Prefs private constructor(ctx: Context) {
         }
         (map["native_island"] as? Boolean)?.let { nativeIsland = it }
         map["overlay_style"]?.let { overlayStyle = it.toString() }
-        (map["overlay_moving"] as? Boolean)?.let { overlayMoving = it }
+        // 旧版「移动模式」并入锁定位置：moving=true 表示当时未锁定；没有显式锁定记录时据此放开拖动
+        (map["overlay_moving"] as? Boolean)?.let { moving ->
+            if (moving && map["lock_position"] == null) lockPosition = false
+        }
         map["source_id"]?.let { sourceId = it.toString() }
         (map["remember_source"] as? Boolean)?.let { rememberSource = it }
-        (map["auto_interval"] as? Number)?.let { autoIntervalSec = it.toInt() }
+        (map["auto_interval"] as? Number)?.let { autoIntervalSec = it.toInt().coerceIn(0, 300) }
         (map["font_size"] as? Number)?.let { fontSize = it.toInt() }
         map["clock_font"]?.let { clockFont = it.toString() }
         map["custom_font_file"]?.let { customFontFile = it.toString() }
@@ -405,7 +412,7 @@ class Prefs private constructor(ctx: Context) {
         (map["remember_position"] as? Boolean)?.let { rememberPosition = it }
         (map["keep_screen_on"] as? Boolean)?.let { keepScreenOn = it }
         (map["compensate"] as? Boolean)?.let { compensateDelay = it }
-        (map["custom_offset"] as? Number)?.let { customOffsetMs = it.toInt() }
+        (map["custom_offset"] as? Number)?.let { customOffsetMs = it.toInt().coerceIn(-3_600_000, 3_600_000) }
         (map["haptic"] as? Boolean)?.let { haptic = it }
         (map["hide_recents"] as? Boolean)?.let { hideFromRecents = it }
         (map["auto_check_update"] as? Boolean)?.let { autoCheckUpdate = it }
@@ -414,6 +421,7 @@ class Prefs private constructor(ctx: Context) {
         (map["island_content_on"] as? Boolean)?.let { islandContentOn = it }
         map["island_left_text"]?.let { islandLeftText = it.toString() }
         map["island_right_pattern"]?.let { islandRightPattern = it.toString() }
+        map["events"]?.let { Events.restoreJson(appCtx, it.toString()) }
         bump()
     }
 

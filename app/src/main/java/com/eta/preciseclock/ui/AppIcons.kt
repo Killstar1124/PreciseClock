@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Annotation
+import top.yukonga.miuix.kmp.icon.symbol.Alarm
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Background
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
@@ -48,12 +49,14 @@ import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
 import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
 import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.icon.symbol.WorldClock
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -86,6 +89,10 @@ object AppIcons {
     private val fClock = sym { MiuixIcons.Symbol.Schedule }
     private val fCalendarClock = sym { MiuixIcons.Symbol.Months }
     private val fTimer = sym { MiuixIcons.Symbol.Timer }
+    private val fAlarm = sym { MiuixIcons.Symbol.Alarm }
+    private val fGlobe = sym { MiuixIcons.Symbol.WorldClock }
+    private val fHourglass = sym { MiuixIcons.Symbol.Waiting }
+    private val fFlag = sym { MiuixIcons.Symbol.Tags }
     private val fRefresh = sym { MiuixIcons.Symbol.Refresh }
     private val fServer = sym { MiuixIcons.Symbol.CloudFill }
     private val fGauge = sym { MiuixIcons.Symbol.ConnectionSpeed }
@@ -139,6 +146,10 @@ object AppIcons {
     val clock: ImageVector get() = fClock
     val calendarClock: ImageVector get() = fCalendarClock
     val timer: ImageVector get() = fTimer
+    val alarm: ImageVector get() = fAlarm
+    val globe: ImageVector get() = fGlobe
+    val hourglass: ImageVector get() = fHourglass
+    val flag: ImageVector get() = fFlag
     val refresh: ImageVector get() = fRefresh
     val server: ImageVector get() = fServer
     val gauge: ImageVector get() = fGauge

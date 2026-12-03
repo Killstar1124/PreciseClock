@@ -24,6 +24,40 @@
     <string name="route_credits">Licenses</string>
     <string name="route_changelog">Changelog</string>
     <string name="route_privacy">Privacy Policy</string>
+    <string name="route_event">Event Countdown</string>
+
+    <!-- Event countdown -->
+    <string name="event_tab_upcoming">Upcoming %1$d</string>
+    <string name="event_tab_ended">Ended %1$d</string>
+    <string name="event_add_title">New event</string>
+    <string name="event_add_summary">Add a countdown target time</string>
+    <string name="event_default_title">Event</string>
+    <string name="event_set_countdown">Set countdown</string>
+    <string name="event_cancel_countdown">Remove countdown</string>
+    <string name="event_active_badge">Active</string>
+    <string name="event_ended_label">Ended</string>
+    <string name="event_running_label">Timing</string>
+    <string name="event_empty_upcoming">No upcoming events</string>
+    <string name="event_empty_ended">No ended events</string>
+    <string name="event_empty_hint">Create an event to see the countdown here</string>
+    <string name="event_card_empty_title">Event countdown</string>
+    <string name="event_card_empty_hint">No upcoming events; tap to create one</string>
+    <string name="event_card_pending_summary">%1$d upcoming</string>
+    <string name="event_dialog_title_new">New event</string>
+    <string name="event_dialog_title_edit">Edit event</string>
+    <string name="event_title_label">Event name</string>
+    <string name="event_date_label">Date</string>
+    <string name="event_time_label">Time</string>
+    <string name="event_repeat_label">Repeat</string>
+    <string name="event_repeat_none">Once</string>
+    <string name="event_repeat_daily">Daily</string>
+    <string name="event_repeat_weekly">Weekly</string>
+    <string name="event_clear_ended">Clear ended</string>
+    <string name="event_remind_title">Due reminder</string>
+    <string name="event_remind_summary">Notify, vibrate and play a sound when the countdown ends</string>
+    <string name="event_remind_channel_name">Event reminder</string>
+    <string name="event_remind_channel_desc">Notify when a countdown event ends</string>
+    <string name="event_remind_text">Countdown reached</string>
 
     <!-- Changelog categories -->
     <string name="changelog_cat_added">Added</string>
@@ -57,6 +91,7 @@
     <string name="update_install">Install</string>
     <string name="update_retry">Retry</string>
     <string name="update_download_failed">Download failed. Check your network and retry.</string>
+    <string name="update_verify_failed">APK signature does not match this device; installation cancelled.</string>
 
     <!-- Input dialog -->
     <string name="input_invalid">Invalid format</string>
@@ -174,6 +209,10 @@
     <string name="island_icon_clock">Clock icon</string>
     <string name="island_icon_calendar">Calendar icon</string>
     <string name="island_icon_globe">Globe icon</string>
+    <string name="island_icon_alarm">Alarm icon</string>
+    <string name="island_icon_timer">Timer icon</string>
+    <string name="island_icon_hourglass">Hourglass icon</string>
+    <string name="island_icon_flag">Flag icon</string>
     <string name="island_icon_custom">Use a custom image</string>
     <string name="island_custom_content_title">Custom Notification Content</string>
     <string name="island_custom_content_summary">Left: text; right: time pattern. Empty right follows the time pattern.</string>
@@ -197,10 +236,7 @@
     <string name="window_click_summary">Tap the window to return to the app</string>
     <string name="window_lock_title">Lock Position</string>
     <string name="window_lock_on">Locked; cannot drag</string>
-    <string name="window_lock_off">Pin current position to avoid accidental drag</string>
-    <string name="window_move_title">Move Mode</string>
-    <string name="window_move_on">Draggable, outlined in gold; lock position turned off</string>
-    <string name="window_move_off">Transparent style can\'t be tapped; enable to move</string>
+    <string name="window_lock_off">Unlocked; free to drag</string>
     <string name="window_remember_title">Remember Position</string>
     <string name="window_remember_summary">Restore the last position next time</string>
     <string name="window_reset_title">Reset Position</string>
@@ -242,9 +278,9 @@
     <string name="backup_export_title">Export Settings</string>
     <string name="backup_export_summary">Copy current settings to the clipboard</string>
     <string name="backup_copied">Settings copied to clipboard</string>
-    <string name="backup_share_title">Export File &amp; Share</string>
-    <string name="backup_share_summary">Save a .json file, send to another app or back up to cloud</string>
-    <string name="backup_share_chooser">Share settings file</string>
+    <string name="backup_share_title">Export to File</string>
+    <string name="backup_share_summary">Choose a location to save the .json settings file</string>
+    <string name="backup_exported_file">Settings file saved</string>
     <string name="backup_export_failed">Failed to export file</string>
     <string name="backup_import_title">Import Settings</string>
     <string name="backup_import_summary">Restore settings from clipboard text</string>
@@ -311,6 +347,10 @@
     <string name="island_icon_name_clock">Clock</string>
     <string name="island_icon_name_calendar">Calendar</string>
     <string name="island_icon_name_globe">Globe</string>
+    <string name="island_icon_name_alarm">Alarm</string>
+    <string name="island_icon_name_timer">Timer</string>
+    <string name="island_icon_name_hourglass">Hourglass</string>
+    <string name="island_icon_name_flag">Flag</string>
     <string name="island_icon_name_custom">Custom Icon</string>
 
     <!-- Option labels: window style -->

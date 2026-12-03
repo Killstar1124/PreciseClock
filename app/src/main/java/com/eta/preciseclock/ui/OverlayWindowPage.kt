@@ -115,19 +115,6 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.lock) },
                 onCheckedChange = { on ->
                     prefs.lockPosition = on
-                    if (on) prefs.overlayMoving = false
-                    OverlayController.apply(ctx)
-                }
-            )
-            SwitchPreference(
-                title = stringResource(R.string.window_move_title),
-                summary = if (prefs.overlayMoving) stringResource(R.string.window_move_on)
-                else stringResource(R.string.window_move_off),
-                checked = prefs.overlayMoving,
-                startAction = { LeadingIcon(AppIcons.move) },
-                onCheckedChange = { on ->
-                    prefs.overlayMoving = on
-                    if (on) prefs.lockPosition = false
                     OverlayController.apply(ctx)
                 }
             )

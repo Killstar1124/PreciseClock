@@ -2,6 +2,9 @@ package com.eta.preciseclock.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Arrays
 
 /**
  * 检查更新：读最新 Release 版本号；API 链路同时取附件 APK 直链，支持应用内下载与安装，
@@ -239,8 +243,43 @@ object Updater {
         target
     }
 
-    /** 调起系统安装器；APK 经 FileProvider 授读权限。 */
-    fun installApk(ctx: Context, file: File) {
+    /**
+     * 安装前校验：包名必须与本机一致，且签名证书集合与已安装应用相同，
+     * 防止损坏包、被替换的包或其它应用伪装成更新包装上。
+     */
+    fun verifyApk(ctx: Context, file: File): Boolean = runCatching {
+        val pm = ctx.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        }
+        val pkg = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return@runCatching false
+        if (pkg.packageName != ctx.packageName) return@runCatching false
+        val installed = pm.getPackageInfo(ctx.packageName, flags)
+        val apkSigs = signers(pkg)
+        val instSigs = signers(installed)
+        apkSigs.isNotEmpty() && instSigs.any { inst ->
+            apkSigs.any { Arrays.equals(it, inst) }
+        }
+    }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun signers(pkg: PackageInfo?): List<ByteArray> {
+        if (pkg == null) return emptyList()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val si = pkg.signingInfo
+            val arr = if (si?.hasMultipleSigners() == true) si.apkContentsSigners
+            else si?.signingCertificateHistory
+            arr?.map { it.toByteArray() } ?: emptyList()
+        } else {
+            pkg.signatures?.map { it.toByteArray() } ?: emptyList()
+        }
+    }
+
+    /** 调起系统安装器；APK 经 FileProvider 授读权限。校验不通过返回 false，不拉起安装。 */
+    fun installApk(ctx: Context, file: File): Boolean {
+        if (!verifyApk(ctx, file)) return false
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
@@ -249,5 +288,6 @@ object Updater {
             putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
         }
         ctx.startActivity(intent)
+        return true
     }
 }

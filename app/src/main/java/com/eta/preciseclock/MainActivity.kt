@@ -60,6 +60,7 @@ import com.eta.preciseclock.ui.BackupPage
 import com.eta.preciseclock.ui.CreditsPage
 import com.eta.preciseclock.ui.FontResult
 import com.eta.preciseclock.ui.CustomSourcePage
+import com.eta.preciseclock.ui.EventPage
 import com.eta.preciseclock.ui.LiquidGlassBottomBar
 import com.eta.preciseclock.ui.AppIcons
 import com.eta.preciseclock.ui.MainNav
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
         showLastCrashIfAny()
         val prefs = Prefs.get(this)
         com.eta.preciseclock.time.Sources.loadCustom(this)
+        com.eta.preciseclock.data.Events.load(this)
 
         // 只用超级岛时不需要悬浮窗权限，所以按「悬浮窗」开关判断
         if (prefs.overlayOn) {
@@ -181,6 +183,7 @@ private fun MainActivity.showLastCrashIfAny() {
 private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Shell(0),
     Time(R.string.nav_time),
+    Event(R.string.route_event),
     Overlay(R.string.nav_display),
     OverlayWindow(R.string.route_overlay_window),
     Island(R.string.route_island),
@@ -332,8 +335,13 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                 AppRoute.Time -> TimePage(
                                     prefs = prefs,
                                     onOpenSources = { open(AppRoute.TimeSource) },
+                                    onOpenEvents = { open(AppRoute.Event) },
                                     overlayPermitted = overlayPermitted,
                                     onRequestOverlay = requestOverlay,
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
+                                AppRoute.Event -> EventPage(
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )

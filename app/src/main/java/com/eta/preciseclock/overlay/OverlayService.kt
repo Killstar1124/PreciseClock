@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.eta.preciseclock.MainActivity
 import com.eta.preciseclock.R
+import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
@@ -94,6 +95,11 @@ class OverlayService : Service() {
             s.launch {
                 prefs.revision.collect {
                     Clock.applyPrefs(prefs)
+                    // 兜底自检：总开关或悬浮窗子开关已关，就自己收掉，避免关闭链路漏停
+                    if (!prefs.overlayOn || !prefs.overlayWindow) {
+                        stopSelf()
+                        return@collect
+                    }
                     applyStyle()
                 }
             }
@@ -102,8 +108,7 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_HIDE) {
-            prefs.overlayOn = false
-            stopSelf()
+            closeAll()
             return START_NOT_STICKY
         }
         startForeground(NOTIFY_ID, buildNotification())
@@ -117,13 +122,20 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /**
+     * 整体退出（方案甲）：关掉总开关，悬浮窗与超级岛一起收，和首页总开关关闭行为一致。
+     * 之前悬浮窗上的 ✕ 只停自己、漏停岛，导致岛在后台继续跑。
+     */
+    private fun closeAll() = OverlayController.hide(this)
+
     // ---------------- 悬浮窗 ----------------
 
     private fun windowFlags(): Int {
         var f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        // 「透明穿透」样式：所有点击直接落到底下的抢购 App，这行字只是看时间
-        if (prefs.overlayStyle == "pill" && !prefs.overlayMoving) {
+        // 「透明穿透」样式：锁定时所有点击直接落到底下的抢购 App，这行字只是看时间；
+        // 未锁定（可拖动）时放开触摸，方便直接挪动悬浮窗
+        if (prefs.overlayStyle == "pill" && prefs.lockPosition) {
             f = f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
         if (prefs.keepScreenOn) {
@@ -179,8 +191,7 @@ class OverlayService : Service() {
             setPadding((10 * dp).toInt(), 0, (2 * dp).toInt(), 0)
         }
         close.setOnClickListener {
-            prefs.overlayOn = false
-            stopSelf()
+            closeAll()
         }
 
         val container = LinearLayout(this).apply {
@@ -234,7 +245,7 @@ class OverlayService : Service() {
                     setColor(prefs.bgColor)
                     setStroke(
                         (1 * dp).toInt(),
-                        if (prefs.overlayMoving) Color.argb(200, 255, 190, 60)
+                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
                         else Color.argb(46, 255, 255, 255)
                     )
                 }
@@ -251,7 +262,7 @@ class OverlayService : Service() {
                     setColor(prefs.bgColor)
                     setStroke(
                         (1 * dp).toInt(),
-                        if (prefs.overlayMoving) Color.argb(200, 255, 190, 60)
+                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
                         else Color.argb(40, 255, 255, 255)
                     )
                 }
@@ -267,16 +278,19 @@ class OverlayService : Service() {
                 closeBtn?.visibility = if (prefs.showCloseButton) android.view.View.VISIBLE else android.view.View.GONE
             }
             else -> {
+                // 磨砂玻璃卡片：20dp 大圆角，顶部轻微提亮做出玻璃高光，细白描边收边。
                 container.setPadding(
-                    (14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()
+                    (14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt()
                 )
-                container.background = GradientDrawable().apply {
-                    cornerRadius = 16 * dp
-                    setColor(prefs.bgColor)
+                container.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(lighten(prefs.bgColor, 0.14f), prefs.bgColor)
+                ).apply {
+                    cornerRadius = 20 * dp
                     setStroke(
                         (1 * dp).toInt(),
-                        if (prefs.overlayMoving) Color.argb(200, 255, 190, 60)
-                        else Color.argb(0, 0, 0, 0)
+                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
+                        else Color.argb(28, 255, 255, 255)
                     )
                 }
                 timeText?.visibility = android.view.View.VISIBLE
@@ -316,6 +330,14 @@ class OverlayService : Service() {
         return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
     }
 
+    /** 朝白色提亮一点，用于玻璃卡片顶部高光；保留原透明度。 */
+    private fun lighten(color: Int, ratio: Float): Int {
+        val r = (Color.red(color) + (255 - Color.red(color)) * ratio).toInt()
+        val g = (Color.green(color) + (255 - Color.green(color)) * ratio).toInt()
+        val b = (Color.blue(color) + (255 - Color.blue(color)) * ratio).toInt()
+        return Color.argb(Color.alpha(color), r, g, b)
+    }
+
     /**
      * 「透明穿透」样式的关闭按钮。
      *
@@ -347,8 +369,7 @@ class OverlayService : Service() {
                 includeFontPadding = false
                 // 不画底、不描边：看起来就是胶囊里原有的那个 ✕
                 setOnClickListener {
-                    prefs.overlayOn = false
-                    stopSelf()
+                    closeAll()
                 }
             }
         }
@@ -403,14 +424,25 @@ class OverlayService : Service() {
     }
 
     private fun updateContent() {
-        val now = TimeFmt.format(Clock.now, prefs.format)
-        timeText?.text = now
-        dotView?.text = now
+        val activeEvent = Events.active(Clock.now)
+        val mainText = if (activeEvent != null) {
+            Events.countdownText(activeEvent.targetMillis, Clock.now)
+        } else {
+            TimeFmt.format(Clock.now, prefs.format)
+        }
+        timeText?.text = mainText
+        dotView?.text = mainText
 
-        val parts = ArrayList<String>(2)
-        if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(this))
-        if (prefs.showRtt) parts.add("${Clock.rttMs}ms")
-        subText?.text = parts.joinToString("  ")
+        val subTextLine = if (activeEvent != null) {
+            // 倒计时进行时副行只留事件名，收起时间源与 RTT；标题留空用默认名兜底。
+            activeEvent.title.ifBlank { getString(R.string.event_default_title) }
+        } else {
+            val parts = ArrayList<String>(2)
+            if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(this))
+            if (prefs.showRtt) parts.add("${Clock.rttMs}ms")
+            parts.joinToString("  ")
+        }
+        subText?.text = subTextLine
     }
 
     private fun startTicker() {
@@ -561,6 +593,9 @@ class OverlayService : Service() {
         }
         closeHandle = null
         closeParams = null
+        runCatching {
+            getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
+        }
         super.onDestroy()
     }
 }

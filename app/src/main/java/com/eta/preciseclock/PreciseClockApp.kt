@@ -20,8 +20,10 @@ class PreciseClockApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         Sources.loadCustom(this)
+        com.eta.preciseclock.data.Events.load(this)
         // 读回各时间源的校准结果，并把显示切到设置里选中的那个源
         Clock.init(this, Prefs.get(this).sourceId)
         AutoSync.start(this)
+        com.eta.preciseclock.time.EventReminder.start(this)
     }
 }

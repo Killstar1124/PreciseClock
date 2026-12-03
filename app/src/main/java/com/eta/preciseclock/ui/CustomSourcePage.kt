@@ -1,16 +1,21 @@
 package com.eta.preciseclock.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,45 +130,74 @@ fun CustomSourcePage(
         }
     }
 
-    // 编辑弹窗：独立窗口，本身就在录制层之外
-    val current = editing
-    if (current != null) {
-        val existing = Sources.custom.firstOrNull { it.id == current }
-        val name = remember(current) { TextFieldState(existing?.label ?: "") }
-        val url = remember(current) { TextFieldState(existing?.url ?: "https://") }
-        val regex = remember(current) { TextFieldState(existing?.regex ?: "") }
+    // 编辑弹窗常驻组合树、由 show 驱动进出场（GlassDialog 内部同样是 OverlayDialog）。
+    // 以前写在 if (editing != null) 里、show 写死 true，关闭时整块被摘掉，退场动画直接跳过；
+    // 现在记住最近一次编辑目标，editing 置空后仍拿它渲染，动画能播完。
+    var lastEditing by remember { mutableStateOf<String?>(null) }
+    editing?.let { lastEditing = it }
+    val targetId = editing ?: lastEditing
 
-        GlassDialog(
-            onDismissRequest = { editing = null },
-            show = true,
-            backdrop = backdrop,
-            title = if (existing == null) stringResource(R.string.custom_add)
-            else stringResource(R.string.custom_dialog_edit),
-            content = {
-                TextField(
-                    state = name,
-                    label = stringResource(R.string.custom_name_label),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                TextField(
-                    state = url,
-                    label = stringResource(R.string.custom_url_label),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                TextField(
-                    state = regex,
-                    label = stringResource(R.string.custom_regex_label),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(16.dp))
+    // 三个输入框只建一次；每次打开（或切到另一条）重置成该条目的现值，不沿用上次输入。
+    val nameState = rememberTextFieldState()
+    val urlState = rememberTextFieldState()
+    val regexState = rememberTextFieldState()
+    LaunchedEffect(targetId) {
+        if (targetId != null) {
+            val item = Sources.custom.firstOrNull { it.id == targetId }
+            nameState.edit { replace(0, length, item?.label ?: "") }
+            urlState.edit { replace(0, length, item?.url ?: "https://") }
+            regexState.edit { replace(0, length, item?.regex ?: "") }
+        }
+    }
+
+    val existing = Sources.custom.firstOrNull { it.id == targetId }
+
+    GlassDialog(
+        onDismissRequest = { editing = null },
+        show = editing != null,
+        backdrop = backdrop,
+        title = if (existing == null) stringResource(R.string.custom_add)
+        else stringResource(R.string.custom_dialog_edit),
+        content = {
+            // 外层列不滚动：取消（删除）/ 保存固定常驻底部，只有三个输入框所在区域可滑动。
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+            ) {
+                Box(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        TextField(
+                            state = nameState,
+                            label = stringResource(R.string.custom_name_label),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        TextField(
+                            state = urlState,
+                            label = stringResource(R.string.custom_url_label),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        TextField(
+                            state = regexState,
+                            label = stringResource(R.string.custom_regex_label),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -188,18 +222,18 @@ fun CustomSourcePage(
                                 val i = list.indexOfFirst { it.id == existing.id }
                                 if (i >= 0) {
                                     list[i] = existing.copy(
-                                        label = name.text.toString().ifBlank { existing.label },
-                                        url = url.text.toString(),
-                                        regex = regex.text.toString().ifBlank { null }
+                                        label = nameState.text.toString().ifBlank { existing.label },
+                                        url = urlState.text.toString(),
+                                        regex = regexState.text.toString().ifBlank { null }
                                     )
                                 }
                                 Sources.saveCustom(ctx, list)
                             } else {
                                 val list = Sources.custom + TimeEndpoint(
                                     id = "custom_" + System.currentTimeMillis(),
-                                    label = name.text.toString().ifBlank { ctx.getString(R.string.source_custom) },
-                                    url = url.text.toString(),
-                                    regex = regex.text.toString().ifBlank { null },
+                                    label = nameState.text.toString().ifBlank { ctx.getString(R.string.source_custom) },
+                                    url = urlState.text.toString(),
+                                    regex = regexState.text.toString().ifBlank { null },
                                     custom = true
                                 )
                                 Sources.saveCustom(ctx, list)
@@ -212,6 +246,6 @@ fun CustomSourcePage(
                     ) { Text(stringResource(R.string.common_save)) }
                 }
             }
-        )
-    }
+        }
+    )
 }

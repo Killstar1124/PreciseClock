@@ -35,6 +35,7 @@ private val REFERENCED = listOf(
     "KernelSU" to "https://github.com/tiann/KernelSU",
     "HyperIsland ToolKit" to "https://github.com/D4vidDf/HyperIsland-ToolKit",
     "AboutLibraries" to "https://github.com/mikepenz/AboutLibraries",
+    "Lucide Icons" to "https://github.com/lucide-icons/lucide",
 )
 
 private data class LibItem(

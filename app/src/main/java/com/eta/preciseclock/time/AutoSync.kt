@@ -33,6 +33,9 @@ object AutoSync {
     private var appliedInterval = -1
     private var appliedSource: String? = null
 
+    /** 连续失败次数：用于指数退避；一次成功即复位 */
+    private var failures = 0
+
     fun start(ctx: Context) {
         if (scope != null) return
         val app = ctx.applicationContext
@@ -76,23 +79,35 @@ object AutoSync {
 
         job = s.launch {
             // 改了设置先同步一次
-            syncOnce(prefs)
+            if (syncOnce(prefs)) failures = 0 else failures++
             while (isActive) {
-                delay(interval * 1000L)
+                delay(nextDelay(interval))
                 if (!isActive) break
                 // 设置中途被改短/关掉时，下一轮 applyIfChanged 会重启或取消
-                syncOnce(prefs)
+                if (syncOnce(prefs)) failures = 0 else failures++
             }
         }
     }
 
-    private suspend fun syncOnce(prefs: Prefs) {
-        if (syncing) return
+    /**
+     * 失败指数退避：连续失败时间隔按 base·2^n 拉长，封顶 5 分钟；成功后复位回正常间隔。
+     * 避免主源不可用时仍按固定频率反复撞请求。
+     */
+    private fun nextDelay(intervalSec: Int): Long {
+        val base = intervalSec * 1000L
+        if (failures == 0) return base
+        val step = 1L shl failures.coerceIn(1, 4)
+        return minOf(base * step, 300_000L)
+    }
+
+    private suspend fun syncOnce(prefs: Prefs): Boolean {
+        if (syncing) return true
         syncing = true
-        try {
+        return try {
             Clock.applyPrefs(prefs)
-            Clock.sync(Sources.byId(prefs.sourceId))
+            Clock.sync(Sources.byId(prefs.sourceId)).ok
         } catch (_: Exception) {
+            false
         } finally {
             syncing = false
         }

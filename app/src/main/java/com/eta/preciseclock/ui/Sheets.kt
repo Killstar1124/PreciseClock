@@ -4,6 +4,7 @@ package com.eta.preciseclock.ui
 // 而不是占掉整条底部的 sheet。字体路径是单值输入，本来就不需要大面积版面。
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -66,44 +67,53 @@ fun FontImportDialog(
         summary = stringResource(R.string.font_dialog_summary),
         onDismissRequest = onDismiss
     ) {
+        // 外层列不滚动：取消 / 导入固定在底部，只有中间的路径说明与提示区可滑动。
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 320.dp)
-                .verticalScroll(rememberScrollState())
         ) {
-            TextField(
-                state = state,
-                label = stringResource(R.string.font_path_label),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.font_path_example),
-                style = styles.footnote2,
-                color = scheme.onSurfaceVariantSummary
-            )
-            Spacer(Modifier.height(4.dp))
-            BasicComponent(
-                title = stringResource(R.string.font_browse_title),
-                summary = stringResource(R.string.font_browse_summary),
-                startAction = {
-                    Icon(imageVector = AppIcons.download, contentDescription = null)
-                },
-                insideMargin = PaddingValues(12.dp, 8.dp),
-                onClick = onBrowse
-            )
-            val visible = localMessage ?: message
-            if (visible != null) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = visible.message,
-                    style = styles.footnote1,
-                    color = if (visible.ok) scheme.primary else scheme.error
-                )
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    TextField(
+                        state = state,
+                        label = stringResource(R.string.font_path_label),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.font_path_example),
+                        style = styles.footnote2,
+                        color = scheme.onSurfaceVariantSummary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    BasicComponent(
+                        title = stringResource(R.string.font_browse_title),
+                        summary = stringResource(R.string.font_browse_summary),
+                        startAction = {
+                            Icon(imageVector = AppIcons.download, contentDescription = null)
+                        },
+                        insideMargin = PaddingValues(12.dp, 8.dp),
+                        onClick = onBrowse
+                    )
+                    val visible = localMessage ?: message
+                    if (visible != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = visible.message,
+                            style = styles.footnote1,
+                            color = if (visible.ok) scheme.primary else scheme.error
+                        )
+                    }
+                }
             }
+
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onDismiss, modifier = Modifier.weight(1f)) {

@@ -115,8 +115,12 @@ fun UpdateDialog(
     }
 
     fun installReady(file: File) {
-        runCatching { Updater.installApk(ctx, file) }
-        onDismiss()
+        val ok = runCatching { Updater.installApk(ctx, file) }.getOrDefault(false)
+        if (ok) {
+            onDismiss()
+        } else {
+            toast(ctx, ctx.getString(R.string.update_verify_failed))
+        }
     }
 
     fun openReleasePage() {

@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import com.eta.preciseclock.MainActivity
 import com.eta.preciseclock.R
+import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
@@ -92,6 +93,11 @@ class IslandService : Service() {
                 prefs.revision.collect {
                     Clock.applyPrefs(prefs)
                     nativeIsland = prefs.nativeIsland && nativeSupported(this@IslandService)
+                    // 兜底自检：总开关或岛开关已关，就自己收掉，避免关闭链路漏停导致岛残留
+                    if (!prefs.overlayOn || !prefs.islandOn) {
+                        stopSelf()
+                        return@collect
+                    }
                     // 设置改了（格式/时间源/是否显示延迟）要强制重推一次
                     lastText = ""
                     lastSub = ""
@@ -148,16 +154,23 @@ class IslandService : Service() {
     private fun stripMillis(pattern: String): String =
         pattern.replace(Regex("[.:]?S+"), "").trim()
 
-    /** 岛左侧：图标旁那句自定义文字；没开自定义就是空的 */
-    private fun islandLeft(): String =
-        if (prefs.islandContentOn) prefs.islandLeftText.trim() else ""
+    /** 当前展示的倒计时事件；过期后自动失效，回落到当前时间。 */
+    private fun activeEvent() = Events.active(Clock.now)
+
+    /** 岛左侧：有倒计时事件时显示事件名，否则用自定义通知文字；没开自定义就是空的 */
+    private fun islandLeft(): String {
+        activeEvent()?.let { return it.title.ifBlank { getString(R.string.event_default_title) } }
+        return if (prefs.islandContentOn) prefs.islandLeftText.trim() else ""
+    }
 
     /**
      * 岛右侧：时间。
+     * - 有倒计时事件 → 直接显示剩余时长；
      * - 开了「自定义通知内容」→ 按右侧的时间格式串输出，留空显示 Live Clock
      * - 关着 → 默认 HH:mm:ss
      */
     private fun islandText(): String {
+        activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now) }
         if (!prefs.islandContentOn) return islandTime()
         // 右侧格式留空 = 跟随设置里的「时间格式」，不再分两套逻辑
         val pattern = stripMillis(prefs.islandRightPattern)
@@ -171,6 +184,10 @@ class IslandService : Service() {
         return when (prefs.islandIcon) {
             "calendar" -> HyperPicture(key, this, R.drawable.ic_island_calendar)
             "globe" -> HyperPicture(key, this, R.drawable.ic_island_globe)
+            "alarm" -> HyperPicture(key, this, R.drawable.ic_island_alarm)
+            "timer" -> HyperPicture(key, this, R.drawable.ic_island_timer)
+            "hourglass" -> HyperPicture(key, this, R.drawable.ic_island_hourglass)
+            "flag" -> HyperPicture(key, this, R.drawable.ic_island_flag)
             "custom" -> {
                 val path = prefs.islandIconPath
                 val bmp = if (path.isNotBlank()) {
@@ -225,11 +242,17 @@ class IslandService : Service() {
     private fun build(): Notification {
         val now = Clock.now
         val text = islandText()
-        val sub = subtitle()
+        // 倒计时进行时副行只留事件名，收起时间源与 RTT 后缀。
+        val sub = if (activeEvent() != null) "" else subtitle()
+        val contentText = when {
+            islandLeft().isBlank() -> sub
+            sub.isBlank() -> islandLeft()
+            else -> "${islandLeft()} · $sub"
+        }
 
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(text)
-            .setContentText(if (islandLeft().isBlank()) sub else "${islandLeft()} · $sub")
+            .setContentText(contentText)
             .setSmallIcon(R.drawable.ic_stat_clock)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -322,6 +345,9 @@ class IslandService : Service() {
         stopTicker()
         scope?.cancel()
         scope = null
+        runCatching {
+            getSystemService(NotificationManager::class.java).cancel(NOTIFY_ID)
+        }
         super.onDestroy()
     }
 }

@@ -1,6 +1,7 @@
 package com.eta.preciseclock.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eta.preciseclock.R
+import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.OverlayController
 import com.eta.preciseclock.time.Clock
@@ -50,6 +53,7 @@ private const val TICK_SECOND_NANOS = 500_000_000L  // 只显示到秒时，半�
 fun TimePage(
     prefs: Prefs,
     onOpenSources: () -> Unit,
+    onOpenEvents: () -> Unit,
     overlayPermitted: Boolean,
     onRequestOverlay: () -> Unit,
     contentPadding: PaddingValues,
@@ -66,6 +70,7 @@ fun TimePage(
     // 只显示到秒时，一秒才触发一次重绘（原来是 60 次），底栏的捕获层跟着只重建一次。
     val hasMillis = remember(prefs.format) { prefs.format.contains('S') }
     var timeText by remember(prefs.format) { mutableStateOf(TimeFmt.format(Clock.now, prefs.format)) }
+    var nowState by remember { mutableLongStateOf(Clock.now) }
     LaunchedEffect(prefs.format) {
         val interval = if (hasMillis) TICK_MILLIS_NANOS else TICK_SECOND_NANOS
         var lastTick = 0L
@@ -73,6 +78,7 @@ fun TimePage(
             withFrameNanos { frame ->
                 if (frame - lastTick >= interval) {
                     lastTick = frame
+                    nowState = Clock.now
                     val next = TimeFmt.format(Clock.now, prefs.format)
                     if (next != timeText) timeText = next
                 }
@@ -107,9 +113,27 @@ fun TimePage(
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            val active = Events.active(nowState)
+            // 有进行中的倒计时：默认大数字显示剩余时长；点按时钟区在「倒计时 / 当前时间」间切换。
+            // 事件切换（id 变）时重置回倒计时态。
+            var showCountdown by remember(active?.id) { mutableStateOf(true) }
+            val inCountdown = active != null && showCountdown
+            val mainText = if (inCountdown) {
+                Events.countdownText(active.targetMillis, nowState)
+            } else {
+                timeText
+            }
+            Column(
+                Modifier
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .then(
+                        if (active != null)
+                            Modifier.clickable { showCountdown = !showCountdown }
+                        else Modifier
+                    )
+            ) {
                 Text(
-                    text = timeText,
+                    text = mainText,
                     style = styles.title1.copy(
                         fontFamily = clockComposeFamily(prefs.clockFont, prefs, ctx),
                         fontWeight = clockComposeWeight(prefs.clockWeight),
@@ -119,37 +143,74 @@ fun TimePage(
                     maxLines = 1
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val statusColor = when {
-                        Clock.lastError.isNotBlank() -> Color(0xFFE53935)
-                        Clock.lastSyncAt > 0L -> Color(0xFF34C759)
-                        else -> scheme.outline
+                if (inCountdown) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = active.title.ifBlank { stringResource(R.string.event_default_title) },
+                            style = styles.footnote1,
+                            color = scheme.onSurfaceVariantSummary
+                        )
                     }
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(statusColor)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = currentSourceLabel,
-                        style = styles.footnote1,
-                        color = scheme.onSurfaceVariantSummary
-                    )
-                }
-                if (Clock.lastError.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.time_sync_failed,
-                            Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
-                        ),
-                        style = styles.footnote2,
-                        color = Color(0xFFE53935)
-                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val statusColor = when {
+                            Clock.lastError.isNotBlank() -> Color(0xFFE53935)
+                            Clock.lastSyncAt > 0L -> Color(0xFF34C759)
+                            else -> scheme.outline
+                        }
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(statusColor)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = currentSourceLabel,
+                            style = styles.footnote1,
+                            color = scheme.onSurfaceVariantSummary
+                        )
+                    }
+                    if (Clock.lastError.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.time_sync_failed,
+                                Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
+                            ),
+                            style = styles.footnote2,
+                            color = Color(0xFFE53935)
+                        )
+                    }
                 }
             }
+        }
+
+        groupCard {
+            // 当前倒计时事件：和大时钟同级的主显示，紧挨时钟放在统计信息之上；
+            // 有就显示标题 + 剩余时长；有待开始但没选中就显示数量；都没有给空态引导。
+            val activeEvent = Events.active(nowState)
+            val pending = Events.upcoming(nowState)
+            val cardTitle = activeEvent?.title?.ifBlank { stringResource(R.string.event_default_title) }
+                ?: stringResource(R.string.event_card_empty_title)
+            val cardSummary = when {
+                activeEvent != null -> stringResource(R.string.event_running_label)
+                pending.isNotEmpty() -> stringResource(R.string.event_card_pending_summary, pending.size)
+                else -> stringResource(R.string.event_card_empty_hint)
+            }
+            ArrowPreference(
+                title = cardTitle,
+                summary = cardSummary,
+                startAction = { LeadingIcon(AppIcons.calendarClock) },
+                onClick = onOpenEvents
+            )
         }
 
         groupCard {

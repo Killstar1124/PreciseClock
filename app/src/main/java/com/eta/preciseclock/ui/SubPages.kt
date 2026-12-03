@@ -131,6 +131,18 @@ fun BackupPage(
         }.onFailure { toast(ctx, ctx.getString(R.string.backup_parse_failed)) }
     }
 
+    // 导出为文件：走系统文件保存选择器（SAF），让用户自选保存位置落盘，不拉起分享面板。
+    val exportToFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            val json = JSONObject(prefs.export()).toString(2)
+            ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+            toast(ctx, ctx.getString(R.string.backup_exported_file))
+        }.onFailure { toast(ctx, ctx.getString(R.string.backup_export_failed)) }
+    }
+
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
             ArrowPreference(
@@ -151,20 +163,7 @@ fun BackupPage(
                 summary = stringResource(R.string.backup_share_summary),
                 startAction = { LeadingIcon(AppIcons.database) },
                 onClick = {
-                    runCatching {
-                        val dir = java.io.File(ctx.filesDir, "backup").apply { mkdirs() }
-                        val file = java.io.File(dir, "precise-clock-config.json")
-                        file.writeText(JSONObject(prefs.export()).toString(2))
-                        val uri = androidx.core.content.FileProvider.getUriForFile(
-                            ctx, "${ctx.packageName}.fileprovider", file
-                        )
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        ctx.startActivity(android.content.Intent.createChooser(send, ctx.getString(R.string.backup_share_chooser)))
-                    }.onFailure { toast(ctx, ctx.getString(R.string.backup_export_failed)) }
+                    exportToFile.launch("precise-clock-config.json")
                 }
             )
             ArrowPreference(
