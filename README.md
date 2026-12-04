@@ -6,6 +6,7 @@
 
 **毫秒级网络校时 · 悬浮时钟 · 超级岛**
 
+[![下载最新版](https://img.shields.io/badge/下载最新版-APK-3DDC84.svg)](https://github.com/Killstar1124/PreciseClock/releases/latest)
 [![Build](https://github.com/Killstar1124/PreciseClock/actions/workflows/build.yml/badge.svg)](https://github.com/Killstar1124/PreciseClock/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84.svg)](app/build.gradle.kts)
@@ -28,11 +29,12 @@
 | 模块 | 能力 |
 | --- | --- |
 | **校时** | 系统时间 / 电商 / 银行 / 自定义接口，HTTP 抓时间戳，按往返延迟补偿；支持自定义固定偏移 |
+| **事件提醒** | 新建事件倒计时，到点通知、震动与提示音，支持每天 / 每周 / 每月 / 工作日重复，可稍后提醒 |
 | **时间源管理** | 全部时间源同一张表，可上移下移排序、编辑态删除，顺序持久化 |
-| **悬浮窗** | 三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字；可拖拽、可锁定、可设背景与文字色、自定义字体 |
+| **悬浮窗** | 三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字；可拖拽、可锁定、可设背景与文字色、自定义字体；外圈动态流光边与柔光晕可自定义颜色、范围和速度 |
 | **超级岛** | 原生写 `miui.focus.param`，跳过模块转发；岛上显示到秒，毫秒交给悬浮窗 |
 | **外观** | 主题（浅色/深色/跟随系统）、Monet 取色、页面背景、界面缩放、液态玻璃强度分档 |
-| **其他** | 配置导出/导入、引用项目与许可证清单、更新日志、隐私协议 |
+| **其他** | 首次启动引导、配置导出/导入、引用项目与许可证清单、更新日志、隐私协议 |
 
 > 毫秒级精度的现实边界：网络往返、服务器响应、系统调度都会吃掉几毫秒到几十毫秒。
 > 悬浮窗显示的是本机推算时间，真实误差取决于所选时间源和你的网络，抢购请预留余量。
@@ -50,7 +52,7 @@
 ## 技术栈
 
 - **Kotlin + Jetpack Compose**，Material Symbols Rounded 图标集（`compose.materialIconsExtended`）
-- **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc02`：UI、Preference、Nav、Icons、Glass、Blur、Material
+- **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc04`：UI、Preference、Nav、Icons、Glass、Blur、Material
 - **液态玻璃底栏**：移植自 Miuix 官方示例（源自 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)）
 - **[hyperisland_kit](https://github.com/d4viddf/HyperIslandToolKit)** `0.4.5`：构 `miui.focus.param`
 - **AboutLibraries**：编译期扫描依赖生成许可证清单
@@ -86,10 +88,11 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 ```
 app/src/main/java/com/eta/preciseclock/
 ├── MainActivity.kt          # 路由、外壳、顶栏、更新日志与隐私协议文本
-├── data/Prefs.kt            # 全部偏好项（SharedPreferences）
+├── data/Prefs.kt             # 全部偏好项（SharedPreferences）
 ├── time/Time.kt             # 时间源定义、校时、偏移计算
+├── time/EventReminder.kt    # 事件倒计时与到点提醒排程
 ├── overlay/                 # 悬浮窗 / 点阵视图 / 超级岛
-└── ui/                      # 各页面、图标别名、液态玻璃底栏
+└── ui/                      # 各页面、图标别名、液态玻璃底栏、首次引导
 ```
 
 ## 已知限制
