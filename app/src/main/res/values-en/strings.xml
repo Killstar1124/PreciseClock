@@ -127,6 +127,8 @@
     <string name="about_developer">Developer</string>
     <string name="about_project">Project</string>
     <string name="about_changelog_summary">What changed in each release</string>
+    <string name="about_onboarding_title">Quick tour</string>
+    <string name="about_onboarding_summary">Walk through the features again</string>
     <string name="about_credits_summary">Open-source libraries used</string>
     <string name="about_privacy_summary">How this app handles your data</string>
     <string name="about_feedback">Feedback</string>
@@ -458,6 +460,36 @@
     <string name="source_custom">Custom</string>
     <string name="source_https_only">For security, custom time sources must use https</string>
     <string name="source_url_blank">Please enter the endpoint URL</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_body">Calibrate your device clock and keep time on a floating window or the super island, shown down to the millisecond.</string>
+    <string name="onboarding_close">Exit tour</string>
+    <string name="onboarding_previous">Previous</string>
+    <string name="onboarding_privacy_title">Privacy and permissions</string>
+    <string name="onboarding_privacy_subtitle">These permissions are used only for time sync and reminders</string>
+    <string name="onboarding_agree">I have read and agree to the terms above</string>
+    <string name="onboarding_env_title">Environment check</string>
+    <string name="onboarding_env_subtitle">Check the permissions reminders and the overlay need; tap any missing one</string>
+    <string name="onboarding_perm_notify">Notifications</string>
+    <string name="onboarding_perm_overlay">Overlay permission</string>
+    <string name="onboarding_perm_alarm">Alarms and reminders</string>
+    <string name="onboarding_perm_battery">Battery optimization</string>
+    <string name="onboarding_perm_missing">Off, tap to open settings</string>
+    <string name="onboarding_perm_recheck">Check again</string>
+    <string name="onboarding_display_title">Where to show the time</string>
+    <string name="onboarding_display_subtitle">Pin it to a floating window or the super island; change it any time</string>
+    <string name="onboarding_display_window">Floating window</string>
+    <string name="onboarding_display_window_sum">Draggable and lockable, with capsule, glass and dot styles</string>
+    <string name="onboarding_display_island">Super island</string>
+    <string name="onboarding_display_island_sum">Pins the time to the status bar once you leave the app</string>
+    <string name="onboarding_display_both">Both</string>
+    <string name="onboarding_display_both_sum">Window stays on screen and moves to the island when you leave</string>
+    <string name="onboarding_look_title">Appearance and glow</string>
+    <string name="onboarding_look_subtitle">Pick a style now; fine-tune the details later</string>
+    <string name="onboarding_finish_title">All set</string>
+    <string name="onboarding_finish_subtitle">Everything stays adjustable in the display and appearance pages</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_done">Get started</string>
 
     <!-- Language -->
     <string name="language_title">Language</string>

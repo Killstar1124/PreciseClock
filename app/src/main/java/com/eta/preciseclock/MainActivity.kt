@@ -65,6 +65,7 @@ import com.eta.preciseclock.ui.EventPage
 import com.eta.preciseclock.ui.LiquidGlassBottomBar
 import com.eta.preciseclock.ui.AppIcons
 import com.eta.preciseclock.ui.MainNav
+import com.eta.preciseclock.ui.OnboardingOverlay
 import com.eta.preciseclock.ui.OverlayAppearancePage
 import com.eta.preciseclock.ui.OverlayPage
 import com.eta.preciseclock.ui.ChangelogPage
@@ -312,6 +313,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     // 最外层透明 Scaffold：提供 miuix 弹窗宿主（默认 MiuixPopupHost）。
     // OverlayDialog 的状态必须处于某个 Scaffold 子树内才会被宿主收集渲染；此前更新对话框
     // 挂在 AppRoot 里、所有 Scaffold 之外，检测到新版本也只是写进一个无人渲染的空列表，故不弹窗。
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
@@ -440,6 +442,15 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     }
 
         UpdateDialog(release = dialogRelease, onDismiss = { dialogRelease = null })
+    }
+
+        // 首次启动引导：未走完时全屏覆盖在主界面与弹窗之上；走完即置标记，不再显示。
+        if (!prefs.onboardingShown) {
+            OnboardingOverlay(
+                prefs = prefs,
+                onFinish = { prefs.onboardingShown = true }
+            )
+        }
     }
 }
 

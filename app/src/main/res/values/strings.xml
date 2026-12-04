@@ -127,6 +127,8 @@
     <string name="about_developer">开发者</string>
     <string name="about_project">项目</string>
     <string name="about_changelog_summary">每个版本的变化</string>
+    <string name="about_onboarding_title">新手引导</string>
+    <string name="about_onboarding_summary">重新看一遍功能总览</string>
     <string name="about_credits_summary">本应用用到的开源库</string>
     <string name="about_privacy_summary">本应用如何处理数据</string>
     <string name="about_feedback">问题反馈</string>
@@ -457,6 +459,36 @@
     <string name="source_custom">自定义</string>
     <string name="source_https_only">出于安全考虑，自定义时间源只支持 https 地址</string>
     <string name="source_url_blank">请填写接口地址</string>
+
+    <!-- 首次启动引导 -->
+    <string name="onboarding_welcome_body">校准本机时钟，把时间挂到悬浮窗或超级岛上，毫秒级显示，随手可查。</string>
+    <string name="onboarding_close">退出引导</string>
+    <string name="onboarding_previous">上一步</string>
+    <string name="onboarding_privacy_title">隐私与声明</string>
+    <string name="onboarding_privacy_subtitle">这些权限只用于校时与提醒，不做他用</string>
+    <string name="onboarding_agree">我已阅读并同意上述条款</string>
+    <string name="onboarding_env_title">环境检查</string>
+    <string name="onboarding_env_subtitle">检查提醒与悬浮窗需要的权限，缺哪项点哪项</string>
+    <string name="onboarding_perm_notify">通知权限</string>
+    <string name="onboarding_perm_overlay">悬浮窗权限</string>
+    <string name="onboarding_perm_alarm">闹钟与提醒</string>
+    <string name="onboarding_perm_battery">电池优化</string>
+    <string name="onboarding_perm_missing">未开启，点此去设置</string>
+    <string name="onboarding_perm_recheck">重新检测</string>
+    <string name="onboarding_display_title">选择展示方式</string>
+    <string name="onboarding_display_subtitle">时间可以挂在悬浮窗或超级岛上，之后随时可改</string>
+    <string name="onboarding_display_window">悬浮窗</string>
+    <string name="onboarding_display_window_sum">可拖动、可锁定，支持胶囊 / 玻璃 / 点阵三种外观</string>
+    <string name="onboarding_display_island">超级岛</string>
+    <string name="onboarding_display_island_sum">离开应用后把时间挂到状态栏</string>
+    <string name="onboarding_display_both">两者都要</string>
+    <string name="onboarding_display_both_sum">悬浮窗常驻，离开应用时上岛</string>
+    <string name="onboarding_look_title">外观与光效</string>
+    <string name="onboarding_look_subtitle">先定个样式，细节可以之后慢慢调</string>
+    <string name="onboarding_finish_title">一切就绪</string>
+    <string name="onboarding_finish_subtitle">设置随时可以在「显示」和「外观与样式」里调整</string>
+    <string name="onboarding_next">下一步</string>
+    <string name="onboarding_done">开始使用</string>
 
     <!-- 语言 -->
     <string name="language_title">语言</string>

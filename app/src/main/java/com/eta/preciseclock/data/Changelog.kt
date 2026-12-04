@@ -31,6 +31,25 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.42", "2026-12-04", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首次启动引导：六步分步介绍应用，依次完成隐私同意、权限检查、展示方式与外观选择；关于页可随时重新查看",
+                "Onboarding tour on first launch: six steps covering privacy consent, permissions, display mode and appearance; replayable any time from the About page",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "引导内可直接选择悬浮窗 / 超级岛 / 两者并存，以及三种胶囊样式与外圈光效开关，选择即时生效",
+                "Choose between floating window, super island or both, and pick one of three capsule styles and the glow toggle right in the tour; the choice applies immediately",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "引导页支持左右滑动翻页，中间页淡入；按钮按下微缩、可用状态渐亮，结束时整体上浮淡出",
+                "The tour supports swipe navigation, middle pages fade in; buttons press down slightly and brighten when enabled, and the whole tour lifts and fades out at the end",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.41", "2026-12-04", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

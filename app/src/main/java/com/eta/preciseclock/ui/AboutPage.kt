@@ -263,6 +263,12 @@ fun AboutPage(
                     onClick = { showDonate = true }
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.about_onboarding_title),
+                    summary = stringResource(R.string.about_onboarding_summary),
+                    startAction = { LeadingIcon(AppIcons.bookmark) },
+                    onClick = { prefs.onboardingShown = false }
+                )
+                ArrowPreference(
                     title = stringResource(R.string.route_changelog),
                     summary = stringResource(R.string.about_changelog_summary),
                     startAction = { LeadingIcon(AppIcons.merge) },

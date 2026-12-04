@@ -349,6 +349,11 @@ class Prefs private constructor(ctx: Context) {
         get() = b("auto_check_update", true)
         set(v) = put("auto_check_update", v)
 
+    /** 首次启动引导是否已走完；只在本机记录，不随备份迁移（换机重新引导一次）。 */
+    var onboardingShown: Boolean
+        get() = b("onboarding_shown", false)
+        set(v) = put("onboarding_shown", v)
+
     fun resetAll() {
         cache.clear()
         sp.edit().clear().apply()
