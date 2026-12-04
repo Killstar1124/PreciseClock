@@ -3,14 +3,21 @@ package com.eta.preciseclock.ui
 // 悬浮窗的「外观与样式」二级页：样式、字号、字体、背景色、文字色集中在一处。
 // 之前这些散在「展示方式」「字体」「颜色」三个组里，改一个样式要来回翻两屏。
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.eta.preciseclock.R
@@ -20,6 +27,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 internal val BG_PRESETS = listOf(
     Color(0xCC1F1F1F),
@@ -50,6 +58,7 @@ fun OverlayAppearancePage(
     val ctx = LocalContext.current
     var showFontSheet by remember { mutableStateOf(false) }
     var fontSheetMessage by remember { mutableStateOf<FontResult?>(null) }
+    var showColorPicker by remember { mutableStateOf(false) }
     val tStyle = stringResource(R.string.group_style)
     val tFont = stringResource(R.string.group_font)
     val styleLabels = listOf(
@@ -83,6 +92,7 @@ fun OverlayAppearancePage(
         stringResource(R.string.weight_medium),
         stringResource(R.string.weight_bold)
     )
+    val tBorder = stringResource(R.string.border_flow_title)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupTitle(tStyle)
@@ -129,6 +139,66 @@ fun OverlayAppearancePage(
                     prefs.textColor = FG_PRESETS[it].toArgb()
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
+            )
+        }
+
+        groupTitle(tBorder)
+        groupCard {
+            SwitchPreference(
+                title = stringResource(R.string.border_flow_title),
+                summary = stringResource(R.string.border_flow_summary),
+                checked = prefs.borderFlowOn,
+                startAction = { LeadingIcon(AppIcons.palette) },
+                onCheckedChange = { on ->
+                    prefs.borderFlowOn = on
+                    if (prefs.overlayOn) OverlayController.apply(ctx)
+                }
+            )
+            val mixList = if (prefs.borderFlowMulti) prefs.borderFlowMix else emptyList()
+            val flowSummary = when {
+                prefs.borderFlowMulti -> stringResource(R.string.color_picker_mix_summary, mixList.size)
+                prefs.borderFlowColor == 0 -> stringResource(R.string.flow_color_auto)
+                else -> "#%06X".format(0xFFFFFF and prefs.borderFlowColor)
+            }
+            ArrowPreference(
+                title = stringResource(R.string.border_flow_color_title),
+                summary = flowSummary,
+                startAction = { LeadingIcon(AppIcons.paintBucket) },
+                endActions = {
+                    val swatch = when {
+                        prefs.borderFlowMulti && mixList.isNotEmpty() -> Modifier.background(
+                            Brush.linearGradient(mixList.take(6).map { Color(it) }), CircleShape
+                        )
+                        prefs.borderFlowColor == 0 -> Modifier.background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF00E5FF), Color(0xFF3B7DF5), Color(0xFF9D4EDD))
+                            ), CircleShape
+                        )
+                        else -> Modifier.background(Color(prefs.borderFlowColor), CircleShape)
+                    }
+                    Box(Modifier.size(22.dp).then(swatch))
+                },
+                onClick = { showColorPicker = true }
+            )
+            SliderPreference(
+                value = prefs.borderFlowSpeed,
+                onValueChange = { prefs.borderFlowSpeed = it },
+                title = stringResource(R.string.border_flow_speed_title),
+                summary = stringResource(R.string.border_flow_speed_summary),
+                valueText = "${prefs.borderFlowSpeed.toInt()}%",
+                startAction = { LeadingIcon(AppIcons.gauge) },
+                valueRange = 0f..100f,
+                steps = 100
+            )
+            SliderPreference(
+                value = prefs.borderFlowAnimSpeed,
+                onValueChange = { prefs.borderFlowAnimSpeed = it },
+                title = stringResource(R.string.border_flow_anim_title),
+                summary = stringResource(R.string.border_flow_anim_summary),
+                valueText = "${prefs.borderFlowAnimSpeed.toInt()}%",
+                startAction = { LeadingIcon(AppIcons.gauge) },
+                valueRange = 0f..100f,
+                steps = 100
             )
         }
 
@@ -186,6 +256,16 @@ fun OverlayAppearancePage(
         onDismiss = {
             showFontSheet = false
             fontSheetMessage = null
+        }
+    )
+
+    ColorPickerDialog(
+        show = showColorPicker,
+        prefs = prefs,
+        onDismiss = { showColorPicker = false },
+        onSaved = {
+            showColorPicker = false
+            if (prefs.overlayOn) OverlayController.apply(ctx)
         }
     )
 }

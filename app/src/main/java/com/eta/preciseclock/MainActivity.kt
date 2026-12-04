@@ -191,6 +191,15 @@ private fun MainActivity.showLastCrashIfAny() {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("crash", crash))
         }
+        .setNeutralButton(getString(R.string.about_log_send)) { _, _ ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, crash)
+            }
+            runCatching {
+                startActivity(Intent.createChooser(send, getString(R.string.about_log_title)))
+            }
+        }
         .setNegativeButton(getString(R.string.common_close), null)
         .show()
 }

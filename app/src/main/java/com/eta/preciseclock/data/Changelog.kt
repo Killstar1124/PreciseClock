@@ -31,6 +31,65 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.41", "2026-12-04", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗外圈动态流光边：沿胶囊圆角轮廓连续跑动的光带，支持单色与多色环绕渐变，可在「外观与样式」页开关",
+                "An animated light border that runs continuously along the capsule's rounded outline, supporting a single color or a multi-color sweeping gradient; toggle it on the Appearance page",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "外圈柔光晕：流光轮廓外贴边一圈同色高斯柔光，扩散范围由「光晕范围」滑杆控制，0 为只留描边无光晕",
+                "A soft halo hugs the outside of the light border in the same color with a Gaussian blur; the spread is controlled by the Halo range slider, and 0 leaves only the stroke",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "光效颜色取色器：单色取色与多色混色分段选择，自定义颜色可加入混色，混色随流光绕边渐变",
+                "A color picker for the light effect: single-color and multi-color mix modes, custom colors can be added to the mix, and the mix sweeps around the border with the flow",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "流光速度滑杆：调节亮点绕胶囊边缘跑动的快慢",
+                "A flow-speed slider that adjusts how fast the highlight travels around the capsule edge",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "崩溃记录弹窗新增「发送」按钮，可直接通过系统分享把崩溃栈发给他人",
+                "The crash dialog now has a Share button to hand the crash stack off through the system share sheet",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复流光与柔晕在圆角端部被窗口表面裁成平口的问题：窗口测量与布局纳入外圈预留边距，端处跟随圆弧不被裁切",
+                "Fixed the flow and halo being clipped into a flat edge at the rounded ends: window measurement and layout now reserve outer padding, so ends follow the arc instead of being cut off",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复柔晕在圆角角部堆出矩形直边雾、上下偏淡、端处堆厚与层叠台阶的问题：柔晕路径随本体圆角外扩，四周等厚",
+                "Fixed rectangular haze piled at the rounded corners, uneven top/bottom glow, thick ends and layered steps: the halo path expands with the body radius and stays even on all sides",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复光效开启时本体背景与流光层重复描边导致边框偏厚的问题：光效开启时本体不再单独描边，描边统一交给流光层",
+                "Fixed a doubled stroke (body background plus flow layer) making the border too thick: with the light effect on, the body no longer strokes separately, and the stroke is owned by the flow layer",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复取色器指示点位移、胶囊遮挡取色弹窗等交互问题",
+                "Fixed color-picker indicator offset and the capsule covering the picker dialog",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "柔晕改为在离屏位图上做软件高斯模糊后贴回硬件画布，绕开悬浮窗软件层合成的兼容问题；位图创建失败自动回退多层描边兜底，光效不消失",
+                "The halo is blurred in software on an offscreen bitmap and composited back to the hardware canvas, avoiding the overlay software-layer compatibility issue; if the bitmap cannot be created, a multi-stroke fallback keeps the glow visible",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "亮色光效按相对亮度自动压暗，避免在浅背景上过于抢眼；锁定或半透明胶囊时光效同步压暗",
+                "Bright colors are dimmed by relative luminance so they do not overpower a light background; the glow also dims together with a locked or semi-transparent capsule",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.40", "2026-12-03", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

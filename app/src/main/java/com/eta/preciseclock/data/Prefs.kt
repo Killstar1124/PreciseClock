@@ -256,6 +256,36 @@ class Prefs private constructor(ctx: Context) {
         get() = i("text_color", 0xFFFFFFFF.toInt())
         set(v) = put("text_color", v)
 
+    var borderFlowOn: Boolean
+        get() = b("border_flow_on", false)
+        set(v) = put("border_flow_on", v)
+
+    var borderFlowColor: Int
+        // 0 = 自动跟随强调色；否则取预设色
+        get() = i("border_flow_color", 0xFF00E5FF.toInt())
+        set(v) = put("border_flow_color", v)
+
+    /** 外圈辉光范围百分比 0~100；0 = 只留描边、无光晕。键名沿用 border_flow_speed 兼容备份。 */
+    var borderFlowSpeed: Float
+        get() = f("border_flow_speed", 60f)
+        set(v) = put("border_flow_speed", v.coerceIn(0f, 100f))
+
+    /** 绕边流光速度 0~100：越小越慢、越大越快。 */
+    var borderFlowAnimSpeed: Float
+        get() = f("border_flow_anim_speed", 50f)
+        set(v) = put("border_flow_anim_speed", v.coerceIn(0f, 100f))
+
+    /** true = 混色（绕边渐变由 [borderFlowMix] 多色组成）；false = 单色 [borderFlowColor] */
+    var borderFlowMulti: Boolean
+        get() = b("border_flow_multi", false)
+        set(v) = put("border_flow_multi", v)
+
+    /** 混色模式下参与绕边渐变的颜色（ARGB）；空列表回落单色。 */
+    var borderFlowMix: List<Int>
+        get() = s("border_flow_mix", DEFAULT_FLOW_MIX.joinToString(",")).split(",")
+            .mapNotNull { it.trim().toIntOrNull() }
+        set(v) = put("border_flow_mix", v.joinToString(","))
+
     var format: String
         get() = s("time_format", "HH:mm:ss.SSS")
         set(v) = put("time_format", v)
@@ -373,6 +403,12 @@ class Prefs private constructor(ctx: Context) {
         "clock_weight" to clockWeight,
         "bg_color" to bgColor,
         "text_color" to textColor,
+        "border_flow_on" to borderFlowOn,
+        "border_flow_color" to borderFlowColor,
+        "border_flow_speed" to borderFlowSpeed,
+        "border_flow_anim_speed" to borderFlowAnimSpeed,
+        "border_flow_multi" to borderFlowMulti,
+        "border_flow_mix" to borderFlowMix.joinToString(","),
         "time_format" to format,
         "show_source" to showSourceName,
         "show_rtt" to showRtt,
@@ -438,6 +474,18 @@ class Prefs private constructor(ctx: Context) {
         map["clock_weight"]?.let { clockWeight = it.toString() }
         (map["bg_color"] as? Number)?.let { bgColor = it.toInt() }
         (map["text_color"] as? Number)?.let { textColor = it.toInt() }
+        (map["border_flow_on"] as? Boolean)?.let { borderFlowOn = it }
+        (map["border_flow_color"] as? Number)?.let { borderFlowColor = it.toInt() }
+        (map["border_flow_speed"] as? Number)?.let { raw ->
+            // 老测试包存的是 0.5~2.0 倍率，换算成 0~100 百分比；新值直接钳到 0~100
+            borderFlowSpeed = if (raw.toFloat() <= 2f) (raw.toFloat() / 2f * 100f) else raw.toFloat()
+        }
+        (map["border_flow_anim_speed"] as? Number)?.let { borderFlowAnimSpeed = it.toFloat() }
+        (map["border_flow_multi"] as? Boolean)?.let { borderFlowMulti = it }
+        (map["border_flow_mix"] as? String)?.let { raw ->
+            val parsed = raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+            if (parsed.isNotEmpty()) borderFlowMix = parsed
+        }
         map["time_format"]?.let { format = it.toString() }
         (map["show_source"] as? Boolean)?.let { showSourceName = it }
         (map["show_rtt"] as? Boolean)?.let { showRtt = it }
@@ -523,6 +571,12 @@ class Prefs private constructor(ctx: Context) {
     companion object {
         /** 备份格式版本：2 起带 schema 字段 */
         const val SCHEMA = 2
+
+        /** 混色默认五色：青、蓝、紫、粉、黄。 */
+        val DEFAULT_FLOW_MIX = listOf(
+            0xFF00E5FF.toInt(), 0xFF3B7DF5.toInt(), 0xFF9D4EDD.toInt(),
+            0xFFFF5E9C.toInt(), 0xFFFFD60A.toInt()
+        )
 
         @Volatile
         private var instance: Prefs? = null

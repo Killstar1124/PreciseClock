@@ -21,6 +21,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.eta.preciseclock.MainActivity
@@ -97,11 +98,15 @@ class OverlayService : Service() {
         return uiCtx!!
     }
 
-    private var root: LinearLayout? = null
+    private var root: View? = null
+    /** 内容层：文字 / 点阵 / 关闭按钮所在的横向布局，背景与内边距都挂在它上面 */
+    private var content: LinearLayout? = null
     private var dotView: DotClockView? = null
     private var timeText: TextView? = null
     private var subText: TextView? = null
     private var closeBtn: TextView? = null
+    /** 边缘流光描边层，叠在内容之上、不消费触摸事件 */
+    private var borderFlow: BorderFlowView? = null
     private var params: WindowManager.LayoutParams? = null
     /** 透明穿透样式专用：胶囊本身点不中，所以单独挂一个可点的 ✕ 小窗 */
     private var closeHandle: TextView? = null
@@ -200,6 +205,7 @@ class OverlayService : Service() {
             runCatching { wm.removeView(v) }
         }
         root = null
+        content = null
         closeHandle = null
         closeParams = null
         closeAdded = false
@@ -207,6 +213,8 @@ class OverlayService : Service() {
         timeText = null
         subText = null
         dotView = null
+        borderFlow?.stopAnimation()
+        borderFlow = null
     }
 
     // ---------------- 悬浮窗 ----------------
@@ -296,7 +304,7 @@ class OverlayService : Service() {
             closeAll()
         }
 
-        val container = LinearLayout(this).apply {
+        val inner = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
@@ -306,20 +314,41 @@ class OverlayService : Service() {
         }
         dotView = dot
 
-        container.addView(column)
-        container.addView(dot)
-        container.addView(close)
-        container.setOnTouchListener { _, ev -> onTouch(ev) }
+        inner.addView(column)
+        inner.addView(dot)
+        inner.addView(close)
+        inner.setOnTouchListener { _, ev -> onTouch(ev) }
+
+        // 流光/辉光层作为兄弟视图铺满外层；构造/挂载失败时退回到只有内容层的布局，
+        // 不能让这层新代码把整个悬浮窗窗口一起拖崩。初始边距为 0，applyStyle 按光效
+        // 开关与范围动态预留，关闭光效时胶囊保持紧凑。
+        val flow = runCatching {
+            BorderFlowView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+        }.getOrNull()
+        borderFlow = flow
+
+        // 外层 FrameLayout：内容层负责背景与内边距，辉光/轮廓层作为兄弟视图铺满外层。
+        // 尺寸由内容层决定：普通 FrameLayout 里 MATCH_PARENT 的子视图会按父级
+        // AT_MOST 规格撑到整屏，把 wrap 内容的胶囊撑成近全屏大卡片，故用 ContentSizedFrame。
+        val frame = ContentSizedFrame(this, 0)
+        frame.addView(inner)
+        if (flow != null) frame.addView(flow)
+        content = inner
+        root = frame
 
         timeText = mainText
         subText = sub
         closeBtn = close
-        root = container
 
         val p = initialParams()
         params = p
         try {
-            wm.addView(container, p)
+            wm.addView(frame, p)
         } catch (e: Exception) {
             prefs.overlayOn = false
             stopSelf()
@@ -331,10 +360,25 @@ class OverlayService : Service() {
     }
 
     private fun applyStyle() {
-        val container = root ?: return
+        val container = content ?: return
         val p = params ?: return
         val dp = resources.displayMetrics.density
         val style = prefs.overlayStyle
+
+        // 描边颜色：开了外圈光效就用所选光效色描边（主体底色不动）；
+        // 否则维持原来的解锁橙金边 / 锁定淡白边。
+        val flowOn = prefs.borderFlowOn
+        val resolvedFlowColor = resolveFlowColor()
+        val strokeColor = when {
+            flowOn -> withAlpha(resolvedFlowColor, if (prefs.lockPosition) 0.5f else 0.85f)
+            !prefs.lockPosition -> Color.argb(200, 255, 190, 60)
+            style == "pill" -> Color.argb(46, 255, 255, 255)
+            style == "dot" -> Color.argb(40, 255, 255, 255)
+            else -> Color.argb(28, 255, 255, 255)
+        }
+        // 开了光效时，描边统一交给流光层（主边 + 柔晕），本体背景不再重复描边，避免贴边三道叠加显厚；
+        // 关了光效才由本体背景自己描一圈淡边。
+        val strokeW = if (flowOn) 0 else (1 * dp).toInt()
 
         when (style) {
             "pill" -> {
@@ -345,11 +389,7 @@ class OverlayService : Service() {
                 container.background = GradientDrawable().apply {
                     cornerRadius = 22 * dp
                     setColor(prefs.bgColor)
-                    setStroke(
-                        (1 * dp).toInt(),
-                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
-                        else Color.argb(46, 255, 255, 255)
-                    )
+                    setStroke(strokeW, strokeColor)
                 }
                 timeText?.visibility = android.view.View.VISIBLE
                 dotView?.visibility = android.view.View.GONE
@@ -362,11 +402,7 @@ class OverlayService : Service() {
                 container.background = GradientDrawable().apply {
                     cornerRadius = 18 * dp
                     setColor(prefs.bgColor)
-                    setStroke(
-                        (1 * dp).toInt(),
-                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
-                        else Color.argb(40, 255, 255, 255)
-                    )
+                    setStroke(strokeW, strokeColor)
                 }
                 timeText?.visibility = android.view.View.GONE
                 dotView?.apply {
@@ -389,11 +425,7 @@ class OverlayService : Service() {
                     intArrayOf(lighten(prefs.bgColor, 0.14f), prefs.bgColor)
                 ).apply {
                     cornerRadius = 20 * dp
-                    setStroke(
-                        (1 * dp).toInt(),
-                        if (!prefs.lockPosition) Color.argb(200, 255, 190, 60)
-                        else Color.argb(28, 255, 255, 255)
-                    )
+                    setStroke(strokeW, strokeColor)
                 }
                 timeText?.visibility = android.view.View.VISIBLE
                 dotView?.visibility = android.view.View.GONE
@@ -418,10 +450,41 @@ class OverlayService : Service() {
         // 所以另挂一个小圆点窗口专门负责「关掉悬浮窗」。
         syncCloseHandle(style)
 
+        // 辉光层是叠加在内容上的纯绘制视图；它自身抛异常不能拖垮主胶囊和窗口，
+        // 单独兜住，失败时退回到无辉光的常态。边距随开关/范围动态预留。
+        runCatching {
+            val flow = borderFlow ?: return@runCatching
+            flow.apply {
+                visibility = if (flowOn) View.VISIBLE else View.GONE
+                flowColor = resolvedFlowColor
+                mixColors = if (prefs.borderFlowMulti) prefs.borderFlowMix else emptyList()
+                flowRange = prefs.borderFlowSpeed
+                animSpeed = prefs.borderFlowAnimSpeed
+                stateAlpha = if (prefs.lockPosition) 0.6f else 1f
+                cornerRadiusPx = when (style) {
+                    "pill" -> 22 * dp
+                    "dot" -> 18 * dp
+                    else -> 20 * dp
+                }
+                val pad = if (flowOn) requiredPadPx() else 0
+                insetPx = pad
+                (root as? ContentSizedFrame)?.setPad(pad)
+                refreshGeometry()
+            }
+            if (flowOn) flow.startAnimation() else flow.stopAnimation()
+            // 边距/尺寸刚调整过，等下一帧布局完成后再对准 ✕，避免停在旧坐标上
+            root?.post { placeCloseHandle() }
+        }
+
         p.flags = windowFlags()
-        try {
-            wm.updateViewLayout(container, p)
-        } catch (_: Exception) {
+        // 挂到 WindowManager 的是外层 frame（root），布局参数必须更新它；
+        // 之前重构后误把内层内容视图 container 传进去，窗口位置/尺寸刷新不生效。
+        val mounted = root
+        if (mounted != null) {
+            try {
+                wm.updateViewLayout(mounted, p)
+            } catch (_: Exception) {
+            }
         }
 
         updateContent()
@@ -439,6 +502,18 @@ class OverlayService : Service() {
         val b = (Color.blue(color) + (255 - Color.blue(color)) * ratio).toInt()
         return Color.argb(Color.alpha(color), r, g, b)
     }
+
+    /** 解析光效颜色：0 = 自动跟随应用强调色，否则用预设色。 */
+    private fun resolveFlowColor(): Int =
+        if (prefs.borderFlowColor == 0) accentColor() else prefs.borderFlowColor
+
+    /** 读取主题强调色（colorAccent），读不到回落蓝色。 */
+    private fun accentColor(): Int = runCatching {
+        val ta = obtainStyledAttributes(intArrayOf(android.R.attr.colorAccent))
+        val c = ta.getColor(0, 0xFF3B7DF5.toInt())
+        ta.recycle()
+        c
+    }.getOrDefault(0xFF3B7DF5.toInt())
 
     /**
      * 「透明穿透」样式的关闭按钮。
@@ -660,15 +735,17 @@ class OverlayService : Service() {
     /** 主胶囊挪了，跟着 ✕ 一起挪 */
     private fun syncCloseHandlePosition() = placeCloseHandle()
 
-    /** 把窗口坐标限制在屏幕可视范围内，避免整颗胶囊被拖出屏幕后回不来。 */
+    /** 把窗口坐标限制在屏幕可视范围内，避免整颗胶囊被拖出屏幕后回不来。
+     *  辉光边距 pad 内允许探到屏幕外：胶囊本体贴边时，外圈光晕自然延伸到屏外被裁掉。 */
     private fun clampPosition(p: WindowManager.LayoutParams, v: View) {
         val vw = v.width
         val vh = v.height
         if (vw <= 0 || vh <= 0) return
+        val pad = (root as? ContentSizedFrame)?.padPx ?: 0
         val sw = resources.displayMetrics.widthPixels
         val sh = resources.displayMetrics.heightPixels
-        p.x = p.x.coerceIn(0, (sw - vw).coerceAtLeast(0))
-        p.y = p.y.coerceIn(0, (sh - vh).coerceAtLeast(0))
+        p.x = p.x.coerceIn(-pad, (sw - vw + pad).coerceAtLeast(0))
+        p.y = p.y.coerceIn(-pad, (sh - vh + pad).coerceAtLeast(0))
     }
 
     private fun openApp() {
@@ -796,5 +873,57 @@ object OverlayController {
         OverlayService.detachNow()
         OverlayService.stop(ctx)
         IslandService.stop(ctx)
+    }
+}
+
+/**
+ * 尺寸由内容层（第一个子视图）决定，并在四周预留 [padPx] 边距：窗口表面把这圈边距也算进去，
+ * 流光/辉光层在边距内绘制，不会被窗口表面在端部裁出平口。普通 FrameLayout 在 wrap 内容模式下，
+ * MATCH_PARENT 子视图会按父级 AT_MOST 规格量到整屏，反过来把窗口撑成近全屏大卡片；
+ * 这里先量内容层定尺寸，再按内容 + 边距测量两层。
+ */
+private class ContentSizedFrame(ctx: Context, var padPx: Int) : FrameLayout(ctx) {
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+    }
+
+    fun setPad(px: Int) {
+        val p = px.coerceAtLeast(0)
+        if (p == padPx) return
+        padPx = p
+        requestLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val content = getChildAt(0)
+        if (content == null) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
+        measureChild(content, widthMeasureSpec, heightMeasureSpec)
+        val cw = content.measuredWidth
+        val ch = content.measuredHeight
+        val pad = padPx
+        setMeasuredDimension(cw + 2 * pad, ch + 2 * pad)
+
+        val flow = getChildAt(1)
+        if (flow != null) {
+            flow.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(cw + 2 * pad, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(ch + 2 * pad, android.view.View.MeasureSpec.EXACTLY)
+            )
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val content = getChildAt(0) ?: return
+        val cw = content.measuredWidth
+        val ch = content.measuredHeight
+        val pad = padPx
+        content.layout(pad, pad, pad + cw, pad + ch)
+        val flow = getChildAt(1) ?: return
+        flow.layout(0, 0, cw + 2 * pad, ch + 2 * pad)
     }
 }
