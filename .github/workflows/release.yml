@@ -90,12 +90,25 @@ jobs:
           cp "$SRC" "$DEST"
           echo "path=$DEST" >> "$GITHUB_OUTPUT"
 
+      # Release 正文只放最近一版的更新日志：整份 CHANGELOG 很长，全贴进去下载链接要滑很久。
+      # 这里按二级标题切段，只保留第一个版本块，历史条目仍可在仓库 CHANGELOG.md 里查看。
+      - name: Prepare release notes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          sections = text.split("\n## ")
+          latest = sections[1] if len(sections) > 1 else text
+          latest = latest.split("\n## ", 1)[0]
+          Path("release-notes.md").write_text("## " + latest.strip() + "\n", encoding="utf-8")
+          PY
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           name: "精准时间 ${{ github.ref_name }}"
           files: ${{ steps.apk.outputs.path }}
-          body_path: CHANGELOG.md
+          body_path: release-notes.md
           fail_on_unmatched_files: true
 
       # 版本号只有 build.gradle.kts 是唯一事实来源；version.json 每次手工同步总会漏，
