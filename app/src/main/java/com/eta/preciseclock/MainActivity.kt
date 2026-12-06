@@ -64,7 +64,6 @@ import com.eta.preciseclock.ui.BackupPage
 import com.eta.preciseclock.ui.CreditsPage
 import com.eta.preciseclock.ui.FontResult
 import com.eta.preciseclock.ui.CustomSourcePage
-import com.eta.preciseclock.ui.DonatePage
 import com.eta.preciseclock.ui.EventPage
 import com.eta.preciseclock.ui.FabPage
 import com.eta.preciseclock.ui.LiquidGlassBottomBar
@@ -236,7 +235,6 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Credits(R.string.route_credits),
     Changelog(R.string.route_changelog),
     Privacy(R.string.route_privacy),
-    Donate(R.string.donate_title),
 }
 
 // 顺序与 MainNav 一致；平级页仅由 Pager 协调，不进入返回栈。
@@ -445,14 +443,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     onOpenChangelog = { open(AppRoute.Changelog) },
                                     onOpenPrivacy = { open(AppRoute.Privacy) },
                                     onOpenCredits = { open(AppRoute.Credits) },
-                                    onOpenDonate = { open(AppRoute.Donate) },
                                     onNewRelease = { knownRelease = it; dialogRelease = it },
                                     pendingRelease = knownRelease,
-                                    contentPadding = pagePadding,
-                                    scrollBehavior = entryScrollBehavior
-                                )
-                                AppRoute.Donate -> DonatePage(
-                                    onBack = pop,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )

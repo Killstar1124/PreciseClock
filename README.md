@@ -124,7 +124,7 @@ app/src/main/java/com/eta/preciseclock/
     ├── FabPage.kt           # 启动浮钮外观、图标材质与位置
     ├── SettingsPage.kt      # 主题、底栏、语言、缩放与数据
     ├── AboutPage.kt         # 项目、支持与反馈、版本信息
-    ├── DonatePage.kt        # 赞赏页：赞赏码与自愿赞助说明
+    ├── DonateDialog.kt      # 赞赏弹窗：赞赏码与自愿赞助说明
     ├── EventPage.kt / TimeSourcePage.kt / CustomSourcePage.kt / CreditsPage.kt
     ├── OnboardingPage.kt     # 首次启动引导
     ├── GlassLaunchButton.kt  # 首页玻璃浮钮组件

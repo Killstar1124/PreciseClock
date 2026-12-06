@@ -73,7 +73,6 @@ fun AboutPage(
     onOpenCredits: () -> Unit,
     onOpenChangelog: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onOpenDonate: () -> Unit,
     onNewRelease: (com.eta.preciseclock.data.Updater.Release) -> Unit,
     pendingRelease: com.eta.preciseclock.data.Updater.Release?,
     contentPadding: PaddingValues,
@@ -89,6 +88,7 @@ fun AboutPage(
     // 这里必须每次组合实时读取，不能 remember 冻结——否则首帧取到 0，Hero 会被钉在最顶、压住大标题。
     val heroTop = contentPadding.calculateTopPadding()
     var heroHeight by remember { mutableStateOf(180.dp) }
+    var showDonate by remember { mutableStateOf(false) }
     var showLogDialog by remember { mutableStateOf(false) }
     val developerTitle = stringResource(R.string.about_developer)
     val projectTitle = stringResource(R.string.about_project)
@@ -276,7 +276,7 @@ fun AboutPage(
                     title = stringResource(R.string.donate_title),
                     summary = stringResource(R.string.donate_summary),
                     startAction = { LeadingIcon(AppIcons.heart) },
-                    onClick = onOpenDonate
+                    onClick = { showDonate = true }
                 )
                 ArrowPreference(
                     title = stringResource(R.string.about_onboarding_title),
@@ -327,6 +327,7 @@ fun AboutPage(
             }
         }
 
+        DonateDialog(show = showDonate, onDismiss = { showDonate = false })
         LogDialog(show = showLogDialog, onDismiss = { showLogDialog = false })
     }
 }
