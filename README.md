@@ -49,14 +49,6 @@
 | --- | --- | --- |
 | <img src="docs/screenshots/display_page.png" width="230" /> | <img src="docs/screenshots/fab_page.png" width="230" /> | <img src="docs/screenshots/island_page.png" width="230" /> |
 
-| 外观与样式 | 透明穿透胶囊 | 深色玻璃胶囊 |
-| --- | --- | --- |
-| <img src="docs/screenshots/overlay_page.png" width="230" /> | <img src="docs/screenshots/overlay_pill.png" width="230" /> | <img src="docs/screenshots/overlay_glass.png" width="230" /> |
-
-| 点阵数字 |  |  |
-| --- | --- | --- |
-| <img src="docs/screenshots/overlay_dot.png" width="230" /> |  |  |
-
 ## 技术栈
 
 - **Kotlin + Jetpack Compose**，图标以 Miuix 可变符号为主，少量 Material Icons Rounded（`compose.materialIconsExtended`）
