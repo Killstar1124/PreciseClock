@@ -31,6 +31,20 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.53", "2026-12-06", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "「支持作者」入口改为赞赏弹窗：标题「给开发者回回血(｡•ω•｡)」、说明「感谢您的支持」，居中展示裁剪后的赞赏码，底部「好的」关闭",
+                "The support entry now opens an appreciate dialog: a heading, a thank-you note, a centered cropped appreciate code, and an OK button to close",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Removed,
+                "移除旧的微信 / 支付宝本地生成二维码卡片，以及只用于编码的 ZXing 依赖",
+                "Drop the old locally generated WeChat/Alipay QR cards and the ZXing dependency used only for encoding",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.52", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

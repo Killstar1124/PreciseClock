@@ -41,6 +41,7 @@ fun DonateDialog(show: Boolean, onDismiss: () -> Unit) {
             Column(
                 Modifier
                     .weight(1f, fill = false)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -50,7 +51,7 @@ fun DonateDialog(show: Boolean, onDismiss: () -> Unit) {
                     contentDescription = stringResource(R.string.donate_title),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .width(190.dp)
+                        .width(194.dp)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(12.dp))
                 )
