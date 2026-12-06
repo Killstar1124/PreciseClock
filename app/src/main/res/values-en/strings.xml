@@ -317,6 +317,11 @@
     <string name="appearance_bg_summary">Shared by all styles: capsule color and opacity</string>
     <string name="appearance_fg_title">Text Color</string>
     <string name="appearance_fg_summary">Color of the time text and dots</string>
+    <string name="appearance_millis_title">Millis Color</string>
+    <string name="appearance_millis_summary">Color of the millisecond part after the dot</string>
+    <string name="appearance_sub_title">Sub-line Color</string>
+    <string name="appearance_sub_summary">Source and delay text; follows text color by default</string>
+    <string name="color_follow">Follow text color</string>
     <string name="appearance_size_title">Text Size</string>
     <string name="appearance_size_summary">Window only; island layout is decided by the system</string>
     <string name="appearance_font_title">Font</string>

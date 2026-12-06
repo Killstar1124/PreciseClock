@@ -316,6 +316,11 @@
     <string name="appearance_bg_summary">三种样式共用：胶囊底色与透明度</string>
     <string name="appearance_fg_title">文字颜色</string>
     <string name="appearance_fg_summary">时间文字与点阵点的颜色</string>
+    <string name="appearance_millis_title">毫秒颜色</string>
+    <string name="appearance_millis_summary">小数点后毫秒段单独着色</string>
+    <string name="appearance_sub_title">副行颜色</string>
+    <string name="appearance_sub_summary">时间源与延迟小字；默认跟随文字颜色</string>
+    <string name="color_follow">跟随文字颜色</string>
     <string name="appearance_size_title">文字大小</string>
     <string name="appearance_size_summary">只影响悬浮窗，超级岛的排版由系统决定</string>
     <string name="appearance_font_title">字体类型</string>

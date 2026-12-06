@@ -31,6 +31,15 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.54", "2026-12-06", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗外观新增「毫秒颜色」与「副行颜色」两项独立配色：小数点后的毫秒段可单独着色，默认蓝色高亮；时间源与延迟小字可单独设色，默认跟随文字颜色并降透明度",
+                "The overlay appearance adds separate Millis Color and Sub-line Color options: the millisecond part after the dot can be tinted on its own, blue by default; the source and delay text can be colored independently, following the text color with reduced opacity by default",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.53", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Changed,

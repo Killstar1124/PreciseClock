@@ -140,6 +140,33 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.appearance_millis_title),
+                summary = stringResource(R.string.appearance_millis_summary),
+                startAction = { LeadingIcon(AppIcons.type) },
+                items = fgLabels,
+                selectedIndex = FG_PRESETS.indexOfFirst { it.toArgb() == prefs.millisColor }
+                    .coerceAtLeast(0),
+                onSelectedIndexChange = {
+                    prefs.millisColor = FG_PRESETS[it].toArgb()
+                    if (prefs.overlayOn) OverlayController.apply(ctx)
+                }
+            )
+            val subLabels = listOf(stringResource(R.string.color_follow)) + fgLabels
+            val subPresets = listOf(0) + FG_PRESETS.map { it.toArgb() }
+            OverlayDropdownPreference(
+                title = stringResource(R.string.appearance_sub_title),
+                summary = stringResource(R.string.appearance_sub_summary),
+                startAction = { LeadingIcon(AppIcons.type) },
+                items = subLabels,
+                selectedIndex = if (prefs.subColor == 0) 0 else
+                    (FG_PRESETS.indexOfFirst { it.toArgb() == prefs.subColor }
+                        .takeIf { it >= 0 }?.plus(1) ?: 0),
+                onSelectedIndexChange = {
+                    prefs.subColor = subPresets[it]
+                    if (prefs.overlayOn) OverlayController.apply(ctx)
+                }
+            )
         }
 
         groupTitle(tBorder)

@@ -33,6 +33,13 @@ class DotClockView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** 毫秒段颜色；0 = 跟随 [dotColor]（再降不透明度）。 */
+    var msColor: Int = 0
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private companion object {
@@ -91,9 +98,19 @@ class DotClockView @JvmOverloads constructor(
         var x = (width - totalCols * pitch) / 2f + pitch / 2f
         val y0 = (height - 7 * pitch) / 2f + pitch / 2f
 
-        x = drawRun(canvas, main, x, y0, pitch, baseRadius, 1f, 1f)
+        x = drawRun(canvas, main, x, y0, pitch, baseRadius, 1f, 1f, dotColor)
         if (ms.isNotEmpty()) {
-            drawRun(canvas, ".$ms", x, y0 + pitch * 1.4f, pitch, baseRadius * MS_SCALE, MS_SCALE, 0.5f)
+            // 小数点跟着主时间色，只有点后的毫秒数字吃 msColor
+            val y = y0 + pitch * 1.4f
+            x = drawRun(
+                canvas, ".", x, y, pitch,
+                baseRadius * MS_SCALE, MS_SCALE, 0.5f, dotColor
+            )
+            drawRun(
+                canvas, ms, x, y, pitch,
+                baseRadius * MS_SCALE, MS_SCALE, 0.5f,
+                if (msColor != 0) msColor else dotColor
+            )
         }
     }
 
@@ -105,14 +122,15 @@ class DotClockView @JvmOverloads constructor(
         pitch: Float,
         radius: Float,
         scale: Float,
-        alpha: Float
+        alpha: Float,
+        runColor: Int
     ): Float {
         var x = startX
         s.forEach { ch ->
             val rows = glyphs[ch]
             if (rows != null) {
-                paint.color = dotColor
-                paint.alpha = (Color.alpha(dotColor) * alpha).toInt()
+                paint.color = runColor
+                paint.alpha = (Color.alpha(runColor) * alpha).toInt()
                 if (ch == ':' || ch == '.') {
                     rows.forEachIndexed { r, line ->
                         if (line.contains('1')) {

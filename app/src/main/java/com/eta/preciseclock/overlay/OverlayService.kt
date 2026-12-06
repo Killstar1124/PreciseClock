@@ -10,6 +10,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
+import android.text.style.ForegroundColorSpan
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -431,6 +434,7 @@ class OverlayService : Service() {
                 dotView?.apply {
                     visibility = android.view.View.VISIBLE
                     dotColor = prefs.textColor
+                    msColor = prefs.millisColor
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         (prefs.fontSize * 3.2f * dp).toInt()
@@ -464,7 +468,7 @@ class OverlayService : Service() {
         }
         subText?.apply {
             textSize = (prefs.fontSize * 0.45f).coerceAtLeast(9f)
-            setTextColor(withAlpha(prefs.textColor, 0.75f))
+            setTextColor(if (prefs.subColor == 0) withAlpha(prefs.textColor, 0.75f) else prefs.subColor)
             visibility = if (style != "dot" && (prefs.showSourceName || prefs.showRtt))
                 android.view.View.VISIBLE else android.view.View.GONE
         }
@@ -516,6 +520,22 @@ class OverlayService : Service() {
     private fun withAlpha(color: Int, ratio: Float): Int {
         val a = (Color.alpha(color) * ratio).toInt().coerceIn(0, 255)
         return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    /**
+     * 主时间分段着色：只给小数点之后的毫秒数字上色，小数点本身仍是文字颜色。
+     * 倒计时串不含小数点，整段保持主色；点后不是数字（异常格式）时也不拆段。
+     */
+    private fun styledMainText(raw: String): CharSequence {
+        val dot = raw.lastIndexOf('.')
+        if (dot < 0 || dot == raw.lastIndex) return raw
+        if (!raw[dot + 1].isDigit()) return raw
+        val span = SpannableString(raw)
+        span.setSpan(
+            ForegroundColorSpan(prefs.millisColor),
+            dot + 1, raw.length, SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return span
     }
 
     /** 朝白色提亮一点，用于玻璃卡片顶部高光；保留原透明度。 */
@@ -643,7 +663,7 @@ class OverlayService : Service() {
         } else {
             TimeFmt.format(Clock.now, prefs.format)
         }
-        timeText?.text = mainText
+        timeText?.text = styledMainText(mainText)
         dotView?.text = mainText
 
         val subTextLine = if (activeEvent != null) {

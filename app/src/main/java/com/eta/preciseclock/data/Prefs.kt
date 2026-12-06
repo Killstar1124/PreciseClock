@@ -299,6 +299,16 @@ class Prefs private constructor(ctx: Context) {
         get() = i("text_color", 0xFFFFFFFF.toInt())
         set(v) = put("text_color", v)
 
+    /** 毫秒段（小数点后三位）单独着色；默认蓝色高亮。 */
+    var millisColor: Int
+        get() = i("millis_color", 0xFF3B7DF5.toInt())
+        set(v) = put("millis_color", v)
+
+    /** 副行（时间源 / 延迟小字）颜色；0 = 自动跟随文字颜色并降透明度。 */
+    var subColor: Int
+        get() = i("sub_color", 0)
+        set(v) = put("sub_color", v)
+
     var borderFlowOn: Boolean
         get() = b("border_flow_on", false)
         set(v) = put("border_flow_on", v)
@@ -459,6 +469,8 @@ class Prefs private constructor(ctx: Context) {
         "clock_weight" to clockWeight,
         "bg_color" to bgColor,
         "text_color" to textColor,
+        "millis_color" to millisColor,
+        "sub_color" to subColor,
         "border_flow_on" to borderFlowOn,
         "border_flow_color" to borderFlowColor,
         "border_flow_speed" to borderFlowSpeed,
@@ -538,6 +550,8 @@ class Prefs private constructor(ctx: Context) {
         map["clock_weight"]?.let { clockWeight = it.toString() }
         (map["bg_color"] as? Number)?.let { bgColor = it.toInt() }
         (map["text_color"] as? Number)?.let { textColor = it.toInt() }
+        (map["millis_color"] as? Number)?.let { millisColor = it.toInt() }
+        (map["sub_color"] as? Number)?.let { subColor = it.toInt() }
         (map["border_flow_on"] as? Boolean)?.let { borderFlowOn = it }
         (map["border_flow_color"] as? Number)?.let { borderFlowColor = it.toInt() }
         (map["border_flow_speed"] as? Number)?.let { raw ->
