@@ -513,6 +513,8 @@
     <string name="onboarding_display_island_sum">离开应用后把时间挂到状态栏</string>
     <string name="onboarding_display_both">两者都要</string>
     <string name="onboarding_display_both_sum">悬浮窗常驻，离开应用时上岛</string>
+    <string name="onboarding_fab_title">首页启动浮钮</string>
+    <string name="onboarding_fab_summary">让首页右下角出现一颗玻璃钮：点一下开窗并退出应用，再点关闭；不想要可以随时在这一项关掉</string>
     <string name="onboarding_look_title">外观与光效</string>
     <string name="onboarding_look_subtitle">先定个样式，细节可以之后慢慢调</string>
     <string name="onboarding_finish_title">一切就绪</string>

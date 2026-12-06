@@ -31,6 +31,15 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.52", "2026-12-06", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首次启动引导的「选择展示方式」页新增「首页启动浮钮」开关：引导里即可决定是否保留首页右下角的玻璃启动钮，默认开启；该开关与悬浮窗 / 超级岛 / 两者都要三个互斥选项互不干扰",
+                "The display-mode step of the first-launch tour adds a Home-page launch button switch: decide right in the tour whether to keep the glass button at the bottom right, on by default; it works independently of the floating window / super island / both choices",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.51", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Improved,

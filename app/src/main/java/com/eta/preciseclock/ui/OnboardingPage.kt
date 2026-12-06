@@ -716,6 +716,19 @@ private fun DisplayPanel(prefs: Prefs) {
             selected = current == 2,
             onClick = { select(2) }
         )
+        // 浮钮不是展示方式，而是首页的开关入口，所以单独一行，与上面三选一互不干扰
+        Card(modifier = Modifier.fillMaxWidth()) {
+            BasicComponent(
+                title = stringResource(R.string.onboarding_fab_title),
+                summary = stringResource(R.string.onboarding_fab_summary),
+                endActions = {
+                    Switch(
+                        checked = prefs.fabEnabled,
+                        onCheckedChange = { prefs.fabEnabled = it }
+                    )
+                }
+            )
+        }
     }
 }
 

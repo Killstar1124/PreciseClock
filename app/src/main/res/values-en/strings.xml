@@ -514,6 +514,8 @@
     <string name="onboarding_display_island_sum">Pins the time to the status bar once you leave the app</string>
     <string name="onboarding_display_both">Both</string>
     <string name="onboarding_display_both_sum">Window stays on screen and moves to the island when you leave</string>
+    <string name="onboarding_fab_title">Home-page launch button</string>
+    <string name="onboarding_fab_summary">Puts a glass button at the bottom right: tap to open the window and leave the app, tap again to close; switch it off here any time</string>
     <string name="onboarding_look_title">Appearance and glow</string>
     <string name="onboarding_look_subtitle">Pick a style now; fine-tune the details later</string>
     <string name="onboarding_finish_title">All set</string>
