@@ -138,8 +138,6 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     // 原生上岛：直接构 build miui.focus.param，跳过 HyperIsland 的代理转发
     implementation("io.github.d4viddf:hyperisland_kit:0.4.5")
-    // 捐赠收款码：由现有微信/支付宝链接在本地编码生成二维码（纯 Java 核心包）
-    implementation("com.google.zxing:core:3.5.4")
 
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)

@@ -114,14 +114,11 @@
     <!-- 输入弹窗 -->
     <string name="input_invalid">内容格式不正确</string>
 
-    <!-- 捐赠弹窗 -->
+    <!-- 赞赏页 -->
     <string name="donate_title">支持作者</string>
-    <string name="donate_summary">欢迎通过微信或支付宝支持作者</string>
-    <string name="donate_wechat">微信支付</string>
-    <string name="donate_alipay">支付宝</string>
-    <string name="donate_copied">链接已复制，请手动打开</string>
-    <string name="donate_scan">扫码支付</string>
-    <string name="donate_open_link">打开链接</string>
+    <string name="donate_heading">给开发者回回血(｡•ω•｡)</string>
+    <string name="donate_summary">自愿赞助，本app不强制收费</string>
+    <string name="donate_done">好的</string>
 
     <!-- 关于页 -->
     <string name="about_developer">开发者</string>

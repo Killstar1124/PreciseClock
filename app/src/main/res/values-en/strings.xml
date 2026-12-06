@@ -114,14 +114,11 @@
     <!-- Input dialog -->
     <string name="input_invalid">Invalid format</string>
 
-    <!-- Donation dialog -->
+    <!-- Donate page -->
     <string name="donate_title">Support the Author</string>
-    <string name="donate_summary">Support via WeChat Pay or Alipay</string>
-    <string name="donate_wechat">WeChat Pay</string>
-    <string name="donate_alipay">Alipay</string>
-    <string name="donate_copied">Link copied; please open manually</string>
-    <string name="donate_scan">Scan to pay</string>
-    <string name="donate_open_link">Open link</string>
+    <string name="donate_heading">Buy me a coffee (｡•ω•｡)</string>
+    <string name="donate_summary">Voluntary support; this app is not paywalled</string>
+    <string name="donate_done">OK</string>
 
     <!-- About page -->
     <string name="about_developer">Developer</string>

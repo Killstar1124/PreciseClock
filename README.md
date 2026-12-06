@@ -55,7 +55,6 @@
 - **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc04`：UI、Preference、Nav、Icons、Glass、Blur、Material
 - **液态玻璃底栏**：移植自 Miuix 官方示例（源自 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)）
 - **[hyperisland_kit](https://github.com/d4viddf/HyperIslandToolKit)** `0.4.5`：构 `miui.focus.param`
-- **[ZXing](https://github.com/zxing/zxing)** `3.5.4`：捐赠收款二维码本地生成（纯 Java 核心包，不联网）
 - **AboutLibraries**：编译期扫描依赖生成许可证清单
 - minSdk 26 / targetSdk 37 / JDK 21
 
@@ -125,6 +124,7 @@ app/src/main/java/com/eta/preciseclock/
     ├── FabPage.kt           # 启动浮钮外观、图标材质与位置
     ├── SettingsPage.kt      # 主题、底栏、语言、缩放与数据
     ├── AboutPage.kt         # 项目、支持与反馈、版本信息
+    ├── DonatePage.kt        # 赞赏页：赞赏码与自愿赞助说明
     ├── EventPage.kt / TimeSourcePage.kt / CustomSourcePage.kt / CreditsPage.kt
     ├── OnboardingPage.kt     # 首次启动引导
     ├── GlassLaunchButton.kt  # 首页玻璃浮钮组件
