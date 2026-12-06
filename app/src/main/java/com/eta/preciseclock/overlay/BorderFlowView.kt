@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import androidx.core.graphics.createBitmap
 
 /**
  * 悬浮窗胶囊外圈动态流光边：一条沿胶囊圆角矩形边缘连续流动的光带——用 SweepGradient
@@ -156,7 +157,7 @@ class BorderFlowView(ctx: Context) : View(ctx) {
         glowBitmap?.recycle()
         glowBitmap = null
         runCatching {
-            glowBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            glowBitmap = createBitmap(w, h)
             glowCanvas.setBitmap(glowBitmap)
         }
     }

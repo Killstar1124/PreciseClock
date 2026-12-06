@@ -1,5 +1,6 @@
 package com.eta.preciseclock.time
 
+import android.annotation.SuppressLint
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -144,7 +145,7 @@ object Sources {
             )
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, arr.toString()).apply()
+            .edit { putString(KEY, arr.toString()) }
     }
 
     // ---------------- 备份：时间源状态 ----------------
@@ -168,31 +169,30 @@ object Sources {
         runCatching {
             val obj = JSONObject(raw)
             val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val e = sp.edit()
-
-            // 自定义源先过一遍解析校验：合法条目才序列化写回，坏备份不污染本地存储；
-            // 一条都解析不出来就保留当前本地源不动。
-            obj.optString("custom", "").takeIf { it.isNotBlank() }?.let { rawCustom ->
-                val parsed = parseCustomRaw(rawCustom)
-                if (parsed.isNotEmpty()) {
-                    val arr = JSONArray()
-                    parsed.forEach { ep ->
-                        arr.put(
-                            JSONObject().apply {
-                                put("id", ep.id.removePrefix("custom_"))
-                                put("name", ep.label)
-                                put("url", ep.url)
-                                put("regex", ep.regex ?: "")
-                            }
-                        )
+            sp.edit {
+                // 自定义源先过一遍解析校验：合法条目才序列化写回，坏备份不污染本地存储；
+                // 一条都解析不出来就保留当前本地源不动。
+                obj.optString("custom", "").takeIf { it.isNotBlank() }?.let { rawCustom ->
+                    val parsed = parseCustomRaw(rawCustom)
+                    if (parsed.isNotEmpty()) {
+                        val arr = JSONArray()
+                        parsed.forEach { ep ->
+                            arr.put(
+                                JSONObject().apply {
+                                    put("id", ep.id.removePrefix("custom_"))
+                                    put("name", ep.label)
+                                    put("url", ep.url)
+                                    put("regex", ep.regex ?: "")
+                                }
+                            )
+                        }
+                        putString(KEY, arr.toString())
+                        customCache = parsed
                     }
-                    e.putString(KEY, arr.toString())
-                    customCache = parsed
-                }
             }
-            obj.optString("order", "").takeIf { it.isNotBlank() }?.let { e.putString(KEY_ORDER, it) }
-            obj.optString("hidden", "").takeIf { it.isNotBlank() }?.let { e.putString(KEY_HIDDEN, it) }
-            e.apply()
+            obj.optString("order", "").takeIf { it.isNotBlank() }?.let { putString(KEY_ORDER, it) }
+            obj.optString("hidden", "").takeIf { it.isNotBlank() }?.let { putString(KEY_HIDDEN, it) }
+            }
             // 备份里的隐藏集可能指向本机没有的源，落盘后顺手清一遍
             pruneHidden(ctx)
         }
@@ -230,7 +230,7 @@ object Sources {
     private fun saveIds(ctx: Context, ids: List<String>) {
         val arr = JSONArray()
         ids.forEach { arr.put(it) }
-        orderPrefs(ctx).edit().putString(KEY_ORDER, arr.toString()).apply()
+        orderPrefs(ctx).edit { putString(KEY_ORDER, arr.toString()) }
     }
 
     /**
@@ -309,7 +309,7 @@ object Sources {
     private fun saveHidden(ctx: Context, ids: List<String>) {
         val arr = JSONArray()
         ids.forEach { arr.put(it) }
-        orderPrefs(ctx).edit().putString(KEY_HIDDEN, arr.toString()).apply()
+        orderPrefs(ctx).edit { putString(KEY_HIDDEN, arr.toString()) }
     }
 
     /** 恢复默认用：清掉自定义源、排列顺序与隐藏集，内存缓存一并清空。 */
@@ -354,6 +354,7 @@ data class SyncResult(
  * 全局时钟：now = 系统时间 + offset。
  * 单次同步采样 3 次，取网络延迟最小的那次，减小抖动。
  */
+@android.annotation.SuppressLint("StaticFieldLeak")
 object Clock {
 
     /**
@@ -417,6 +418,8 @@ object Clock {
         version++
     }
 
+    /** 只保存 applicationContext，进程级共享的校时上下文 */
+    @SuppressLint("StaticFieldLeak")
     private var appCtx: Context? = null
 
     /**
@@ -466,7 +469,7 @@ object Clock {
         val parsed = parseCalib(raw) ?: return
         runCatching {
             ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-                .edit().putString(CALIB_KEY, raw).apply()
+                .edit { putString(CALIB_KEY, raw) }
             applyCalib(parsed)
             select(currentId)
         }
@@ -539,7 +542,7 @@ object Clock {
     private fun save() {
         val ctx = appCtx ?: return
         ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-            .edit().putString(CALIB_KEY, saveJson()).apply()
+            .edit { putString(CALIB_KEY, saveJson()) }
     }
 
     private const val CALIB_PREFS = "precise_clock_calibration"

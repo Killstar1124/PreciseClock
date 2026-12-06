@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
-import com.eta.preciseclock.overlay.OverlayController
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.ReminderAlarms
 import com.eta.preciseclock.time.Sources
@@ -55,10 +54,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 private const val TICK_MILLIS_NANOS = 33_000_000L   // 显示毫秒时 ≈30fps
 private const val TICK_SECOND_NANOS = 500_000_000L  // 只显示到秒时，半秒检查一次即可
 
+// 引导加电池白名单是悬浮时钟的后台常驻前提，lint 的 Play 政策提示在此不适用
+@android.annotation.SuppressLint("BatteryLife")
 @Composable
 fun TimePage(
     prefs: Prefs,
@@ -73,7 +75,6 @@ fun TimePage(
     val res = LocalResources.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
-    val tSource = stringResource(R.string.group_time_source)
     val tActions = stringResource(R.string.group_actions)
 
     // 关键：整页内容在 pager 的捕获层里，只要页面重绘，底栏的玻璃就要重采样一张新纹理。
@@ -264,19 +265,15 @@ fun TimePage(
             }
         }
 
-        groupTitle(tSource)
+        groupTitle(tActions)
         groupCard {
-            // 排序/删除都挪到二级页（时间源管理），这里只负责入口和当前值。
+            // 时间源入口并入操作组，避免单行分组标题冗余
             ArrowPreference(
                 title = stringResource(R.string.group_time_source),
                 summary = stringResource(R.string.time_source_summary, currentSourceLabel),
                 startAction = { LeadingIcon(AppIcons.waiting) },
                 onClick = onOpenSources
             )
-        }
-
-        groupTitle(tActions)
-        groupCard {
             if (fabOff) {
                 ArrowPreference(
                     title = stringResource(
@@ -289,26 +286,13 @@ fun TimePage(
                         LeadingIcon(if (overlayRunning) AppIcons.stop else AppIcons.play)
                     },
                     onClick = {
-                        // 与浮钮同一套 toggle：运行中点了就关窗，未运行就开窗并退出应用
-                        val runningNow = prefs.overlayOn && overlayPermitted
-                        if (runningNow) {
-                            OverlayController.hide(ctx)
-                            android.widget.Toast.makeText(
-                                ctx,
-                                res.getString(R.string.home_launch_closed),
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            prefs.overlayOn = true
-                            if (overlayPermitted) {
-                                com.eta.preciseclock.overlay.AppGate.visible = false
-                                prefs.overlayWindow = true
-                                OverlayController.show(ctx)
-                                (ctx as? android.app.Activity)?.moveTaskToBack(true)
-                            } else {
-                                onRequestOverlay()
-                            }
-                        }
+                        // 与首页浮钮共用同一份开关逻辑
+                        toggleOverlayFromApp(
+                            ctx = ctx,
+                            prefs = prefs,
+                            overlayPermitted = overlayPermitted,
+                            onRequestOverlay = onRequestOverlay,
+                        )
                     }
                 )
             }
@@ -334,7 +318,7 @@ fun TimePage(
                         val direct = runCatching {
                             permLauncher.launch(
                                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                    .setData(Uri.parse("package:" + ctx.packageName))
+                                    .setData("package:${ctx.packageName}".toUri())
                             )
                         }.isSuccess
                         if (!direct) runCatching {

@@ -67,17 +67,6 @@ fun SettingsPage(
                 selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.themeMode = THEME_KEYS[it] }
             )
-            OverlayDropdownPreference(
-                title = stringResource(R.string.language_title),
-                summary = stringResource(R.string.language_summary),
-                startAction = { LeadingIcon(AppIcons.translate) },
-                items = languageLabels,
-                selectedIndex = LANG_KEYS.indexOf(prefs.appLang).coerceAtLeast(0),
-                onSelectedIndexChange = {
-                    prefs.appLang = LANG_KEYS[it]
-                    onLanguageChanged()
-                }
-            )
             SwitchPreference(
                 title = stringResource(R.string.settings_mount_title),
                 summary = stringResource(R.string.settings_mount_summary),
@@ -93,6 +82,17 @@ fun SettingsPage(
                 selectedIndex = WALLPAPER_KEYS.indexOf(prefs.wallpaper).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.wallpaper = WALLPAPER_KEYS[it] }
             )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.language_title),
+                summary = stringResource(R.string.language_summary),
+                startAction = { LeadingIcon(AppIcons.translate) },
+                items = languageLabels,
+                selectedIndex = LANG_KEYS.indexOf(prefs.appLang).coerceAtLeast(0),
+                onSelectedIndexChange = {
+                    prefs.appLang = LANG_KEYS[it]
+                    onLanguageChanged()
+                }
+            )
             val scaleIdx = scaleIndexOf(prefs.uiScale)
             SliderPreference(
                 value = scaleIdx.toFloat(),
@@ -106,8 +106,7 @@ fun SettingsPage(
                 startAction = { LeadingIcon(AppIcons.textScale) },
                 valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
                 steps = UI_SCALES.size - 2,
-                showKeyPoints = true,
-                keyPoints = UI_SCALES.indices.map { it.toFloat() }
+                showKeyPoints = false
             )
         }
 

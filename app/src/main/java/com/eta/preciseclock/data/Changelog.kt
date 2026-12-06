@@ -31,6 +31,35 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.51", "2026-12-06", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "各页面按语义重排：显示页把悬浮窗/超级岛/浮钮并为「显示方式」一组，其下依次是显示内容、屏幕、后台保活；时间源并入「操作」组；悬浮窗页的权限行移到启用开关正下方；超级岛页把单行分组合并为一组",
+                "Pages regrouped by meaning: the Display page folds window, island and button into one Display Mode group, followed by content, screen and background survival; the time source joins the Actions group; the overlay permission row sits right under its enable switch; the island page merges its single-row groups",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "设置页外观组把语言移到壁纸之后（主题、Mount、壁纸、语言、缩放），缩放滑杆去掉档位圆点；关于页拆成「项目」与「支持与反馈」两组",
+                "In Settings the language row follows the wallpaper row (theme, Mount, wallpaper, language, scale) and the scale slider loses its tick dots; the About page splits into Project and Support & Feedback groups",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "浮钮页图标语义修正（样式→字形、颜色→调色板），液态玻璃开关在浮钮隐藏时一并变灰；首页浮钮与「操作」组那一行改用同一套开关逻辑，行为完全一致",
+                "Button page icons now match their rows (style uses the type glyph, color the palette) and the glass switch greys out while the button is hidden; the home FAB and the Actions row now share one toggle implementation, so they behave identically",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "文案订正：引导页补上浮钮说明，「启动时自动检查更新」写明冷启动检查一次、手动检查仍可随时进行，浮钮开关的说明句与当前行为对齐",
+                "Copy fixes: the tour mentions the launch button, Check for Updates on Launch states it runs once per cold launch with manual checks still available, and the button toggle descriptions match actual behaviour",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "代码质量：SharedPreferences 全部改用 KTX 写法、资源引用改 toUri/createBitmap、静态上下文加注说明、重复的开关逻辑收敛为一处，lint 告警清零并在构建中开启告警即失败",
+                "Code quality: SharedPreferences writes and URI/bitmap helpers now use the KTX forms, static context fields are documented, duplicated toggle logic is unified, and lint is warning-free with warnings failing the build",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.50", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

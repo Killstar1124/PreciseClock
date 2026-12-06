@@ -80,14 +80,14 @@ private val fabStroke: EdgeStroke = EdgeStroke(
 fun GlassLaunchButton(
     backdrop: LayerBackdrop?,
     blurEnabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     buttonSize: Dp = 56.dp,
     shape: Shape = CircleShape,
     active: Boolean = false,
     intensity: Float = 1f,
     surfaceAlpha: Float = 1f,
     glass: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {

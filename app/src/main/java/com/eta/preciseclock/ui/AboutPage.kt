@@ -57,6 +57,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 // 版本号只有一个来源：app/build.gradle.kts（经 BuildConfig 编译进来），不再在代码里另写一份。
 private val HeroTopAir = 16.dp      // Hero 与顶栏之间的留白
@@ -91,6 +92,7 @@ fun AboutPage(
     var showLogDialog by remember { mutableStateOf(false) }
     val developerTitle = stringResource(R.string.about_developer)
     val projectTitle = stringResource(R.string.about_project)
+    val supportTitle = stringResource(R.string.about_support)
 
     // 与 HyperNavBar 同一套算法：占位项还在第一个位置时，用它的滚动偏移算进度；
     // 占位项一旦滚出第一个位置，进度就封顶 1（Hero 已经彻底退场）。
@@ -212,7 +214,7 @@ fun AboutPage(
                             ctx.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/Killstar1124")
+                                    "https://github.com/Killstar1124".toUri()
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
@@ -242,23 +244,11 @@ fun AboutPage(
                                 Intent(
                                     Intent.ACTION_VIEW,
                                     // 这一行写的是仓库名，点的就该是仓库，不是作者主页
-                                    Uri.parse("https://github.com/Killstar1124/PreciseClock")
+                                    "https://github.com/Killstar1124/PreciseClock".toUri()
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
                     }
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.donate_title),
-                    summary = stringResource(R.string.donate_summary),
-                    startAction = { LeadingIcon(AppIcons.heart) },
-                    onClick = { showDonate = true }
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.about_onboarding_title),
-                    summary = stringResource(R.string.about_onboarding_summary),
-                    startAction = { LeadingIcon(AppIcons.bookmark) },
-                    onClick = { prefs.onboardingShown = false }
                 )
                 ArrowPreference(
                     title = stringResource(R.string.route_changelog),
@@ -277,6 +267,22 @@ fun AboutPage(
                     summary = stringResource(R.string.about_privacy_summary),
                     startAction = { LeadingIcon(AppIcons.shieldCheck) },
                     onClick = onOpenPrivacy
+                )
+            }
+
+            groupTitle(supportTitle)
+            groupCard {
+                ArrowPreference(
+                    title = stringResource(R.string.donate_title),
+                    summary = stringResource(R.string.donate_summary),
+                    startAction = { LeadingIcon(AppIcons.heart) },
+                    onClick = { showDonate = true }
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.about_onboarding_title),
+                    summary = stringResource(R.string.about_onboarding_summary),
+                    startAction = { LeadingIcon(AppIcons.bookmark) },
+                    onClick = { prefs.onboardingShown = false }
                 )
                 ArrowPreference(
                     title = stringResource(R.string.about_log_title),
@@ -302,7 +308,7 @@ fun AboutPage(
                                 Intent(
                                     Intent.ACTION_VIEW,
                                     // 反馈走 issue 列表，比丢到作者主页更能落地
-                                    Uri.parse("https://github.com/Killstar1124/PreciseClock/issues")
+                                    "https://github.com/Killstar1124/PreciseClock/issues".toUri()
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }

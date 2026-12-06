@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +84,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 /**
  * 由翻页位移直接驱动的揭示：visibility 是这一页在视口中的可见度（居中为 1，离开一页为 0）。
@@ -219,10 +222,16 @@ fun OnboardingOverlay(
                         userScrollEnabled = true,
                         beyondViewportPageCount = 1
                     ) { page ->
-                        // 页与页面之间的位移换算成可见度：居中 1，偏出一页 0
-                        val offset = kotlin.math.abs(
-                            (pager.currentPage - page) + pager.currentPageOffsetFraction
-                        )
+                        // 页与页面之间的位移换算成可见度：居中 1，偏出一页 0。
+                        // currentPageOffsetFraction 每帧都在变，直接读会触发组合期频繁重组；
+                        // 用 derivedStateOf 收敛成「可见度」这一档一档的离散值再往上抛。
+                        val offset by remember(page) {
+                            derivedStateOf {
+                                kotlin.math.abs(
+                                    (pager.currentPage - page) + pager.currentPageOffsetFraction
+                                )
+                            }
+                        }
                         OnboardingStep(
                             page = page,
                             maxWidth = contentMaxWidth,
@@ -393,9 +402,10 @@ private fun OnboardingStep(
  */
 @Composable
 private fun WelcomeLogo(modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
+    // LocalResources 会随配置变化更新；直接拿 ctx.resources 可能读到缓存的旧值
+    val res = LocalResources.current
     val logo = remember {
-        runCatching { BitmapFactory.decodeResource(ctx.resources, R.mipmap.ic_launcher_foreground) }
+        runCatching { BitmapFactory.decodeResource(res, R.mipmap.ic_launcher_foreground) }
             .getOrNull()
     }
     Box(
@@ -560,6 +570,8 @@ private fun PrivacyPanel(
 }
 
 /** 权限：读真实状态；缺什么就点那行进系统设置，回到本页自动重测。 */
+// 引导加电池白名单是悬浮时钟的后台常驻前提，lint 的 Play 政策提示在此不适用
+@android.annotation.SuppressLint("BatteryLife")
 @Composable
 private fun EnvironmentPanel() {
     val ctx = LocalContext.current
@@ -593,7 +605,7 @@ private fun EnvironmentPanel() {
                     ctx.startActivity(
                         Intent(
                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:" + ctx.packageName)
+                            "package:${ctx.packageName}".toUri()
                         )
                     )
                 }
@@ -617,7 +629,7 @@ private fun EnvironmentPanel() {
                 runCatching {
                     ctx.startActivity(
                         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                            .setData(Uri.parse("package:" + ctx.packageName))
+                            .setData("package:${ctx.packageName}".toUri())
                     )
                 }
             }

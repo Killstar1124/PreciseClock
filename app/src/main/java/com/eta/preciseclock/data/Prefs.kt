@@ -1,9 +1,11 @@
 package com.eta.preciseclock.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.core.content.edit
 
 /**
  * 统一配置中心：SharedPreferences 持久化 + Compose 状态驱动界面刷新。
@@ -44,15 +46,15 @@ class Prefs private constructor(ctx: Context) {
         // 值没变就不要写盘、也不要触发重组（拖动滑块时大量重复回调会走到这里）
         if (cache[k] == v) return
         cache[k] = v
-        val e = sp.edit()
-        when (v) {
-            is String -> e.putString(k, v)
-            is Int -> e.putInt(k, v)
-            is Boolean -> e.putBoolean(k, v)
-            is Float -> e.putFloat(k, v)
-            else -> e.putString(k, v.toString())
+        sp.edit {
+            when (v) {
+                is String -> putString(k, v)
+                is Int -> putInt(k, v)
+                is Boolean -> putBoolean(k, v)
+                is Float -> putFloat(k, v)
+                else -> putString(k, v.toString())
+            }
         }
-        e.apply()
         bump()
     }
 
@@ -86,11 +88,11 @@ class Prefs private constructor(ctx: Context) {
         val mode = sp.getString("display_mode", "overlay") ?: "overlay"
         cache["overlay_window"] = mode != "island"
         cache["island_on"] = mode == "island" || mode == "both"
-        sp.edit()
-            .putBoolean("overlay_window", mode != "island")
-            .putBoolean("island_on", mode == "island" || mode == "both")
-            .putBoolean("split_toggles_migrated", true)
-            .apply()
+        sp.edit {
+            putBoolean("overlay_window", mode != "island")
+            putBoolean("island_on", mode == "island" || mode == "both")
+            putBoolean("split_toggles_migrated", true)
+        }
     }
 
     // ---------- 外观 ----------
@@ -397,7 +399,7 @@ class Prefs private constructor(ctx: Context) {
 
     fun resetAll() {
         cache.clear()
-        sp.edit().clear().apply()
+        sp.edit { clear() }
         // 除设置本身，事件、各源校准、自定义源（含排列顺序与隐藏集）也一并清掉：
         // 用户点「恢复默认」时预期是回到全新状态，留着这些数据会出现「设置没了、事件还在」的割裂感。
         runCatching { Events.clearAll(appCtx) }
@@ -640,6 +642,8 @@ class Prefs private constructor(ctx: Context) {
             0xFFFF5E9C.toInt(), 0xFFFFD60A.toInt()
         )
 
+        /** 进程级单例，内部只持有 applicationContext，不会泄漏 Activity */
+        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: Prefs? = null
 

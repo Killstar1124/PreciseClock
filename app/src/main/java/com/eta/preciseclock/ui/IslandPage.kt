@@ -55,7 +55,6 @@ fun IslandPage(
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val tIsland = stringResource(R.string.group_island)
-    val tStyle = stringResource(R.string.group_style)
     val islandIconLabels = listOf(
         stringResource(R.string.island_icon_name_clock),
         stringResource(R.string.island_icon_name_calendar),
@@ -109,10 +108,6 @@ fun IslandPage(
                     OverlayController.apply(ctx)
                 }
             )
-        }
-
-        groupTitle(tStyle)
-        groupCard {
             SwitchPreference(
                 title = stringResource(R.string.island_native_title),
                 summary = when {

@@ -13,6 +13,7 @@ import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
 import java.io.File
 import java.io.InputStream
+import androidx.core.net.toUri
 
 /** 字体导入结果：ok 表示成功，message 为已本地化的提示文案。 */
 data class FontResult(val ok: Boolean, val message: String)
@@ -38,7 +39,7 @@ internal fun importClockFontFromPath(context: Context, rawPath: String, prefs: P
     val value = rawPath.trim()
     if (value.isBlank()) return FontResult(false, context.getString(R.string.font_msg_blank))
     return try {
-        val uri = runCatching { Uri.parse(value) }.getOrNull()
+        val uri = runCatching { value.toUri() }.getOrNull()
         if (uri != null && uri.scheme == "content") {
             val name = displayName(context, uri) ?: uri.lastPathSegment ?: "font.ttf"
             val stream = context.contentResolver.openInputStream(uri)

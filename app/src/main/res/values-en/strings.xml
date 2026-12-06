@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Precise Clock</string>
     <string name="channel_name">Floating Clock</string>
     <string name="channel_desc">Keep the floating clock running</string>
@@ -42,7 +42,7 @@
     <string name="event_empty_hint">Create an event to see the countdown here</string>
     <string name="event_card_empty_title">Event countdown</string>
     <string name="event_card_empty_hint">No upcoming events; tap to create one</string>
-    <string name="event_card_pending_summary">%1$d upcoming</string>
+    <string tools:ignore="PluralsCandidate" name="event_card_pending_summary">%1$d upcoming</string>
     <string name="event_dialog_title_new">New event</string>
     <string name="event_dialog_title_edit">Edit event</string>
     <string name="event_past_target">The selected time has passed; please pick a time in the future.</string>
@@ -126,6 +126,7 @@
     <!-- About page -->
     <string name="about_developer">Developer</string>
     <string name="about_project">Project</string>
+    <string name="about_support">Support &amp; Feedback</string>
     <string name="about_changelog_summary">What changed in each release</string>
     <string name="about_onboarding_title">Quick tour</string>
     <string name="about_onboarding_summary">Walk through the features again</string>
@@ -157,8 +158,8 @@
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
     <string name="about_check_error">Update check error: %1$s</string>
-    <string name="settings_auto_update_title">Check Updates Automatically</string>
-    <string name="settings_auto_update_summary">Check for a stable release on every launch</string>
+    <string name="settings_auto_update_title">Check for Updates on Launch</string>
+    <string name="settings_auto_update_summary">Checks once per cold launch; manual checks stay available under About</string>
 
     <!-- Group titles -->
     <string name="group_appearance">Appearance</string>
@@ -168,7 +169,7 @@
     <string name="group_actions">Actions</string>
     <string name="route_fab">Launch Button</string>
     <string name="route_fab_summary_on">Glass button at the bottom right: size, shape and edge distance</string>
-    <string name="route_fab_summary_off">Off; the home page uses the "Start Floating Clock" row instead</string>
+    <string name="route_fab_summary_off">Off; the home page uses the Start Floating Clock row under Actions</string>
     <string name="group_fab_appearance">Appearance</string>
     <string name="group_fab_pos">Position</string>
     <string name="group_fab_look">Icon &amp; Material</string>
@@ -184,9 +185,8 @@
     <string name="fab_opacity_summary">Lower is more transparent, letting the content show through</string>
     <string name="fab_glass_title">Liquid glass</string>
     <string name="fab_glass_summary">On refracts the background; off gives a solid circle that is more power-efficient</string>
-    <string name="group_fab">Launch Button</string>
     <string name="fab_show_title">Show Launch Button</string>
-    <string name="fab_show_summary">When off, the button disappears from the home page; control the floating window from this page</string>
+    <string name="fab_show_summary">When off, this button no longer appears at the bottom-right; use the row under Actions instead</string>
     <string name="fab_shape_title">Button Shape</string>
     <string name="fab_shape_circle">Circle</string>
     <string name="fab_shape_squircle">Rounded square</string>
@@ -194,6 +194,7 @@
     <string name="fab_size_summary">A larger diameter stands out more, 44–72dp</string>
     <string name="fab_margin_title">Distance from Right Edge</string>
     <string name="fab_margin_summary">Further from the right edge moves it toward the center, 12–64dp</string>
+    <string name="group_display_mode">Display Mode</string>
     <string name="group_window">Floating Window</string>
     <string name="group_island">Super Island</string>
     <string name="group_content">Content</string>
@@ -204,7 +205,7 @@
     <string name="group_interaction">Interaction</string>
     <string name="group_position">Position</string>
     <string name="group_referenced">Reference Projects</string>
-    <string name="group_dependencies">Dependencies · by organization (%1$d modules)</string>
+    <string tools:ignore="PluralsCandidate" name="group_dependencies">Dependencies · by organization (%1$d modules)</string>
 
     <!-- Settings -->
     <string name="settings_theme_title">Theme</string>
@@ -327,28 +328,20 @@
     <string name="appearance_weight_title">Font Weight</string>
     <string name="appearance_weight_summary">Same as the home clock</string>
     <string name="border_flow_title">Outer Glow</string>
+    <string name="group_border">Border &amp; Glow</string>
     <string name="border_flow_summary">A soft colored halo around the capsule outline</string>
     <string name="border_flow_color_title">Glow Color</string>
-    <string name="border_flow_color_summary">Pick the color of the outer halo</string>
     <string name="border_flow_speed_title">Glow Range</string>
     <string name="border_flow_speed_summary">How far the halo spreads; 0 keeps the outline only</string>
     <string name="border_flow_anim_title">Flow Speed</string>
     <string name="border_flow_anim_summary">How fast the highlight travels around the capsule</string>
-    <string name="flow_color_cyan">Cyan</string>
-    <string name="flow_color_rose">Rose</string>
     <string name="flow_color_auto">Auto</string>
-    <string name="color_purple">Purple</string>
-    <string name="color_pink">Pink</string>
-    <string name="color_red">Red</string>
-    <string name="color_yellow">Yellow</string>
-    <string name="color_teal">Teal</string>
     <string name="color_picker_title">Glow Color</string>
     <string name="color_picker_auto">Follow accent</string>
     <string name="color_picker_hue">Hue</string>
     <string name="color_mode_single">Single</string>
     <string name="color_mode_mix">Mix</string>
-    <string name="color_picker_mix_hint">Pick colors for the edge gradient (at least one)</string>
-    <string name="color_picker_mix_summary">Mix · %1$d colors</string>
+    <string tools:ignore="PluralsCandidate" name="color_picker_mix_summary">Mix · %1$d colors</string>
     <string name="color_picker_add_mix">Add to mix</string>
     <string name="appearance_import_title">Import Font</string>
     <string name="appearance_import_blank">Paste a font path or pick a TTF/OTF file</string>
@@ -417,12 +410,12 @@
     <string name="custom_regex_hint">Regex example: \"t\"\\s*:\\s*\"?(\\d{10,13}) — capture group is a 10-digit second or 13-digit millisecond timestamp.</string>
     <string name="custom_dialog_edit">Edit Source</string>
     <string name="custom_name_label">Name</string>
-    <string name="custom_url_label">Endpoint https://...</string>
+    <string name="custom_url_label">Endpoint https://…</string>
     <string name="custom_regex_label">Regex (optional)</string>
 
     <!-- Credits page -->
     <string name="credits_intro">PreciseClock references or builds on the following projects; thanks for their support.</string>
-    <string name="credits_modules">%1$d modules</string>
+    <string tools:ignore="PluralsCandidate" name="credits_modules">%1$d modules</string>
     <string name="credits_footer">The list is generated by AboutLibraries at build time; most licenses are Apache-2.0 / MIT and allow closed-source distribution.</string>
 
     <!-- Font dialog -->
@@ -514,7 +507,7 @@
     <string name="onboarding_perm_missing">Off, tap to open settings</string>
     <string name="onboarding_perm_recheck">Check again</string>
     <string name="onboarding_display_title">Where to show the time</string>
-    <string name="onboarding_display_subtitle">Pin it to a floating window or the super island; change it any time</string>
+    <string name="onboarding_display_subtitle">Show the time in a floating window or on the super island; keep the home-page button for quick toggling — change it any time</string>
     <string name="onboarding_display_window">Floating window</string>
     <string name="onboarding_display_window_sum">Draggable and lockable, with capsule, glass and dot styles</string>
     <string name="onboarding_display_island">Super island</string>
@@ -524,7 +517,7 @@
     <string name="onboarding_look_title">Appearance and glow</string>
     <string name="onboarding_look_subtitle">Pick a style now; fine-tune the details later</string>
     <string name="onboarding_finish_title">All set</string>
-    <string name="onboarding_finish_subtitle">Everything stays adjustable in the display and appearance pages</string>
+    <string name="onboarding_finish_subtitle">The display mode, button look and styling all stay adjustable in the display and appearance pages</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_done">Get started</string>
 

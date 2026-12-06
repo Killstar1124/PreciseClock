@@ -165,9 +165,9 @@ internal fun IosLiquidGlassNavigationBar(
     onItemClick: (Int) -> Unit,
     backdrop: LayerBackdrop?,
     isBlurActive: Boolean,
+    modifier: Modifier = Modifier,
     /** 折射强度。0 = 只做高斯模糊（省电档），1 = 上游完整液态玻璃参数。 */
     intensity: Float = 1f,
-    modifier: Modifier = Modifier,
     badge: (Int) -> (@Composable () -> Unit)? = { null },
 ) {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f

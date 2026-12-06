@@ -84,7 +84,7 @@ fun FabPage(
                     stringResource(R.string.fab_icon_clock),
                     stringResource(R.string.fab_icon_dot)
                 )[listOf("playstop", "clock", "dot").indexOf(prefs.fabIcon).coerceAtLeast(0)],
-                startAction = { LeadingIcon(AppIcons.palette) },
+                startAction = { LeadingIcon(AppIcons.type) },
                 items = listOf(
                     stringResource(R.string.fab_icon_playstop),
                     stringResource(R.string.fab_icon_clock),
@@ -103,7 +103,7 @@ fun FabPage(
                     stringResource(R.string.fab_tint_white),
                     stringResource(R.string.fab_tint_ink)
                 )[listOf("theme", "white", "ink").indexOf(prefs.fabTint).coerceAtLeast(0)],
-                startAction = { LeadingIcon(AppIcons.paintBucket) },
+                startAction = { LeadingIcon(AppIcons.palette) },
                 items = listOf(
                     stringResource(R.string.fab_tint_theme),
                     stringResource(R.string.fab_tint_white),
@@ -131,6 +131,7 @@ fun FabPage(
                 title = stringResource(R.string.fab_glass_title),
                 summary = stringResource(R.string.fab_glass_summary),
                 checked = prefs.fabGlass,
+                enabled = prefs.fabEnabled,
                 startAction = { LeadingIcon(AppIcons.blinds) },
                 onCheckedChange = { prefs.fabGlass = it }
             )

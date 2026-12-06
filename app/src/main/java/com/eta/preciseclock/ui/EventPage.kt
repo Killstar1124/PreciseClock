@@ -908,8 +908,8 @@ private fun WheelColumn(
     range: IntRange,
     label: (Int) -> String,
     onValueChange: (Int) -> Unit,
-    wrapAround: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    wrapAround: Boolean = false
 ) {
     NumberPicker(
         value = value,

@@ -44,6 +44,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+import androidx.core.net.toUri
 
 /** 下载状态机：空闲 → 下载中 → 就绪（可安装）/ 失败（可重试）。 */
 private sealed interface DlState {
@@ -130,7 +131,7 @@ fun UpdateDialog(
             ctx.startActivity(
                 Intent(
                     Intent.ACTION_VIEW,
-                    Uri.parse(shown.pageUrl)
+                    shown.pageUrl.toUri()
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

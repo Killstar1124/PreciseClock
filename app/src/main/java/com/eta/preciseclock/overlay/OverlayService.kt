@@ -55,7 +55,11 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "overlay_clock"
         private const val NOTIFY_ID = 1001
 
-        /** 当前存活的服务实例，供控制器在关闭时立即摘视图，不依赖 stopService 的时序 */
+        /**
+         * 当前存活的服务实例，供控制器在关闭时立即摘视图，不依赖 stopService 的时序。
+         * 服务生命周期与应用进程同长，且 onDestroy 会清空它，属于受控的单例引用。
+         */
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: OverlayService? = null
 
@@ -827,18 +831,17 @@ class OverlayService : Service() {
 
     // ---------------- 通知 ----------------
 
+    // minSdk 26，通知通道恒可用，这里不再做 SDK 判断
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            val ch = NotificationChannel(
-                CHANNEL_ID,
-                ui().getString(R.string.channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            )
-            ch.description = ui().getString(R.string.channel_desc)
-            ch.setShowBadge(false)
-            nm.createNotificationChannel(ch)
-        }
+        val nm = getSystemService(NotificationManager::class.java)
+        val ch = NotificationChannel(
+            CHANNEL_ID,
+            ui().getString(R.string.channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        ch.description = ui().getString(R.string.channel_desc)
+        ch.setShowBadge(false)
+        nm.createNotificationChannel(ch)
     }
 
     private fun buildNotification(): Notification =
@@ -960,6 +963,9 @@ object OverlayController {
  * 这里先量内容层定尺寸，再按内容 + 边距测量两层。
  */
 private class ContentSizedFrame(ctx: Context, var padPx: Int) : FrameLayout(ctx) {
+
+    /** 布局预览等工具需要一个 (Context) 构造，运行时只用上面那个带边距的版本 */
+    constructor(ctx: Context) : this(ctx, 0)
 
     init {
         clipChildren = false

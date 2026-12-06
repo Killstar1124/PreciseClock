@@ -53,10 +53,7 @@ fun OverlayWindowPage(
                     }
                 }
             )
-        }
 
-        groupTitle(tAppearance)
-        groupCard {
             ArrowPreference(
                 title = stringResource(R.string.window_permission_title),
                 summary = if (overlayPermitted) stringResource(R.string.window_permission_granted)
@@ -73,6 +70,10 @@ fun OverlayWindowPage(
                 },
                 onClick = { if (!overlayPermitted) onRequestOverlay() }
             )
+        }
+
+        groupTitle(tAppearance)
+        groupCard {
             ArrowPreference(
                 title = stringResource(R.string.route_appearance),
                 summary = when (prefs.overlayStyle) {

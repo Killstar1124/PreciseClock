@@ -20,12 +20,15 @@ import com.eta.preciseclock.time.ReminderAlarms
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import androidx.core.net.toUri
 
 
 /**
  * 显示页（总览）：两条纯箭头入口分别进「悬浮窗」「超级岛」二级页，另有一组后台保活；
  * 时间格式、显示内容、延迟、常亮等共用项留在本页。
  */
+// 引导加电池白名单是悬浮时钟的后台常驻前提，lint 的 Play 政策提示在此不适用
+@android.annotation.SuppressLint("BatteryLife")
 @Composable
 fun OverlayPage(
     prefs: Prefs,
@@ -43,9 +46,7 @@ fun OverlayPage(
         ActivityResultContracts.StartActivityForResult()
     ) { permTick++ }
     val batteryOk = remember(permTick) { ReminderAlarms.batteryUnrestricted(ctx) }
-    val tFab = stringResource(R.string.group_fab)
-    val tWindow = stringResource(R.string.group_window)
-    val tIsland = stringResource(R.string.group_island)
+    val tMode = stringResource(R.string.group_display_mode)
     val tSurvival = stringResource(R.string.group_survival)
     val tContent = stringResource(R.string.group_content)
     val tScreen = stringResource(R.string.group_screen)
@@ -58,18 +59,8 @@ fun OverlayPage(
     )
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupTitle(tFab)
-        groupCard {
-            ArrowPreference(
-                title = stringResource(R.string.route_fab),
-                summary = if (prefs.fabEnabled) stringResource(R.string.route_fab_summary_on)
-                else stringResource(R.string.route_fab_summary_off),
-                startAction = { LeadingIcon(AppIcons.play) },
-                onClick = onOpenFab
-            )
-        }
-
-        groupTitle(tWindow)
+        // 三种显示载体是同一类选择，并列在一个组里，避免三个单行分组把页面切碎
+        groupTitle(tMode)
         groupCard {
             ArrowPreference(
                 title = stringResource(R.string.route_overlay_window),
@@ -77,51 +68,18 @@ fun OverlayPage(
                 startAction = { LeadingIcon(AppIcons.appWindow) },
                 onClick = onOpenWindow
             )
-        }
-
-        groupTitle(tIsland)
-        groupCard {
             ArrowPreference(
                 title = stringResource(R.string.route_island),
                 summary = stringResource(R.string.overlay_island_summary),
                 startAction = { LeadingIcon(AppIcons.timer) },
                 onClick = onOpenIsland
             )
-        }
-
-        groupTitle(tSurvival)
-        groupCard {
             ArrowPreference(
-                title = stringResource(R.string.about_battery_title),
-                summary = if (batteryOk) stringResource(R.string.about_battery_on)
-                else stringResource(R.string.about_battery_off),
-                startAction = { LeadingIcon(AppIcons.brightness) },
-                onClick = {
-                    val direct = runCatching {
-                        permLauncher.launch(
-                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                .setData(Uri.parse("package:" + ctx.packageName))
-                        )
-                    }.isSuccess
-                    if (!direct) runCatching {
-                        permLauncher.launch(
-                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                        )
-                    }
-                }
-            )
-            ArrowPreference(
-                title = stringResource(R.string.about_autostart_title),
-                summary = stringResource(R.string.about_autostart_summary),
-                startAction = { LeadingIcon(AppIcons.settings) },
-                onClick = {
-                    runCatching {
-                        permLauncher.launch(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(Uri.fromParts("package", ctx.packageName, null))
-                        )
-                    }
-                }
+                title = stringResource(R.string.route_fab),
+                summary = if (prefs.fabEnabled) stringResource(R.string.route_fab_summary_on)
+                else stringResource(R.string.route_fab_summary_off),
+                startAction = { LeadingIcon(AppIcons.play) },
+                onClick = onOpenFab
             )
         }
 
@@ -157,6 +115,45 @@ fun OverlayPage(
                 checked = prefs.keepScreenOn,
                 startAction = { LeadingIcon(AppIcons.brightness) },
                 onCheckedChange = { prefs.keepScreenOn = it }
+            )
+        }
+
+        // 后台保活是维护类配置，沉到本页最后，不和显示载体、显示内容混在一起。
+        // 引导用户加电池白名单是悬浮时钟的必需环节，lint 的 Play 政策提示在此不适用。
+        groupTitle(tSurvival)
+        groupCard {
+            ArrowPreference(
+                title = stringResource(R.string.about_battery_title),
+                summary = if (batteryOk) stringResource(R.string.about_battery_on)
+                else stringResource(R.string.about_battery_off),
+                startAction = { LeadingIcon(AppIcons.brightness) },
+                onClick = {
+                    val direct = runCatching {
+                        permLauncher.launch(
+                            // 悬浮时钟要在后台常驻，白名单是运行所需，不是可选优化
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                .setData("package:${ctx.packageName}".toUri())
+                        )
+                    }.isSuccess
+                    if (!direct) runCatching {
+                        permLauncher.launch(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        )
+                    }
+                }
+            )
+            ArrowPreference(
+                title = stringResource(R.string.about_autostart_title),
+                summary = stringResource(R.string.about_autostart_summary),
+                startAction = { LeadingIcon(AppIcons.settings) },
+                onClick = {
+                    runCatching {
+                        permLauncher.launch(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", ctx.packageName, null))
+                        )
+                    }
+                }
             )
         }
     }

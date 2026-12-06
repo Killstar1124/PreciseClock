@@ -260,7 +260,7 @@ object Events {
                 }
             )
         }
-        sp(ctx).edit().putString(KEY, arr.toString()).apply()
+        sp(ctx).edit { putString(KEY, arr.toString()) }
     }
 
     // ---------------- 备份导出 / 导入 ----------------

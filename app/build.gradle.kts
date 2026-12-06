@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 150
-        versionName = "1.50"
+        versionCode = 151
+        versionName = "1.51"
     }
 
     signingConfigs {
@@ -92,6 +92,19 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    // ---------- lint ----------
+    lint {
+        // 有新版本可用这类提示交给人工决定升级时机，不让它长期挂在报告里淹没真问题
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+        // 自适应图标必须放在 anydpi-v26，aapt2 不接受无版本限定符的 adaptive-icon；
+        // minSdk 已是 26，这条目录提示属于工具口径，不构成真问题
+        disable += setOf("ObsoleteSdkInt")
+        // 图标是满幅设计稿，老式裁切提示不适用
+        disable += setOf("IconLauncherShape")
+        warningsAsErrors = true
+        abortOnError = true
     }
 }
 

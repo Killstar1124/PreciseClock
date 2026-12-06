@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 private const val WECHAT_LINK =
     "wxp://f2f0rmMxlLNZ5qPVHzz-ftbCV1i3_Jgx-3h4lPjvczFmpNm5CPF0PH8h0_LFWnInQwn-"
@@ -245,7 +246,7 @@ private fun rememberQrImageBitmap(content: String): ImageBitmap? {
 
 /** 先尝试直接唤起对应应用/浏览器；没有可处理的应用或跳转失败时，复制链接并提示手动打开。 */
 private fun openOrCopy(ctx: Context, link: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+    val intent = Intent(Intent.ACTION_VIEW, link.toUri())
     val resolved = runCatching { ctx.packageManager.resolveActivity(intent, 0) }.getOrNull()
     if (resolved != null) {
         runCatching { ctx.startActivity(intent) }

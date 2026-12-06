@@ -358,23 +358,22 @@ class IslandService : Service() {
         notif.extras.putAll(extras)
     }
 
+    // minSdk 26，通知通道恒可用，这里不再做 SDK 判断
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            val ch = NotificationChannel(
-                CHANNEL_ID,
-                ui().getString(R.string.channel_island_name),
-                // 焦点通知/超级岛只接管高重要性的通知通道
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = ui().getString(R.string.channel_island_desc)
-                setShowBadge(false)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setSound(null, null)
-                enableVibration(false)
-            }
-            nm.createNotificationChannel(ch)
+        val nm = getSystemService(NotificationManager::class.java)
+        val ch = NotificationChannel(
+            CHANNEL_ID,
+            ui().getString(R.string.channel_island_name),
+            // 焦点通知/超级岛只接管高重要性的通知通道
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = ui().getString(R.string.channel_island_desc)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(null, null)
+            enableVibration(false)
         }
+        nm.createNotificationChannel(ch)
     }
 
     override fun onDestroy() {

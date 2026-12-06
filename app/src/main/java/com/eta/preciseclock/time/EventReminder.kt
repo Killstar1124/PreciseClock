@@ -154,7 +154,6 @@ object EventReminder {
         (eventId.hashCode() and 0x7FFFFFFF).coerceAtLeast(NOTIFY_BASE)
 
     private fun createChannel(ctx: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) != null) return
         val ch = NotificationChannel(

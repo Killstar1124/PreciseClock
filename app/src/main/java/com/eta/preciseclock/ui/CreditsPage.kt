@@ -24,6 +24,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 /** 按组织合并后的一条：org 名称 + 模块数 + 主页 */
 private data class OrgItem(val org: String, val count: Int, val url: String)
@@ -118,7 +119,7 @@ fun CreditsPage(
 private fun openUrl(ctx: Context, url: String) {
     runCatching {
         ctx.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            Intent(Intent.ACTION_VIEW, url.toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }

@@ -27,9 +27,9 @@ fun LiquidGlassBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     blurEnabled: Boolean,
+    modifier: Modifier = Modifier,
     /** 折射强度：0 只保留模糊（省电档），1 为上游完整液态参数 */
     intensity: Float = 1f,
-    modifier: Modifier = Modifier,
 ) {
     val items = MainNav.map { NavigationItem(icon = it.icon(), label = stringResource(it.labelRes)) }
     IosLiquidGlassNavigationBar(

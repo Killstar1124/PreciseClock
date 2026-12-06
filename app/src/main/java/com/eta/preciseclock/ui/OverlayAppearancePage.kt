@@ -92,7 +92,7 @@ fun OverlayAppearancePage(
         stringResource(R.string.weight_medium),
         stringResource(R.string.weight_bold)
     )
-    val tBorder = stringResource(R.string.border_flow_title)
+    val tBorder = stringResource(R.string.group_border)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupTitle(tStyle)

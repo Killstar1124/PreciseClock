@@ -69,6 +69,7 @@ import com.eta.preciseclock.ui.FabPage
 import com.eta.preciseclock.ui.LiquidGlassBottomBar
 import com.eta.preciseclock.ui.AppIcons
 import com.eta.preciseclock.ui.GlassLaunchButton
+import com.eta.preciseclock.ui.toggleOverlayFromApp
 import com.eta.preciseclock.ui.MainNav
 import com.eta.preciseclock.ui.OnboardingOverlay
 import com.eta.preciseclock.ui.OverlayAppearancePage
@@ -105,6 +106,7 @@ import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.core.net.toUri
 
 class MainActivity : ComponentActivity() {
 
@@ -312,7 +314,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
             overlayLauncher.launch(
                 Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + ctx.packageName)
+                    "package:${ctx.packageName}".toUri()
                 )
             )
         } catch (_: Exception) {
@@ -492,7 +494,6 @@ private fun ClockShell(
     val overlayRunning = remember(prefsRev, overlayPermitted) {
         prefs.overlayOn && overlayPermitted
     }
-    val closedHint = stringResource(R.string.home_launch_closed)
     val pager = rememberPagerState(pageCount = { rootRoutes.size })
     val selection = rememberShellSelection(pager)
     val glassOn = prefs.blurEnabled && Build.VERSION.SDK_INT >= 33
@@ -598,33 +599,14 @@ private fun ClockShell(
                     },
                     active = overlayRunning,
                     onLongPress = onOpenAppearance,
+                    // 与「操作」组那一行共用同一份开关逻辑，避免两处行为跑偏
                     onClick = {
-                        // 状态一律现读，不用重组时算好的快照：
-                        // 悬浮窗被 ✕ 或系统悄悄停掉时，快照会滞后，导致本来该关窗却走了开窗路径（退出应用）。
-                        val runningNow = prefs.overlayOn && overlayPermitted
-                        if (runningNow) {
-                            // 已在运行：这颗钮变成「关窗」，收起悬浮窗，人留在应用里。
-                            // 应用内胶囊本来就是收起的，点了看不到变化，所以给一条提示。
-                            OverlayController.hide(activityCtx)
-                            // 用系统 Toast：Snackbar 会压在底栏和这颗钮上，盖住界面
-                            android.widget.Toast.makeText(
-                                activityCtx,
-                                closedHint,
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        } else {
-                            prefs.overlayOn = true
-                            if (overlayPermitted) {
-                                // 先摘掉「在前台」标记，再建窗：窗口一挂上就是可见状态，
-                                // 不用等 onStop 再切可见性，省掉那一拍延迟。
-                                com.eta.preciseclock.overlay.AppGate.visible = false
-                                prefs.overlayWindow = true
-                                OverlayController.show(activityCtx)
-                                (activityCtx as? android.app.Activity)?.moveTaskToBack(true)
-                            } else {
-                                onRequestOverlay()
-                            }
-                        }
+                        toggleOverlayFromApp(
+                            ctx = activityCtx,
+                            prefs = prefs,
+                            overlayPermitted = overlayPermitted,
+                            onRequestOverlay = onRequestOverlay,
+                        )
                     }
                 ) {
                     when (prefs.fabIcon) {
