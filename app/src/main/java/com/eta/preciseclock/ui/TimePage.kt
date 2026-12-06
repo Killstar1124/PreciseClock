@@ -2,12 +2,18 @@ package com.eta.preciseclock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,9 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,15 +44,16 @@ import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.overlay.OverlayController
 import com.eta.preciseclock.time.Clock
+import com.eta.preciseclock.time.ReminderAlarms
 import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.labelText
 import com.eta.preciseclock.time.TimeFmt
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val TICK_MILLIS_NANOS = 33_000_000L   // 显示毫秒时 ≈30fps
@@ -95,6 +104,11 @@ fun TimePage(
 
     var syncing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var permTick by remember { mutableIntStateOf(0) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { permTick++ }
+    val batteryOk = remember(permTick) { ReminderAlarms.batteryUnrestricted(ctx) }
     val scope = rememberCoroutineScope()
     // 当前时间源的显示名：内置源按界面语言取名，自定义源用用户填的名字。
     val currentSourceLabel = Sources.byId(prefs.sourceId).labelText(ctx)
@@ -118,7 +132,19 @@ fun TimePage(
 
     // 自动同步已经移到 Application（AutoSync），这里只负责手动同步
 
-    PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
+    // 浮钮关掉时，首页回到旧入口：列表里一行「启动悬浮窗」，行为与浮钮完全一致。
+    val prefsRev by prefs.revision.collectAsState()
+    // 读一下 revision，prefs 改动（含浮钮开关、悬浮窗开关）后这段才会重新计算
+    val fabOff = remember(prefsRev) { !prefs.fabEnabled }
+    // 首页底部有一颗右下角启动浮钮，列表末尾多留一格高度，滚到底也不会被它压住；
+    // 浮钮关掉后那格留白也就没必要了。
+    val listPadding = PaddingValues(
+        top = contentPadding.calculateTopPadding(),
+        bottom = contentPadding.calculateBottomPadding() + if (fabOff) 12.dp else 92.dp
+    )
+    val overlayRunning = remember(prefsRev, overlayPermitted) { prefs.overlayOn && overlayPermitted }
+
+    PageList(contentPadding = listPadding, scrollBehavior = scrollBehavior) {
         groupCard {
             val active = Events.active(nowState)
             // 事件切换（id 变）时重置回倒计时态。
@@ -251,6 +277,41 @@ fun TimePage(
 
         groupTitle(tActions)
         groupCard {
+            if (fabOff) {
+                ArrowPreference(
+                    title = stringResource(
+                        if (overlayRunning) R.string.home_launch_running
+                        else R.string.home_launch_title
+                    ),
+                    summary = if (!overlayPermitted) stringResource(R.string.home_launch_perm)
+                    else stringResource(R.string.home_launch_hint),
+                    startAction = {
+                        LeadingIcon(if (overlayRunning) AppIcons.stop else AppIcons.play)
+                    },
+                    onClick = {
+                        // 与浮钮同一套 toggle：运行中点了就关窗，未运行就开窗并退出应用
+                        val runningNow = prefs.overlayOn && overlayPermitted
+                        if (runningNow) {
+                            OverlayController.hide(ctx)
+                            android.widget.Toast.makeText(
+                                ctx,
+                                res.getString(R.string.home_launch_closed),
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            prefs.overlayOn = true
+                            if (overlayPermitted) {
+                                com.eta.preciseclock.overlay.AppGate.visible = false
+                                prefs.overlayWindow = true
+                                OverlayController.show(ctx)
+                                (ctx as? android.app.Activity)?.moveTaskToBack(true)
+                            } else {
+                                onRequestOverlay()
+                            }
+                        }
+                    }
+                )
+            }
             ArrowPreference(
                 title = stringResource(R.string.time_sync_title),
                 summary = message.ifBlank { if (syncing) stringResource(R.string.time_syncing) else stringResource(R.string.time_sync_idle) },
@@ -264,24 +325,30 @@ fun TimePage(
                 },
                 onClick = doSync
             )
-            SwitchPreference(
-                title = stringResource(R.string.time_overlay_title),
-                summary = if (overlayPermitted) stringResource(R.string.time_overlay_summary_on)
-                else stringResource(R.string.time_overlay_summary_perm),
-                checked = prefs.overlayOn,
-                startAction = { LeadingIcon(AppIcons.appWindow) },
-                onCheckedChange = { on ->
-                    prefs.overlayOn = on
-                    if (on) {
-                        if (overlayPermitted) OverlayController.show(ctx) else onRequestOverlay()
-                    } else {
-                        OverlayController.hide(ctx)
+            if (prefs.overlayOn && !batteryOk) {
+                ArrowPreference(
+                    title = stringResource(R.string.about_battery_title),
+                    summary = stringResource(R.string.home_battery_hint),
+                    startAction = { LeadingIcon(AppIcons.brightness) },
+                    onClick = {
+                        val direct = runCatching {
+                            permLauncher.launch(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                    .setData(Uri.parse("package:" + ctx.packageName))
+                            )
+                        }.isSuccess
+                        if (!direct) runCatching {
+                            permLauncher.launch(
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 }
+
 
 @Composable
 private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {

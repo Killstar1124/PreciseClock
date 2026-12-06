@@ -161,6 +161,13 @@ fun SettingsPage(
 
         groupTitle(tData)
         groupCard {
+            SwitchPreference(
+                title = stringResource(R.string.settings_auto_update_title),
+                summary = stringResource(R.string.settings_auto_update_summary),
+                checked = prefs.autoCheckUpdate,
+                startAction = { LeadingIcon(AppIcons.refresh) },
+                onCheckedChange = { prefs.autoCheckUpdate = it }
+            )
             ArrowPreference(
                 title = stringResource(R.string.route_backup),
                 summary = stringResource(R.string.settings_backup_summary),

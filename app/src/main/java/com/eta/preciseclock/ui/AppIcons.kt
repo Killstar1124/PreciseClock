@@ -6,6 +6,8 @@ package com.eta.preciseclock.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -123,6 +125,8 @@ object AppIcons {
     private val fReport = sym { MiuixIcons.Symbol.Report }
     private val fSave = sym { MiuixIcons.Symbol.Save }
     private val fShare = sym { MiuixIcons.Symbol.Share }
+    private val fPlay = Icons.Rounded.PlayArrow
+    private val fStop = Icons.Rounded.Stop
 
     // 显示与样式
     val layout: ImageVector get() = fLayout
@@ -138,6 +142,8 @@ object AppIcons {
 
     // 设备与展示
     val appWindow: ImageVector get() = fAppWindow
+    val play: ImageVector get() = fPlay
+    val stop: ImageVector get() = fStop
     val lock: ImageVector get() = fLock
     val sun: ImageVector get() = fSun
     val move: ImageVector get() = fMove

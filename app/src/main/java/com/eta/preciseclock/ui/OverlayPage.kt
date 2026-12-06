@@ -1,33 +1,52 @@
 package com.eta.preciseclock.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Prefs
+import com.eta.preciseclock.time.ReminderAlarms
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
+
 /**
- * 显示页（总览）：两条纯箭头入口，分别进「悬浮窗」「超级岛」二级页；
- * 时间格式、时间源、延迟、常亮等共用项留在本页。
+ * 显示页（总览）：两条纯箭头入口分别进「悬浮窗」「超级岛」二级页，另有一组后台保活；
+ * 时间格式、显示内容、延迟、常亮等共用项留在本页。
  */
 @Composable
 fun OverlayPage(
     prefs: Prefs,
     onOpenWindow: () -> Unit,
     onOpenIsland: () -> Unit,
+    onOpenFab: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
+    val ctx = LocalContext.current
     var showFormatDialog by remember { mutableStateOf(false) }
+    // 跳去系统权限页回来后刷新一次白名单状态，不然界面还停留在旧结论上。
+    var permTick by remember { mutableIntStateOf(0) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { permTick++ }
+    val batteryOk = remember(permTick) { ReminderAlarms.batteryUnrestricted(ctx) }
+    val tFab = stringResource(R.string.group_fab)
     val tWindow = stringResource(R.string.group_window)
     val tIsland = stringResource(R.string.group_island)
+    val tSurvival = stringResource(R.string.group_survival)
     val tContent = stringResource(R.string.group_content)
     val tScreen = stringResource(R.string.group_screen)
     val fmtPresets = listOf(
@@ -39,6 +58,17 @@ fun OverlayPage(
     )
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
+        groupTitle(tFab)
+        groupCard {
+            ArrowPreference(
+                title = stringResource(R.string.route_fab),
+                summary = if (prefs.fabEnabled) stringResource(R.string.route_fab_summary_on)
+                else stringResource(R.string.route_fab_summary_off),
+                startAction = { LeadingIcon(AppIcons.play) },
+                onClick = onOpenFab
+            )
+        }
+
         groupTitle(tWindow)
         groupCard {
             ArrowPreference(
@@ -56,6 +86,42 @@ fun OverlayPage(
                 summary = stringResource(R.string.overlay_island_summary),
                 startAction = { LeadingIcon(AppIcons.timer) },
                 onClick = onOpenIsland
+            )
+        }
+
+        groupTitle(tSurvival)
+        groupCard {
+            ArrowPreference(
+                title = stringResource(R.string.about_battery_title),
+                summary = if (batteryOk) stringResource(R.string.about_battery_on)
+                else stringResource(R.string.about_battery_off),
+                startAction = { LeadingIcon(AppIcons.brightness) },
+                onClick = {
+                    val direct = runCatching {
+                        permLauncher.launch(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                .setData(Uri.parse("package:" + ctx.packageName))
+                        )
+                    }.isSuccess
+                    if (!direct) runCatching {
+                        permLauncher.launch(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        )
+                    }
+                }
+            )
+            ArrowPreference(
+                title = stringResource(R.string.about_autostart_title),
+                summary = stringResource(R.string.about_autostart_summary),
+                startAction = { LeadingIcon(AppIcons.settings) },
+                onClick = {
+                    runCatching {
+                        permLauncher.launch(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", ctx.packageName, null))
+                        )
+                    }
+                }
             )
         }
 

@@ -31,6 +31,25 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.50", "2026-12-06", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首页右下角液态玻璃启动浮钮：点击开窗并退出应用；悬浮窗运行中再点即关闭并留在应用内；长按直接进入外观与样式页；显示页新增「启动浮钮」二级页，可调显示/隐藏、钮身形状、尺寸与靠边距离；关掉浮钮后首页「操作」组恢复「开启悬浮窗」入口；另可自定义图标样式、图标颜色、不透明度与液态玻璃材质",
+                "A liquid-glass launch FAB at the bottom-right of the home page: tap to open the window and leave the app; tap again while running to close it and stay in the app; long-press opens the Appearance page; a Launch Button page on the Display page tunes visibility, shape, size and edge distance; with the button off the home page falls back to a Start Floating Clock row under Actions, plus custom icon style, icon color, opacity and glass material",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗前后台可见性自动同步：回到应用自动收起、退到后台自动恢复；隐身窗口整块触摸穿透，不再挡住首页按钮",
+                "The floating window shows/hides with foreground and background: it collapses on app entry and restores in background; the hidden window passes touches through, so it no longer blocks the home button",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "显示页新增「后台保活」组，提供电池优化白名单与自启动入口，首页在未加白名单时给出可点提示；前后台闸门检查改为事件驱动，兜底核对降频，减少无谓耗电",
+                "A Background group on the Display page offers battery whitelist and autostart shortcuts, and the home page hints when the app is not whitelisted; foreground/background gating is event-driven with a lower-frequency fallback check to save power",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.42", "2026-12-04", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

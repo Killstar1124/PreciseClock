@@ -56,7 +56,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // 版本号只有一个来源：app/build.gradle.kts（经 BuildConfig 编译进来），不再在代码里另写一份。
@@ -224,13 +223,6 @@ fun AboutPage(
             groupTitle(projectTitle)
             groupCard {
                 CheckUpdateRow(knownRelease = pendingRelease, onNewRelease = onNewRelease)
-                SwitchPreference(
-                    title = stringResource(R.string.settings_auto_update_title),
-                    summary = stringResource(R.string.settings_auto_update_summary),
-                    checked = prefs.autoCheckUpdate,
-                    startAction = { LeadingIcon(AppIcons.refresh) },
-                    onCheckedChange = { prefs.autoCheckUpdate = it }
-                )
                 // 外链单独一行，右侧是链接图标而不是箭头。
                 BasicComponent(
                     title = "GitHub",

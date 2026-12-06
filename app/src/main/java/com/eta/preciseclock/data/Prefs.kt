@@ -127,6 +127,47 @@ class Prefs private constructor(ctx: Context) {
         get() = b("glass_bar", true)
         set(v) = put("glass_bar", v)
 
+    // ---------- 首页启动浮钮 ----------
+    /** 是否显示首页右下角的启动浮钮（关掉后仍可在「显示」页控制悬浮窗） */
+    var fabEnabled: Boolean
+        get() = b("fab_enabled", true)
+        set(v) = put("fab_enabled", v)
+
+    /** 浮钮直径，44–72dp，默认 56dp */
+    var fabSize: Int
+        get() = i("fab_size", 56)
+        set(v) = put("fab_size", v.coerceIn(44, 72))
+
+    /** 浮钮距屏幕右边缘的距离，12–64dp，默认 40dp */
+    var fabMarginEnd: Int
+        get() = i("fab_margin_end", 40)
+        set(v) = put("fab_margin_end", v.coerceIn(12, 64))
+
+    /** 浮钮形状：circle 正圆 / squircle 圆角方形 */
+    var fabShape: String
+        get() = s("fab_shape", "circle").takeIf { it in setOf("circle", "squircle") } ?: "circle"
+        set(v) = put("fab_shape", v.takeIf { it in setOf("circle", "squircle") } ?: "circle")
+
+    /** 浮钮图标：playstop 播放/停止（随状态切换）/ clock 时钟 / dot 纯圆点 */
+    var fabIcon: String
+        get() = s("fab_icon", "playstop").takeIf { it in setOf("playstop", "clock", "dot") } ?: "playstop"
+        set(v) = put("fab_icon", v.takeIf { it in setOf("playstop", "clock", "dot") } ?: "playstop")
+
+    /** 浮钮图标颜色：theme 跟随主题色 / white 白色 / ink 深墨色 */
+    var fabTint: String
+        get() = s("fab_tint", "theme").takeIf { it in setOf("theme", "white", "ink") } ?: "theme"
+        set(v) = put("fab_tint", v.takeIf { it in setOf("theme", "white", "ink") } ?: "theme")
+
+    /** 浮钮不透明度，40–100（%），默认 100 */
+    var fabOpacity: Int
+        get() = i("fab_opacity", 100)
+        set(v) = put("fab_opacity", v.coerceIn(40, 100))
+
+    /** 浮钮是否走液态玻璃折射（关掉就是实色圆底，省电也更实心） */
+    var fabGlass: Boolean
+        get() = b("fab_glass", true)
+        set(v) = put("fab_glass", v)
+
     // ---------- 超级岛通知样式 ----------
     /** 岛上图标：clock / calendar / globe / custom */
     var islandIcon: String
@@ -390,6 +431,14 @@ class Prefs private constructor(ctx: Context) {
         "ui_scale" to uiScale,
         "floating_bar" to floatingBar,
         "glass_bar" to glassBar,
+        "fab_enabled" to fabEnabled,
+        "fab_size" to fabSize,
+        "fab_margin_end" to fabMarginEnd,
+        "fab_shape" to fabShape,
+        "fab_icon" to fabIcon,
+        "fab_tint" to fabTint,
+        "fab_opacity" to fabOpacity,
+        "fab_glass" to fabGlass,
         "blur_enabled" to blurEnabled,
         "blur_radius" to blurRadius,
         "back_distance" to backDistance,
@@ -449,6 +498,14 @@ class Prefs private constructor(ctx: Context) {
         (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.75f, 1.1f) }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
         (map["glass_bar"] as? Boolean)?.let { glassBar = it }
+        (map["fab_enabled"] as? Boolean)?.let { fabEnabled = it }
+        (map["fab_size"] as? Number)?.let { fabSize = it.toInt().coerceIn(44, 72) }
+        (map["fab_margin_end"] as? Number)?.let { fabMarginEnd = it.toInt().coerceIn(12, 64) }
+        (map["fab_shape"] as? String)?.let { fabShape = it }
+        (map["fab_icon"] as? String)?.let { fabIcon = it }
+        (map["fab_tint"] as? String)?.let { fabTint = it }
+        (map["fab_opacity"] as? Number)?.let { fabOpacity = it.toInt().coerceIn(40, 100) }
+        (map["fab_glass"] as? Boolean)?.let { fabGlass = it }
         (map["blur_enabled"] as? Boolean)?.let { blurEnabled = it }
         (map["blur_radius"] as? Number)?.let { blurRadius = it.toInt().coerceIn(0, 30) }
         (map["back_distance"] as? Number)?.let { backDistance = it.toInt().coerceIn(20, 100) }

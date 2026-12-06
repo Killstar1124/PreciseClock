@@ -64,6 +64,11 @@ class OverlayService : Service() {
             instance?.detachViews()
         }
 
+        /** 依据 AppGate 同步主胶囊可见性；[rebuild] 为真时顺带重建掉挂载的旧窗口。 */
+        fun syncGateNow(rebuild: Boolean = true) {
+            instance?.syncGate(rebuild)
+        }
+
         fun start(ctx: Context, reposition: Boolean = false) {
             val intent = Intent(ctx, OverlayService::class.java)
                 .setAction(ACTION_SHOW)
@@ -176,6 +181,7 @@ class OverlayService : Service() {
             // 以前只改 prefs、窗口原地不动，得关掉再开才生效。
             if (intent?.getBooleanExtra(EXTRA_REPOSITION, false) == true) repositionToPrefs()
         }
+        syncGate(rebuild = false)
         return START_STICKY
     }
 
@@ -233,12 +239,25 @@ class OverlayService : Service() {
         return f
     }
 
+    /**
+     * 应用在前台时胶囊是 INVISIBLE，但窗口本身仍会吃掉落在它矩形内的点击，
+     * 把屏幕右下角的悬浮钮挡住。所以前台态再叠一个 FLAG_NOT_TOUCHABLE 让整窗穿透。
+     */
+    private fun gatedFlags(): Int {
+        val base = windowFlags()
+        return if (AppGate.visible) {
+            base or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            base
+        }
+    }
+
     private fun initialParams(): WindowManager.LayoutParams {
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            windowFlags(),
+            gatedFlags(),
             PixelFormat.TRANSLUCENT
         )
         p.gravity = Gravity.TOP or Gravity.START
@@ -476,7 +495,7 @@ class OverlayService : Service() {
             root?.post { placeCloseHandle() }
         }
 
-        p.flags = windowFlags()
+        p.flags = gatedFlags()
         // 挂到 WindowManager 的是外层 frame（root），布局参数必须更新它；
         // 之前重构后误把内层内容视图 container 传进去，窗口位置/尺寸刷新不生效。
         val mounted = root
@@ -650,11 +669,60 @@ class OverlayService : Service() {
             1000L - now % 1000L
         }
 
+    /**
+     * App 回到前台时收起胶囊，退到后台时再显示（和超级岛走同一道闸门）。
+     *
+     * [rebuild] 为真时：若旧视图已被系统摘掉、引用却还挂着，就重建一次窗口，
+     * 避免回后台后空挂旧引用、胶囊再也不出现。ticker 周期调用时传 false，
+     * 刚 addView 还没走完 attach 回调的瞬间不能据此判定掉挂载，免得反复重建。
+     */
+    private fun syncGate(rebuild: Boolean) {
+        val r = root ?: return
+        if (rebuild && !r.isAttachedToWindow) {
+            showOverlay()
+            return
+        }
+        // 用 INVISIBLE 而不是 GONE：GONE 会让 wrap_content 的窗口缩到 0，
+        // 再次显示时要重新测量 + 重建 surface，真机上能看到近 1 秒的空窗；
+        // INVISIBLE 保留尺寸与 surface，切回来当帧就可见。
+        //
+        // 但 INVISIBLE 只让 View 不接收触摸，窗口本身仍然吃掉落在它矩形内的点击，
+        // 于是应用内的悬浮钮会被这颗"隐身"的胶囊挡住而点不动。
+        // 收起时额外加 FLAG_NOT_TOUCHABLE，把窗口整块变成穿透，点击照常落到应用上。
+        val vis = if (AppGate.visible) View.INVISIBLE else View.VISIBLE
+        if (r.visibility != vis) r.visibility = vis
+        closeHandle?.let { if (it.visibility != vis) it.visibility = vis }
+        val p = params ?: return
+        val wantFlags = gatedFlags()
+        if (p.flags != wantFlags) {
+            p.flags = wantFlags
+            runCatching { wm.updateViewLayout(r, p) }
+        }
+        // 穿透样式的 ✕ 是独立小窗，同样会在隐身期挡住应用内的点击
+        val cp = closeParams
+        if (cp != null && closeAdded) {
+            val wantCloseFlags = if (AppGate.visible) {
+                cp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            } else {
+                cp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            }
+            if (cp.flags != wantCloseFlags) {
+                cp.flags = wantCloseFlags
+                closeHandle?.let { runCatching { wm.updateViewLayout(it, cp) } }
+            }
+        }
+    }
+
     private fun startTicker() {
         stopTicker()
         if (ticker != null) return
+        // 闸门（前台/后台可见性）事件驱动已经在 onStartCommand / apply 里同步过，
+        // ticker 这里只做兜底：每第 5 拍核一次，避免每秒都重算一次 flags。
+        var gateTick = 0
         val r = object : Runnable {
             override fun run() {
+                gateTick++
+                if (gateTick % 5 == 0) syncGate(rebuild = false)
                 updateContent()
                 handler.postDelayed(this, tickDelayMs())
             }
@@ -841,7 +909,16 @@ object OverlayController {
         val wantIsland = master && prefs.islandOn && !AppGate.visible
 
         if (wantOverlay) {
+            // 先让已存活的实例立刻跟上前台/后台状态，再发启动意图。
+            // 以前只依赖 start 之后的回调，后台被限制启动服务时就会白等一两秒才出现。
+            OverlayService.syncGateNow()
             runCatching { OverlayService.start(ctx, reposition) }
+            OverlayService.syncGateNow()
+            // 补一次：切前后台那一瞬窗口可能还没走完 attach，400ms 后再核一遍，
+            // 掉挂载就重建，避免胶囊拖到下一轮 tick 才出现。
+            Handler(Looper.getMainLooper()).postDelayed({
+                runCatching { OverlayService.syncGateNow() }
+            }, 400L)
         } else {
             OverlayService.detachNow()
             OverlayService.stop(ctx)

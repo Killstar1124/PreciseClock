@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,8 +65,10 @@ import com.eta.preciseclock.ui.CreditsPage
 import com.eta.preciseclock.ui.FontResult
 import com.eta.preciseclock.ui.CustomSourcePage
 import com.eta.preciseclock.ui.EventPage
+import com.eta.preciseclock.ui.FabPage
 import com.eta.preciseclock.ui.LiquidGlassBottomBar
 import com.eta.preciseclock.ui.AppIcons
+import com.eta.preciseclock.ui.GlassLaunchButton
 import com.eta.preciseclock.ui.MainNav
 import com.eta.preciseclock.ui.OnboardingOverlay
 import com.eta.preciseclock.ui.OverlayAppearancePage
@@ -162,6 +167,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // 回到应用里：超级岛先收起，别挡自己的界面
         com.eta.preciseclock.overlay.AppGate.visible = true
+        // 直接同步一次，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）
+        com.eta.preciseclock.overlay.OverlayService.syncGateNow()
         OverlayController.apply(this)
     }
 
@@ -169,6 +176,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // 离开应用：超级岛（如果有开）这时才上岛
         com.eta.preciseclock.overlay.AppGate.visible = false
+        // 同样立刻把胶囊放出来，不等后台拉起服务的回调
+        com.eta.preciseclock.overlay.OverlayService.syncGateNow()
         OverlayController.apply(this)
         if (Prefs.get(this).hideFromRecents) finishAndRemoveTask()
     }
@@ -212,6 +221,7 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Event(R.string.route_event),
     Overlay(R.string.nav_display),
     OverlayWindow(R.string.route_overlay_window),
+    Fab(R.string.route_fab),
     Island(R.string.route_island),
     OverlayAppearance(R.string.route_appearance),
     Settings(R.string.nav_settings),
@@ -390,6 +400,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     prefs = prefs,
                                     onOpenWindow = { open(AppRoute.OverlayWindow) },
                                     onOpenIsland = { open(AppRoute.Island) },
+                                    onOpenFab = { open(AppRoute.Fab) },
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -398,6 +409,11 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     onOpenAppearance = { open(AppRoute.OverlayAppearance) },
                                     overlayPermitted = overlayPermitted,
                                     onRequestOverlay = requestOverlay,
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
+                                AppRoute.Fab -> FabPage(
+                                    prefs = prefs,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -434,7 +450,12 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                 }
             }
             if (route == AppRoute.Shell) {
-                ClockShell(prefs) { index, bottomSpace -> page(rootRoutes[index], bottomSpace) }
+                ClockShell(
+                    prefs = prefs,
+                    overlayPermitted = overlayPermitted,
+                    onRequestOverlay = requestOverlay,
+                    onOpenAppearance = { open(AppRoute.OverlayAppearance) }
+                ) { index, bottomSpace -> page(rootRoutes[index], bottomSpace) }
             } else {
                 page(route, 0.dp)
             }
@@ -459,9 +480,19 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
 @Composable
 private fun ClockShell(
     prefs: Prefs,
+    overlayPermitted: Boolean,
+    onRequestOverlay: () -> Unit,
+    onOpenAppearance: () -> Unit,
     page: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit
 ) {
     val scheme = MiuixTheme.colorScheme
+    val activityCtx = LocalContext.current
+    // 订阅 prefs 变更：浮钮要在「已开 / 已关」之间实时换状态，不能等下次重组
+    val prefsRev by prefs.revision.collectAsState()
+    val overlayRunning = remember(prefsRev, overlayPermitted) {
+        prefs.overlayOn && overlayPermitted
+    }
+    val closedHint = stringResource(R.string.home_launch_closed)
     val pager = rememberPagerState(pageCount = { rootRoutes.size })
     val selection = rememberShellSelection(pager)
     val glassOn = prefs.blurEnabled && Build.VERSION.SDK_INT >= 33
@@ -526,6 +557,106 @@ private fun ClockShell(
                 ) {
                     // Pass bottom clearance as scroll content padding, not a clipped opaque strip.
                     page(index, inner.calculateBottomPadding())
+                }
+            }
+
+            // 首页右下角的液态玻璃启动钮（标准 FAB 尺寸与站位）：与底栏采样同一层捕获。
+            // 只在本页显示；切换页面时淡入淡出，不做位移。
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selection.selectedIndex == 0 && prefs.fabEnabled,
+                enter = androidx.compose.animation.fadeIn(
+                    animationSpec = androidx.compose.animation.core.tween(220)
+                ),
+                exit = androidx.compose.animation.fadeOut(
+                    animationSpec = androidx.compose.animation.core.tween(160)
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = prefs.fabMarginEnd.dp,
+                        bottom = inner.calculateBottomPadding() + 16.dp,
+                    )
+            ) {
+                val fabSizeDp = prefs.fabSize.dp
+                // 图标颜色/材质/不透明度都在「启动浮钮」页里可调，这里只负责取值
+                val fabIconColor = when (prefs.fabTint) {
+                    "white" -> Color.White
+                    "ink" -> Color(0xFF1B1B1B)
+                    else -> MiuixTheme.colorScheme.primary
+                }
+                GlassLaunchButton(
+                    backdrop = barBackdrop,
+                    blurEnabled = prefs.glassBar && glassOn,
+                    intensity = glassIntensity,
+                    surfaceAlpha = prefs.fabOpacity / 100f,
+                    glass = prefs.fabGlass,
+                    buttonSize = fabSizeDp,
+                    shape = if (prefs.fabShape == "squircle") {
+                        androidx.compose.foundation.shape.RoundedCornerShape(percent = 28)
+                    } else {
+                        androidx.compose.foundation.shape.CircleShape
+                    },
+                    active = overlayRunning,
+                    onLongPress = onOpenAppearance,
+                    onClick = {
+                        // 状态一律现读，不用重组时算好的快照：
+                        // 悬浮窗被 ✕ 或系统悄悄停掉时，快照会滞后，导致本来该关窗却走了开窗路径（退出应用）。
+                        val runningNow = prefs.overlayOn && overlayPermitted
+                        if (runningNow) {
+                            // 已在运行：这颗钮变成「关窗」，收起悬浮窗，人留在应用里。
+                            // 应用内胶囊本来就是收起的，点了看不到变化，所以给一条提示。
+                            OverlayController.hide(activityCtx)
+                            // 用系统 Toast：Snackbar 会压在底栏和这颗钮上，盖住界面
+                            android.widget.Toast.makeText(
+                                activityCtx,
+                                closedHint,
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            prefs.overlayOn = true
+                            if (overlayPermitted) {
+                                // 先摘掉「在前台」标记，再建窗：窗口一挂上就是可见状态，
+                                // 不用等 onStop 再切可见性，省掉那一拍延迟。
+                                com.eta.preciseclock.overlay.AppGate.visible = false
+                                prefs.overlayWindow = true
+                                OverlayController.show(activityCtx)
+                                (activityCtx as? android.app.Activity)?.moveTaskToBack(true)
+                            } else {
+                                onRequestOverlay()
+                            }
+                        }
+                    }
+                ) {
+                    when (prefs.fabIcon) {
+                        // 纯圆点：不画图标，靠一个实心小圆当"开关灯"
+                        "dot" -> Box(
+                            modifier = Modifier
+                                .size((fabSizeDp.value * 0.18f).dp)
+                                .background(fabIconColor, androidx.compose.foundation.shape.CircleShape)
+                        )
+
+                        "clock" -> Icon(
+                            imageVector = com.eta.preciseclock.ui.AppIcons.clock,
+                            contentDescription = stringResource(R.string.route_fab),
+                            tint = fabIconColor,
+                            modifier = Modifier.size((fabSizeDp.value * 0.46f).dp)
+                        )
+
+                        else -> Icon(
+                            imageVector = if (overlayRunning) {
+                                com.eta.preciseclock.ui.AppIcons.stop
+                            } else {
+                                com.eta.preciseclock.ui.AppIcons.play
+                            },
+                            contentDescription = stringResource(
+                                if (overlayRunning) R.string.home_launch_running
+                                else R.string.home_launch_title
+                            ),
+                            tint = fabIconColor,
+                            // 图标随钮身等比缩放，改尺寸时不会被衬得过小或撑满
+                            modifier = Modifier.size((fabSizeDp.value * 0.46f).dp)
+                        )
+                    }
                 }
             }
         }
