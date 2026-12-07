@@ -34,7 +34,7 @@
 | **悬浮窗** | 三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字；可拖拽、可锁定、位置记忆；可设背景与文字色，毫秒段与副行可独立配色，字号字重与自定义字体；外圈动态流光边与柔光晕可自定义颜色、范围、速度与混色；首页右下角液态玻璃浮钮一键开关，长按直达外观页，浮钮圆角、横向拉伸（可成正圆也可成扁长胶囊）、图标大小、尺寸、靠边距离、颜色/不透明度/材质可调，三个相关页面顶部均有实时预览 |
 | **超级岛** | 推广常驻通知（promoted ongoing）收进状态栏胶囊；图标即通知 smallIcon，岛上显示到秒，毫秒交给悬浮窗；可换图标、调图标占槽比例、自定义左右通知内容 |
 | **外观** | 主题（浅色/深色/跟随系统）、Mount 主题取色、页面壁纸、语言、界面缩放；悬浮底栏、液态玻璃与模糊开关；悬浮窗字体、字号、字重与导入字体 |
-| **其他** | 首次启动引导、配置导出/导入、引用项目与许可证清单、更新日志、隐私协议、应用日志导出、捐赠与反馈入口、电池优化白名单与自启动引导 |
+| **其他** | 首次启动引导、配置导出/导入、引用项目与许可证清单、更新日志、隐私协议、崩溃与诊断日志查看 / 保存 / 分享、捐赠与反馈入口、电池优化白名单与自启动引导 |
 
 > 毫秒级精度的现实边界：网络往返、服务器响应、系统调度都会吃掉几毫秒到几十毫秒。
 > 悬浮窗显示的是本机推算时间，真实误差取决于所选时间源和你的网络，抢购请预留余量。
@@ -78,6 +78,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 | `INTERNET` / `ACCESS_NETWORK_STATE` | 校时请求、判断网络可用 |
 | `SYSTEM_ALERT_WINDOW` | 悬浮时钟绘制在其它应用上层；**不具备读屏能力** |
 | `POST_NOTIFICATIONS` | 事件提醒、超级岛状态与前台服务常驻通知 |
+| `POST_PROMOTED_NOTIFICATIONS` | 超级岛以推广常驻通知收进状态栏胶囊 |
 | `VIBRATE` | 到点提醒震动 |
 | `USE_EXACT_ALARM`（`SCHEDULE_EXACT_ALARM` 仅 ≤32） | 到点精确闹钟，进程被回收后仍能响 |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | 后台维持校时与悬浮窗 |
@@ -92,7 +93,9 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 app/src/main/java/com/eta/preciseclock/
 ├── MainActivity.kt           # 路由、外壳、顶栏与页面分发
 ├── PreciseClockApp.kt       # Application 入口与全局初始化
-├── CrashReporter.kt        # 未捕获异常落盘日志
+├── CrashReporter.kt         # 未捕获异常落盘日志（私有 / 外部 / 历史三份，历史只留最近 3 条）
+├── CrashUi.kt               # 启动失败 / 安全模式 / 日志页兜底的纯系统控件界面
+├── CrashLogActivity.kt       # 崩溃日志查看页（Compose 渲染，失败退回 CrashUi）
 ├── LocaleHelper.kt          # 界面语言跟随与切换
 ├── data/
 │   ├── Prefs.kt             # 全部偏好项（SharedPreferences）
@@ -124,12 +127,15 @@ app/src/main/java/com/eta/preciseclock/
     ├── SettingsPage.kt      # 主题、底栏、语言、缩放与数据
     ├── AboutPage.kt         # 项目、支持与反馈、版本信息
     ├── DonateDialog.kt      # 赞赏弹窗：赞赏码与自愿赞助说明
+    ├── LogDialog.kt         # 诊断日志弹窗：查看崩溃日志、保存 / 分享报告
+    ├── CrashLogPage.kt      # 崩溃日志页：玻璃顶栏 + 卡内独立滚动
     ├── EventPage.kt / TimeSourcePage.kt / CustomSourcePage.kt / CreditsPage.kt
     ├── OnboardingPage.kt     # 首次启动引导
     ├── GlassLaunchButton.kt  # 首页玻璃浮钮组件
     ├── OverlayToggle.kt      # 悬浮窗开关共用逻辑
     ├── LiquidGlassBottomBar.kt + liquid/  # 液态玻璃底栏
-    └── AppIcons.kt / ColorPicker.kt / FontPicker.kt / ... # 图标、取色、字体等通用件
+    ├── BrushExt.kt           # 单色安全渐变兜底，避免单色 Brush 构造崩溃
+    └── AppIcons.kt / ColorPicker.kt / FontPicker.kt / Common.kt / Sheets.kt / ... # 图标、取色、字体等通用件
 ```
 
 ## 已知限制
