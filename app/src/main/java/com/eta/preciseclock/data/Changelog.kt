@@ -31,6 +31,85 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.60", "2026-12-07", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复开启超级岛后启动即闪退：前台服务改为在 onCreate 第一时刻就挂起前台通知，并且只在应用可见时启动；切前后台不再反复停起服务",
+                "Fix the launch crash after enabling the island: the foreground notification is now posted at the very start of onCreate, the service is only started while the app is visible, and it no longer stops and restarts when switching apps",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "崩溃日志页按 Miuix 规范重做：玻璃毛玻璃大标题顶栏 + 可返回，日志位置与日志内容各占一张卡片，日志卡高度固定、卡内独立滚动（不用再一路滑到底找按钮），底部主题色按钮；Compose 起不来时自动退回纯系统控件版",
+                "The crash log page follows the Miuix spec: frosted-glass large-title top bar with back, separate cards for log location and content, themed buttons at the bottom; it falls back to the plain system-view version if Compose cannot render",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "岛图标连续渲染失败 3 次自动退回内置资源图标，换图或换类型后自动复位；解码出的中间位图用完即回收；岛刷新对齐整秒；崩溃日志单份封顶 256 KB，历史只保留最近 3 条",
+                "After 3 consecutive icon render failures the island falls back to the built-in resource icon and resets when the icon changes; intermediate decoded bitmaps are recycled immediately; island ticks align to whole seconds; each crash log is capped at 256 KB and the history keeps only the latest 3",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "崩溃日志入口收进「关于 → 发送日志」弹窗，不再占用第二个桌面图标；开机或应用更新后，若悬浮窗 / 岛仍开着，发一条低优先级提示通知，点进应用即可恢复",
+                "The crash log entry moves into the About → Send log dialog and no longer takes a second launcher icon; after boot or an app update, a low-priority notice is posted when the overlay or island is still enabled, and tapping it opens the app to restore",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "超级岛改为推广常驻通知方案：图标直接作为通知 smallIcon，配合 promoted ongoing 与 shortCriticalText 参数交给系统收进状态栏胶囊；不再经第三方模块代发，刷新链路更短",
+                "The island is rebuilt on the promoted ongoing notification approach: the icon becomes the notification smallIcon, and promoted ongoing plus shortCriticalText extras let the system place it in the status-bar capsule; it no longer relies on a third-party module to forward it",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Removed,
+                "移除 HyperIsland ToolKit 依赖与 focus.param 自定义布局链路，设置页去掉「原生上岛」开关；旧备份里的该开关仅保留兼容，不再参与运行",
+                "Remove the HyperIsland ToolKit dependency and the focus.param custom-layout pipeline; the Native Island toggle is dropped from settings. The old backup key stays only for compatibility and no longer affects runtime",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗在应用内被收起期间不再按毫秒频率重绘时间，只保留低频挂载兜底；退到后台后再恢复毫秒刷新，减少不可见状态下的空耗",
+                "When the overlay is hidden inside the app it no longer repaints the time at millisecond cadence, keeping only a low-frequency mount check; millisecond refresh resumes once it goes to the background, reducing idle waste",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "桌面应用图标整体放大 10%，图案居中不变，五个密度与单色图标同步调整，仍在自适应图标安全区内不被裁切",
+                "The launcher glyph is enlarged by 10% and kept centered; all densities and the monochrome icon are updated together and stay inside the adaptive-icon safe zone",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "状态改用浮点 / 整型专用状态包装，消除装箱分配；lint 提示清零",
+                "States now use dedicated float / int state wrappers to avoid boxing allocation; lint hints are cleared",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "补充时间格式化、倒计时文案、服务端时间戳换算与自定义源校验归一化等纯逻辑单测，测试用例增至 50 例",
+                "Add unit tests for time formatting, countdown text, timestamp normalization and custom-source validation; the suite grows to 50 cases",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首页启动浮钮形状完全自定义：圆角 0%–50% 连续可调，另加「横向拉伸」可拉成扁长胶囊，「图标大小」单独可调",
+                "The home launch button shape is now fully customizable: corner radius from 0% to 50%, a Horizontal Stretch option for a wide pill, and a separate Icon Size control",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "超级岛新增「岛图标大小」可调（12–28dp），自定义左侧文字过长时自动省略，右侧时间不会被挤掉",
+                "New adjustable island icon size (12–28dp); overly long custom left text is now ellipsized so the time on the right is never squeezed",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "启动浮钮、悬浮窗外观、超级岛三个页面顶部都加了独立预览区：样式、配色、字号、字体、圆角、图标等改哪项都即时生效，不用退回首页或真机验证",
+                "A dedicated preview card now sits at the top of the launch button, overlay appearance and island pages; style, colors, size, font, corners and icon update instantly as you change them",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "同步失败原因细分出连接超时与无网络两类；上次同步时间跨天时补显示月日",
+                "Sync failures are split into connection timeout and no-network cases; the last-sync time shows the date when it is not today",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "后台保活引导文案细化：区分息屏、省电模式被杀的场景，并提示部分机型需放开后台运行限制",
+                "Clarify the background guidance: distinguish screen-off and battery-saver kills, and note that some devices require lifting the background restriction",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.54", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

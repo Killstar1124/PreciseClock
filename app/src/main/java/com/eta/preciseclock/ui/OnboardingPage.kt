@@ -1,6 +1,6 @@
 package com.eta.preciseclock.ui
 
-// 首次启动引导，结构参考 HyperIsland：
+// 首次启动引导，结构为：
 // 顶部标题栏 + 右上角关闭，分步推进（按钮翻页，不可横滑），底部「上一步 / 下一步」。
 // 首末页是居中的大标题页，中间几步是真正能动手设置的页：
 // 隐私与声明（勾选后才放行）、权限检查（读真实状态并提供入口）、展示方式、外观与光效。
@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -128,7 +129,7 @@ private fun popIn(key: Any, delayMs: Int = 0, from: Float = 0.72f): Float {
 /** 引导总步数：欢迎 / 隐私 / 权限 / 展示方式 / 外观 / 完成 */
 private const val STEP_COUNT = 6
 
-/** 引导退场淡出时长，与 HyperIsland 启动遮罩一致。 */
+/** 引导退场淡出时长。 */
 private const val EXIT_MS = 420
 private const val WELCOME_STEP = 0
 private const val PRIVACY_STEP = 1
@@ -575,7 +576,7 @@ private fun PrivacyPanel(
 @Composable
 private fun EnvironmentPanel() {
     val ctx = LocalContext.current
-    var tick by remember { mutableStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
     // 授权是在系统设置里完成的，回到应用时页面可能没有重组，靠翻页/勾选这类交互触发重测
     LaunchedEffect(tick) { /* 读状态本身在下方组合里完成 */ }
 
@@ -817,7 +818,7 @@ private fun SelectCard(
 
 /**
  * 底部操作按钮：位置固定，靠「按下微缩 + 可用状态渐亮」给质感。
- * 参考 HyperIsland 的操作条——不位移、不重播入场，只在交互本身上做文章。
+ * 操作条不位移、不重播入场，只在交互本身上做文章。
  */
 @Composable
 private fun OnboardingButton(
@@ -862,7 +863,7 @@ private fun OnboardingControls(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
-    // 按钮区不做入场动画：参考 HyperIsland，底部操作条是固定的，
+    // 按钮区不做入场动画：底部操作条是固定的，
     // 动的是「可用 / 不可用」与文案本身，位置一动不动，翻页时不会闪。
     Row(
         Modifier

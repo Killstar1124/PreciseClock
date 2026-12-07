@@ -43,7 +43,7 @@ PreciseClock ("the app") is an on-device time-sync and floating-clock tool. Ther
 
 6. Third-party components and links
 
-· The open-source libraries listed under "Credits" (MiuiX, AndroidLiquidGlass, KernelSU liquid glass, HyperIsland ToolKit, AboutLibraries and others) run as local code and collect nothing.
+· The open-source libraries listed under "Credits" (MiuiX, AndroidLiquidGlass, KernelSU liquid glass, AboutLibraries and others) run as local code and collect nothing.
 · Tapping a project link opens an external browser; once you leave the app, the destination site's privacy policy applies.
 · The app bundles no analytics, advertising, push, or crash-reporting SDK. Crash records are written locally and only leave the device if you export them yourself.
 

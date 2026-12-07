@@ -276,4 +276,26 @@ class EventsTest {
         // 重复调用 / 已被 load() 顺延过时传进来的是未来时刻，不能再跳一格
         assertEquals(future, Events.nextAfterDue(future, Events.REPEAT_DAILY, now))
     }
+
+    // ---- 倒计时文案 ----
+
+    @Test
+    fun countdownText_expired_isZero() {
+        assertEquals("00:00:00", Events.countdownText(9_000L, 10_000L))
+        assertEquals("00:00:00", Events.countdownText(10_000L, 10_000L))
+    }
+
+    @Test
+    fun countdownText_withinDay_formatsHms() {
+        val now = 10_000L
+        val target = now + 1 * 3_600_000L + 2 * 60_000L + 3_000L
+        assertEquals("01:02:03", Events.countdownText(target, now))
+    }
+
+    @Test
+    fun countdownText_overDay_prefixesDay() {
+        val now = 10_000L
+        val target = now + 2 * 86_400_000L + 3 * 3_600_000L + 4 * 60_000L + 5_000L
+        assertEquals("2 03:04:05", Events.countdownText(target, now))
+    }
 }

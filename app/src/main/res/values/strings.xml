@@ -134,11 +134,11 @@
     <string name="about_log_title">发送日志</string>
     <string name="about_log_summary">导出版本、机型与崩溃记录</string>
     <string name="about_battery_title">电池优化白名单</string>
-    <string name="about_battery_on">已豁免，后台不易被系统收起</string>
-    <string name="about_battery_off">未豁免，悬浮窗和提醒可能在休眠时被关掉</string>
+    <string name="about_battery_on">已豁免：息屏、省电模式下后台不易被系统收起</string>
+    <string name="about_battery_off">未豁免：息屏或省电模式下，悬浮窗和提醒可能被系统杀掉</string>
     <string name="about_autostart_title">自启动管理</string>
-    <string name="about_autostart_summary">在系统应用详情里允许本应用自启动</string>
-    <string name="home_battery_hint">未加入电池优化白名单，后台可能被系统收起，点此前往</string>
+    <string name="about_autostart_summary">在系统应用详情中允许本应用自启动；部分机型还需在省电策略里放开后台运行限制</string>
+    <string name="home_battery_hint">未加入电池优化白名单，息屏后台可能被收起，点此前往</string>
     <string name="about_log_save">保存日志</string>
     <string name="about_log_send">发送日志</string>
     <string name="about_log_saved">日志已保存到所选位置</string>
@@ -184,11 +184,16 @@
     <string name="fab_glass_summary">开启后钮身折射背景；关闭为实色圆底，更省电也更实心</string>
     <string name="fab_show_title">显示启动浮钮</string>
     <string name="fab_show_summary">关闭后首页右下角不再出现这颗钮，改由「操作」组里的那一行控制悬浮窗</string>
-    <string name="fab_shape_title">钮身形状</string>
-    <string name="fab_shape_circle">正圆</string>
-    <string name="fab_shape_squircle">圆角方形</string>
+    <string name="fab_corner_title">圆角</string>
+    <string name="fab_corner_summary">0 为直角方形，50 为正圆</string>
+    <string name="fab_corner_summary_pill">圆角拉满即为两端半圆的胶囊</string>
+    <string name="fab_pad_title">横向拉伸</string>
+    <string name="fab_pad_summary">单侧加宽，圆角拉到满即成正胶囊</string>
+    <string name="fab_pad_square">方形</string>
+    <string name="fab_icon_size_title">图标大小</string>
+    <string name="fab_icon_size_summary">钮身内图标的相对比例</string>
     <string name="fab_size_title">尺寸</string>
-    <string name="fab_size_summary">直径越大越显眼，44–72dp</string>
+    <string name="fab_size_summary">钮身高度，44–72dp</string>
     <string name="fab_margin_title">距右边缘</string>
     <string name="fab_margin_summary">离屏幕右侧越远越靠中间，12–64dp</string>
     <string name="group_display_mode">显示方式</string>
@@ -241,6 +246,8 @@
     <string name="sync_fail_parse">响应内容无法解析时间</string>
     <string name="sync_fail_no_time">响应内容中未找到时间</string>
     <string name="sync_fail_connect">无法连接时间源</string>
+    <string name="sync_fail_timeout">连接超时，请检查网络后重试</string>
+    <string name="sync_fail_no_network">当前无网络连接</string>
     <string name="sync_fail_unknown">未知错误</string>
     <string name="home_launch_title">开启悬浮窗</string>
     <string name="home_launch_running">悬浮窗运行中 · 点击退出</string>
@@ -250,7 +257,7 @@
 
     <!-- 显示总览页 -->
     <string name="overlay_window_summary">浮在其它应用上面，可拖动、可锁定位置</string>
-    <string name="overlay_island_summary">离开本应用后，把时间挂到状态栏的岛上</string>
+    <string name="overlay_island_summary">把时间挂到状态栏胶囊上，常驻不随前后台停起</string>
     <string name="overlay_format_summary">当前 %1$s · 超级岛只显示到秒</string>
     <string name="overlay_format_title">时间格式</string>
     <string name="overlay_show_source_title">显示时间源</string>    <string name="overlay_show_source_summary">在时间下方标出正在用的源</string>
@@ -262,15 +269,10 @@
 
     <!-- 超级岛页 -->
     <string name="island_enable_title">启用超级岛</string>
-    <string name="island_enable_on">已开启：离开本应用后出现，回到这里自动收起</string>
-    <string name="island_enable_system">正在超级岛显示（系统自己绘制）</string>
-    <string name="island_enable_module">已交给 HyperIsland 模块，需在模块里勾选本应用</string>
-    <string name="island_enable_fallback">本机没有开放焦点通知，只会显示一条常驻通知</string>
-    <string name="island_native_title">原生上岛</string>
-    <string name="island_native_unsupported">本机没有开放焦点通知，只能走模块或普通通知</string>
-    <string name="island_native_on">由系统直接绘制，刷新更快</string>
-    <string name="island_native_off">交给 HyperIsland 等模块处理</string>
+    <string name="island_enable_on">已开启：常驻状态栏胶囊，刷新不依赖前后台切换</string>
     <string name="island_icon_title">通知图标样式</string>
+    <string name="island_icon_size_title">岛图标大小</string>
+    <string name="island_icon_size_summary">系统给图标的槽位是固定的，这里调图标占槽位的比例，真机岛上会同步变大变小</string>
     <string name="island_icon_clock">时钟图标</string>
     <string name="island_icon_calendar">日历图标</string>
     <string name="island_icon_globe">地球图标</string>
@@ -531,4 +533,28 @@
     <string name="language_zh">简体中文</string>
     <string name="language_en">English</string>
 
+    <string name="crash_log_app_name">崩溃日志</string>
+    <string name="crash_log_source_title">日志位置</string>
+    <string name="crash_log_source_hint">应用起不来时可从这里用文件管理器直接取走</string>
+    <string name="crash_log_body_title">日志内容</string>
+    <string name="crash_log_scroll_hint">在卡片内上下滑动可查看完整日志</string>
+    <string name="recover_channel">启动提示</string>
+    <string name="recover_title">悬浮时钟未自动启动</string>
+    <string name="recover_text">点一下恢复悬浮窗和超级岛</string>
+    <string name="crash_screen_title">启动失败</string>
+    <string name="crash_safe_title">安全模式</string>
+    <string name="crash_safe_sub">已连续崩溃 %1$d 次，为避免反复崩在这一屏，先停在安全模式。</string>
+    <string name="crash_copy">复制日志</string>
+    <string name="crash_share">分享</string>
+    <string name="crash_share_sheet">分享崩溃日志</string>
+    <string name="crash_close">关闭</string>
+    <string name="crash_open_log">日志页</string>
+    <string name="crash_reset">重置设置</string>
+    <string name="crash_retry">再试一次</string>
+    <string name="crash_reread">重新读取</string>
+    <string name="crash_auto_saved">日志已自动落盘，可从桌面「崩溃日志」单独打开</string>
+    <string name="crash_empty">暂无崩溃记录。</string>
+    <string name="crash_log_title">崩溃日志</string>
+    <string name="crash_log_sub">外部副本：%1$s</string>
+    <string name="crash_log_sub_none">外部副本不可用（无外置存储）</string>
 </resources>

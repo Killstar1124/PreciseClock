@@ -57,6 +57,8 @@ class OverlayService : Service() {
         const val EXTRA_REPOSITION = "com.eta.preciseclock.extra.REPOSITION"
         private const val CHANNEL_ID = "overlay_clock"
         private const val NOTIFY_ID = 1001
+        /** 胶囊被前后台闸门收起时的兜底轮询间隔；不刷内容，只低频核一次挂载状态。 */
+        private const val HIDDEN_TICK_MS = 500L
 
         /**
          * 当前存活的服务实例，供控制器在关闭时立即摘视图，不依赖 stopService 的时序。
@@ -746,9 +748,12 @@ class OverlayService : Service() {
         val r = object : Runnable {
             override fun run() {
                 gateTick++
+                // 在本应用内（胶囊被 INVISIBLE 收起）时不刷文字：不可见的 View 每 33ms
+                // 重绘纯属空耗，只保留低频闸门兜底；退到后台恢复毫秒/整秒刷新。
+                val hidden = AppGate.visible
                 if (gateTick % 5 == 0) syncGate(rebuild = false)
-                updateContent()
-                handler.postDelayed(this, tickDelayMs())
+                if (!hidden) updateContent()
+                handler.postDelayed(this, if (hidden) HIDDEN_TICK_MS else tickDelayMs())
             }
         }
         ticker = r
@@ -911,7 +916,7 @@ class OverlayService : Service() {
 /**
  * 应用是否在前台。
  *
- * 超级岛只在离开应用后才出现：一回到应用里就收起，免得挡自己的界面。
+ * 超级岛由自己的常驻前台服务维护，切前后台不再停起。
  * 由 MainActivity 的 onStart / onStop 维护，两个服务都读它。
  */
 object AppGate {
@@ -923,13 +928,13 @@ object OverlayController {
     /**
      * 总开关在首页。悬浮窗与超级岛互相独立：
      * - 悬浮窗：总开关 + 「悬浮窗」开关
-     * - 超级岛：总开关 + 「超级岛」开关，并且当前不在本应用里才出现
+     * - 超级岛：总开关 + 「超级岛」开关；服务只要在跑就一直挂着通知，不再按前后台反复停起
      */
     fun apply(ctx: Context, reposition: Boolean = false) {
         val prefs = Prefs.get(ctx.applicationContext)
         val master = prefs.overlayOn
         val wantOverlay = master && prefs.overlayWindow
-        val wantIsland = master && prefs.islandOn && !AppGate.visible
+        val wantIsland = master && prefs.islandOn
 
         if (wantOverlay) {
             // 先让已存活的实例立刻跟上前台/后台状态，再发启动意图。
@@ -947,20 +952,19 @@ object OverlayController {
             OverlayService.stop(ctx)
         }
         if (wantIsland) {
-            // 刚退到后台那一瞬可能撞上「后台不能启动前台服务」的限制，失败就稍后补一次
-            runCatching { IslandService.start(ctx) }.onFailure { retryIsland(ctx) }
-        } else {
-            IslandService.stop(ctx)
-        }
-    }
-
-    private fun retryIsland(ctx: Context) {
-        Handler(Looper.getMainLooper()).postDelayed({
-            val p = Prefs.get(ctx.applicationContext)
-            if (p.overlayOn && p.islandOn && !AppGate.visible) {
+            // 关键：只在应用可见时下发启动意图。
+            // 从后台调 startForegroundService，系统要么直接拦下，要么建了记录却来不及让服务跑到
+            // startForeground()，逾时就抛 ForegroundServiceDidNotStartInTimeException 崩进程——这正是之前闪退的根因。
+            // 服务一旦跑起来就常驻（START_STICKY + 一直挂通知），退到后台不需要也不可能再拉一次。
+            if (AppGate.visible && !IslandService.alive) {
                 runCatching { IslandService.start(ctx) }
+                    .onFailure { com.eta.preciseclock.CrashReporter.note(ctx, "island/start", it) }
             }
-        }, 1500L)
+        } else {
+            // 没跑就别 stopService：对一个「刚被请求拉起、还没真正 onCreate」的服务发停止，
+            // 会和系统的前台服务超时检查撞在一起，白白多出一条崩溃路径。
+            if (IslandService.alive) IslandService.stop(ctx)
+        }
     }
 
     fun show(ctx: Context) {
@@ -972,7 +976,7 @@ object OverlayController {
         Prefs.get(ctx.applicationContext).overlayOn = false
         OverlayService.detachNow()
         OverlayService.stop(ctx)
-        IslandService.stop(ctx)
+        if (IslandService.alive) IslandService.stop(ctx)
     }
 }
 

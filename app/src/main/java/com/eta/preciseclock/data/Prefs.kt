@@ -145,10 +145,20 @@ class Prefs private constructor(ctx: Context) {
         get() = i("fab_margin_end", 40)
         set(v) = put("fab_margin_end", v.coerceIn(12, 64))
 
-    /** 浮钮形状：circle 正圆 / squircle 圆角方形 */
-    var fabShape: String
-        get() = s("fab_shape", "circle").takeIf { it in setOf("circle", "squircle") } ?: "circle"
-        set(v) = put("fab_shape", v.takeIf { it in setOf("circle", "squircle") } ?: "circle")
+    /** 浮钮圆角半径（占边长百分比 0–50）；50 为正圆，0 为直角方形 */
+    var fabCorner: Int
+        get() = i("fab_corner", 50).coerceIn(0, 50)
+        set(v) = put("fab_corner", v.coerceIn(0, 50))
+
+    /** 浮钮横向拉伸量（单侧额外内边距 0–48dp）：0 为等宽方形，越大越接近扁长胶囊 */
+    var fabPad: Int
+        get() = i("fab_pad", 0).coerceIn(0, 48)
+        set(v) = put("fab_pad", v.coerceIn(0, 48))
+
+    /** 浮钮图标相对默认尺寸的比例（30–70，默认 46） */
+    var fabIconScale: Int
+        get() = i("fab_icon_scale", 46).coerceIn(30, 70)
+        set(v) = put("fab_icon_scale", v.coerceIn(30, 70))
 
     /** 浮钮图标：playstop 播放/停止（随状态切换）/ clock 时钟 / dot 纯圆点 */
     var fabIcon: String
@@ -180,6 +190,11 @@ class Prefs private constructor(ctx: Context) {
     var islandIconPath: String
         get() = s("island_icon_path", "")
         set(v) = put("island_icon_path", v)
+
+    /** 岛图标大小（12–28，默认 22）：换算成图标在固定槽位里的填充比例，真机与预览同步 */
+    var islandIconSize: Int
+        get() = i("island_icon_size", 22).coerceIn(12, 28)
+        set(v) = put("island_icon_size", v.coerceIn(12, 28))
 
     /** 自定义通知内容开关 */
     var islandContentOn: Boolean
@@ -226,7 +241,7 @@ class Prefs private constructor(ctx: Context) {
 
     /**
      * 超级岛：独立开关。
-     * 只在离开本应用之后才出现（回到应用里会自动收起），前提是总开关也开着。
+     * 开启后由一个常驻前台通知维护状态栏胶囊，前提是总开关也开着。
      */
     var islandOn: Boolean
         get() = b("island_on", false)
@@ -246,7 +261,11 @@ class Prefs private constructor(ctx: Context) {
         get() = b("notif_asked", false)
         set(v) = put("notif_asked", v)
 
-    /** 原生上岛：直接写 miui.focus.param 交给系统渲染，不再经 HyperIsland 代理转发。 */
+    /**
+     * 已废弃：旧版「原生上岛（focus.param）」开关。超级岛现在统一走推广常驻通知，
+     * 该键只保留下来兼容老备份的导入/导出，界面与服务都不再读取。
+     */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
     var nativeIsland: Boolean
         get() = b("native_island", true)
         set(v) = put("native_island", v)
@@ -446,7 +465,9 @@ class Prefs private constructor(ctx: Context) {
         "fab_enabled" to fabEnabled,
         "fab_size" to fabSize,
         "fab_margin_end" to fabMarginEnd,
-        "fab_shape" to fabShape,
+        "fab_corner" to fabCorner,
+        "fab_pad" to fabPad,
+        "fab_icon_scale" to fabIconScale,
         "fab_icon" to fabIcon,
         "fab_tint" to fabTint,
         "fab_opacity" to fabOpacity,
@@ -492,6 +513,7 @@ class Prefs private constructor(ctx: Context) {
         "auto_check_update" to autoCheckUpdate,
         "island_icon" to islandIcon,
         "island_icon_path" to islandIconPath,
+        "island_icon_size" to islandIconSize,
         "island_content_on" to islandContentOn,
         "island_left_text" to islandLeftText,
         "island_right_pattern" to islandRightPattern,
@@ -515,7 +537,15 @@ class Prefs private constructor(ctx: Context) {
         (map["fab_enabled"] as? Boolean)?.let { fabEnabled = it }
         (map["fab_size"] as? Number)?.let { fabSize = it.toInt().coerceIn(44, 72) }
         (map["fab_margin_end"] as? Number)?.let { fabMarginEnd = it.toInt().coerceIn(12, 64) }
-        (map["fab_shape"] as? String)?.let { fabShape = it }
+        (map["fab_corner"] as? Number)?.let { fabCorner = it.toInt().coerceIn(0, 50) }
+        (map["fab_pad"] as? Number)?.let { fabPad = it.toInt().coerceIn(0, 48) }
+        (map["fab_icon_scale"] as? Number)?.let { fabIconScale = it.toInt().coerceIn(30, 70) }
+        // 老备份只有 circle / squircle 两档，换算成圆角百分比：正圆 50，圆角方 28
+        (map["fab_shape"] as? String)?.let { legacy ->
+            if (map["fab_corner"] == null) {
+                fabCorner = if (legacy == "squircle") 28 else 50
+            }
+        }
         (map["fab_icon"] as? String)?.let { fabIcon = it }
         (map["fab_tint"] as? String)?.let { fabTint = it }
         (map["fab_opacity"] as? Number)?.let { fabOpacity = it.toInt().coerceIn(40, 100) }
@@ -579,6 +609,7 @@ class Prefs private constructor(ctx: Context) {
         (map["auto_check_update"] as? Boolean)?.let { autoCheckUpdate = it }
         map["island_icon"]?.let { islandIcon = it.toString() }
         map["island_icon_path"]?.let { islandIconPath = it.toString() }
+        (map["island_icon_size"] as? Number)?.let { islandIconSize = it.toInt() }
         (map["island_content_on"] as? Boolean)?.let { islandContentOn = it }
         map["island_left_text"]?.let { islandLeftText = it.toString() }
         map["island_right_pattern"]?.let { islandRightPattern = it.toString() }

@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.Context
 import android.app.AlertDialog
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.net.Uri
 import android.os.Build
@@ -21,6 +24,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import com.eta.preciseclock.ui.AppSnackbar
+import com.eta.preciseclock.ui.FabButtonIcon
+import com.eta.preciseclock.ui.fabShape
+import com.eta.preciseclock.ui.fabTintColor
 import com.eta.preciseclock.ui.rememberShellSelection
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -125,15 +131,38 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        // 按应用内所选语言包裹上下文；"" 时原样跟随系统
-        val lang = Prefs.get(newBase).appLang
-        super.attachBaseContext(LocaleHelper.wrap(newBase, lang))
+        // 按应用内所选语言包裹上下文；"" 时原样跟随系统。
+        // 这里在 onCreate 之前跑，出错同样会「一打开就崩」，所以每一步都兜住：
+        // 取不到语言就用系统语言，包裹失败就用原 Context。
+        val lang = runCatching { Prefs.get(newBase).appLang }.getOrDefault("")
+        super.attachBaseContext(
+            runCatching { LocaleHelper.wrap(newBase, lang) }.getOrDefault(newBase)
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 系统启动窗：与首屏同一底色，冷启动不再白屏闪一下
-        installSplashScreen()
+        // 系统启动窗：与首屏同一底色，冷启动不再白屏闪一下（放 super 之前，符合 SplashScreen 的调用约定）
+        runCatching { installSplashScreen() }
+            .onFailure { CrashReporter.note(this, "MainActivity/splash", it) }
         super.onCreate(savedInstanceState)
+        // 开屏这段整体兜住：坏在这里以前就是「一打开就闪退」，连日志都看不到。
+        // 现在出错就把栈直接铺在界面上，并且落盘，用户复制或截图就能把现场发回来。
+        runCatching { boot() }
+            .onFailure {
+                CrashReporter.note(this, "MainActivity/onCreate", it)
+                showCrashScreen(it)
+            }
+    }
+
+    private fun boot() {
+        // 开机 / 更新后挂的那条「点一下恢复」提示，正常进来就收掉
+        com.eta.preciseclock.time.BootReceiver.dismissRecoverHint(this)
+        // 连崩两次以上就不再照原样往沟里开：先给一个纯系统控件的安全界面，
+        // 能看栈、能重置设置，保证用户不会被一个打不开的应用锁死。
+        if (CrashReporter.crashCount(this) >= 2) {
+            showSafeMode()
+            return
+        }
         enableEdgeToEdge()
         showLastCrashIfAny()
         consumeOpenIntent(intent)
@@ -163,11 +192,100 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // 正常跑到这里、并稳定几秒，才认为这次启动是健康的，清掉连崩计数
+        window.decorView.postDelayed({ CrashReporter.markHealthy(this) }, 3000L)
+    }
+
+    /**
+     * 启动失败时的兜底界面：不加载 Compose、不碰主题、只读异常本身。
+     * 外观交给 [CrashUi]（纯系统控件手绘卡片），构建失败再退到最朴素的整屏文本。
+     */
+    private fun showCrashScreen(t: Throwable) {
+        val stack = t.stackTraceToString()
+        val built = runCatching {
+            CrashUi.build(
+                this,
+                CrashUi.Glyph.WARNING,
+                getString(R.string.crash_screen_title),
+                CrashUi.why(t),
+                stack,
+                getString(R.string.crash_auto_saved),
+                listOf(
+                    CrashUi.Action(getString(R.string.crash_copy), CrashUi.Kind.PRIMARY) {
+                        CrashUi.copy(this, stack)
+                    },
+                    CrashUi.Action(getString(R.string.crash_share), CrashUi.Kind.TONAL) {
+                        CrashUi.share(this, stack)
+                    },
+                    CrashUi.Action(getString(R.string.crash_close), CrashUi.Kind.TEXT) { finish() },
+                ),
+            )
+        }
+        built.onSuccess { setContentView(it) }.onFailure {
+            CrashReporter.note(this, "MainActivity/crashScreen", it)
+            val tv = TextView(this).apply {
+                text = stack
+                textSize = 11f
+                setTextIsSelectable(true)
+                setPadding(48, 48, 48, 48)
+            }
+            setContentView(ScrollView(this).apply { addView(tv) })
+        }
+    }
+
+    /**
+     * 安全模式界面：同样只用系统控件，不加载 Compose / 主题 / 设置里的任何东西。
+     * 四条出路——把日志发我、看完整日志、直接重置成默认设置、或清掉计数再试一次正常界面。
+     */
+    private fun showSafeMode() {
+        val count = CrashReporter.crashCount(this)
+        val text = CrashReporter.readAll(this)
+        val built = runCatching {
+            CrashUi.build(
+                this,
+                CrashUi.Glyph.WARNING,
+                getString(R.string.crash_safe_title),
+                getString(R.string.crash_safe_sub, count),
+                text,
+                getString(R.string.crash_auto_saved),
+                listOf(
+                    CrashUi.Action(getString(R.string.crash_copy), CrashUi.Kind.PRIMARY) {
+                        CrashUi.copy(this, text)
+                    },
+                    CrashUi.Action(getString(R.string.crash_share), CrashUi.Kind.TONAL) {
+                        CrashUi.share(this, text)
+                    },
+                    CrashUi.Action(getString(R.string.crash_open_log), CrashUi.Kind.TEXT) {
+                        startActivity(Intent(this, CrashLogActivity::class.java))
+                    },
+                    CrashUi.Action(getString(R.string.crash_reset), CrashUi.Kind.TEXT_DANGER) {
+                        runCatching { Prefs.get(this).resetAll() }
+                            .onFailure { CrashReporter.note(this, "safe/reset", it) }
+                        CrashReporter.markHealthy(this)
+                        recreate()
+                    },
+                    CrashUi.Action(getString(R.string.crash_retry), CrashUi.Kind.TEXT) {
+                        CrashReporter.markHealthy(this)
+                        recreate()
+                    },
+                ),
+            )
+        }
+        built.onSuccess { setContentView(it) }.onFailure {
+            CrashReporter.note(this, "MainActivity/safeMode", it)
+            val tv = TextView(this).apply {
+                this.text = text
+                textSize = 11f
+                setTextIsSelectable(true)
+                setPadding(48, 48, 48, 48)
+            }
+            setContentView(ScrollView(this).apply { addView(tv) })
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        // 回到应用里：超级岛先收起，别挡自己的界面
+        // 回到前台：把可见性闸门打开（悬浮窗靠它决定显示/隐形），超级岛本身常驻不再停起
         com.eta.preciseclock.overlay.AppGate.visible = true
         // 直接同步一次，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）
         com.eta.preciseclock.overlay.OverlayService.syncGateNow()
@@ -176,7 +294,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // 离开应用：超级岛（如果有开）这时才上岛
+        // 退到后台：关掉闸门让悬浮窗露出；超级岛服务已在跑，不需要在这里再拉
         com.eta.preciseclock.overlay.AppGate.visible = false
         // 同样立刻把胶囊放出来，不等后台拉起服务的回调
         com.eta.preciseclock.overlay.OverlayService.syncGateNow()
@@ -579,12 +697,11 @@ private fun ClockShell(
                     )
             ) {
                 val fabSizeDp = prefs.fabSize.dp
+                // 横向拉伸：单侧内边距 ×2 加到宽度上，0 就是等宽方形
+                val fabWidthDp = (prefs.fabSize + prefs.fabPad * 2).dp
                 // 图标颜色/材质/不透明度都在「启动浮钮」页里可调，这里只负责取值
-                val fabIconColor = when (prefs.fabTint) {
-                    "white" -> Color.White
-                    "ink" -> Color(0xFF1B1B1B)
-                    else -> MiuixTheme.colorScheme.primary
-                }
+                val fabIconColor = fabTintColor(prefs.fabTint, MiuixTheme.colorScheme.primary)
+                val fabIconScale = prefs.fabIconScale / 46f
                 GlassLaunchButton(
                     backdrop = barBackdrop,
                     blurEnabled = prefs.glassBar && glassOn,
@@ -592,11 +709,8 @@ private fun ClockShell(
                     surfaceAlpha = prefs.fabOpacity / 100f,
                     glass = prefs.fabGlass,
                     buttonSize = fabSizeDp,
-                    shape = if (prefs.fabShape == "squircle") {
-                        androidx.compose.foundation.shape.RoundedCornerShape(percent = 28)
-                    } else {
-                        androidx.compose.foundation.shape.CircleShape
-                    },
+                    buttonWidth = fabWidthDp,
+                    shape = fabShape(prefs.fabCorner),
                     active = overlayRunning,
                     onLongPress = onOpenAppearance,
                     // 与「操作」组那一行共用同一份开关逻辑，避免两处行为跑偏
@@ -609,36 +723,16 @@ private fun ClockShell(
                         )
                     }
                 ) {
-                    when (prefs.fabIcon) {
-                        // 纯圆点：不画图标，靠一个实心小圆当"开关灯"
-                        "dot" -> Box(
-                            modifier = Modifier
-                                .size((fabSizeDp.value * 0.18f).dp)
-                                .background(fabIconColor, androidx.compose.foundation.shape.CircleShape)
-                        )
-
-                        "clock" -> Icon(
-                            imageVector = com.eta.preciseclock.ui.AppIcons.clock,
-                            contentDescription = stringResource(R.string.route_fab),
-                            tint = fabIconColor,
-                            modifier = Modifier.size((fabSizeDp.value * 0.46f).dp)
-                        )
-
-                        else -> Icon(
-                            imageVector = if (overlayRunning) {
-                                com.eta.preciseclock.ui.AppIcons.stop
-                            } else {
-                                com.eta.preciseclock.ui.AppIcons.play
-                            },
-                            contentDescription = stringResource(
-                                if (overlayRunning) R.string.home_launch_running
-                                else R.string.home_launch_title
-                            ),
-                            tint = fabIconColor,
-                            // 图标随钮身等比缩放，改尺寸时不会被衬得过小或撑满
-                            modifier = Modifier.size((fabSizeDp.value * 0.46f).dp)
-                        )
-                    }
+                    FabButtonIcon(
+                        icon = prefs.fabIcon,
+                        tint = fabIconColor,
+                        heightDp = fabSizeDp,
+                        scale = fabIconScale,
+                        running = overlayRunning,
+                        runningDesc = stringResource(R.string.home_launch_running),
+                        idleDesc = stringResource(R.string.home_launch_title),
+                        clockDesc = stringResource(R.string.route_fab),
+                    )
                 }
             }
         }

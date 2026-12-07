@@ -43,7 +43,7 @@
 
 六、第三方组件与外部链接
 
-· 「引用项目」中列出的开源库（MiuiX、AndroidLiquidGlass、KernelSU 液态玻璃、HyperIsland ToolKit、AboutLibraries 等）均在本机以代码形式运行，不承担数据收集功能。
+· 「引用项目」中列出的开源库（MiuiX、AndroidLiquidGlass、KernelSU 液态玻璃、AboutLibraries 等）均在本机以代码形式运行，不承担数据收集功能。
 · 点击其中的官网链接会跳转到外部浏览器，离开本应用后的访问行为由对应网站的隐私政策约束。
 · 本应用不集成统计、广告、推送、崩溃收集类 SDK；崩溃记录只写在本机，需你主动导出才会离开设备。
 

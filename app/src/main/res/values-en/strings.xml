@@ -134,11 +134,11 @@
     <string name="about_log_title">Send logs</string>
     <string name="about_log_summary">Export version, device info and crash records</string>
     <string name="about_battery_title">Battery Optimization Whitelist</string>
-    <string name="about_battery_on">Exempted; less likely to be killed in background</string>
-    <string name="about_battery_off">Not exempted; the floating clock and reminders may be killed in sleep</string>
+    <string name="about_battery_on">Exempted: less likely to be killed when screen is off or in battery saver</string>
+    <string name="about_battery_off">Not exempted: the floating clock and reminders may be killed when the screen is off or in battery saver</string>
     <string name="about_autostart_title">Autostart</string>
-    <string name="about_autostart_summary">Allow this app to start itself in system app details</string>
-    <string name="home_battery_hint">Not on the battery whitelist; the app may be killed in background. Tap to open</string>
+    <string name="about_autostart_summary">Allow autostart in system app details; on some devices also lift the background restriction in battery policy</string>
+    <string name="home_battery_hint">Not on the battery whitelist; it may be killed in background when the screen is off. Tap to open</string>
     <string name="about_log_save">Save log</string>
     <string name="about_log_send">Share log</string>
     <string name="about_log_saved">Log saved to the chosen location</string>
@@ -184,11 +184,16 @@
     <string name="fab_glass_summary">On refracts the background; off gives a solid circle that is more power-efficient</string>
     <string name="fab_show_title">Show Launch Button</string>
     <string name="fab_show_summary">When off, this button no longer appears at the bottom-right; use the row under Actions instead</string>
-    <string name="fab_shape_title">Button Shape</string>
-    <string name="fab_shape_circle">Circle</string>
-    <string name="fab_shape_squircle">Rounded square</string>
+    <string name="fab_corner_title">Corner Radius</string>
+    <string name="fab_corner_summary">0 = square, 50 = circle</string>
+    <string name="fab_corner_summary_pill">Full corners give a pill with semicircular ends</string>
+    <string name="fab_pad_title">Horizontal Stretch</string>
+    <string name="fab_pad_summary">Widens each side; with full corners it becomes a pill</string>
+    <string name="fab_pad_square">Square</string>
+    <string name="fab_icon_size_title">Icon Size</string>
+    <string name="fab_icon_size_summary">Relative size of the icon inside the button</string>
     <string name="fab_size_title">Size</string>
-    <string name="fab_size_summary">A larger diameter stands out more, 44–72dp</string>
+    <string name="fab_size_summary">Button height, 44–72dp</string>
     <string name="fab_margin_title">Distance from Right Edge</string>
     <string name="fab_margin_summary">Further from the right edge moves it toward the center, 12–64dp</string>
     <string name="group_display_mode">Display Mode</string>
@@ -241,6 +246,8 @@
     <string name="sync_fail_parse">Could not parse the time from the response</string>
     <string name="sync_fail_no_time">No time found in the response</string>
     <string name="sync_fail_connect">Could not reach the time source</string>
+    <string name="sync_fail_timeout">Connection timed out, check your network and retry</string>
+    <string name="sync_fail_no_network">No network connection</string>
     <string name="sync_fail_unknown">Unknown error</string>
     <string name="home_launch_title">Start Floating Clock</string>
     <string name="home_launch_running">Running · Tap to Leave</string>
@@ -250,7 +257,7 @@
 
     <!-- Display overview -->
     <string name="overlay_window_summary">Floats above other apps; draggable and lockable</string>
-    <string name="overlay_island_summary">Show the time on the island after leaving the app</string>
+    <string name="overlay_island_summary">Show the time in the status-bar capsule; stays on while switching apps</string>
     <string name="overlay_format_summary">Current %1$s · Island shows seconds only</string>
     <string name="overlay_format_title">Time Format</string>
     <string name="overlay_show_source_title">Show Source</string>
@@ -263,15 +270,10 @@
 
     <!-- Island page -->
     <string name="island_enable_title">Enable Super Island</string>
-    <string name="island_enable_on">On: appears after leaving the app, collapses on return</string>
-    <string name="island_enable_system">Showing on the island (drawn by the system)</string>
-    <string name="island_enable_module">Handled by the HyperIsland module; enable this app there</string>
-    <string name="island_enable_fallback">No heads-up notification; only a persistent notification shows</string>
-    <string name="island_native_title">Native Island</string>
-    <string name="island_native_unsupported">No heads-up notification; module or plain notification only</string>
-    <string name="island_native_on">Drawn directly by the system; faster refresh</string>
-    <string name="island_native_off">Handled by modules such as HyperIsland</string>
+    <string name="island_enable_on">On: stays in the status-bar capsule, no restart when switching apps</string>
     <string name="island_icon_title">Notification Icon</string>
+    <string name="island_icon_size_title">Island icon size</string>
+    <string name="island_icon_size_summary">The icon slot is fixed by the system; this scales how much of it the icon fills, and the real island follows</string>
     <string name="island_icon_clock">Clock icon</string>
     <string name="island_icon_calendar">Calendar icon</string>
     <string name="island_icon_globe">Globe icon</string>
@@ -532,4 +534,28 @@
     <string name="language_zh">Simplified Chinese</string>
     <string name="language_en">English</string>
 
+    <string name="crash_log_app_name">Crash log</string>
+    <string name="crash_log_source_title">Log location</string>
+    <string name="crash_log_source_hint">If the app cannot start, grab it from here with a file manager</string>
+    <string name="crash_log_body_title">Log content</string>
+    <string name="crash_log_scroll_hint">Scroll inside the card to see the full log</string>
+    <string name="recover_channel">Startup notice</string>
+    <string name="recover_title">Floating clock did not start automatically</string>
+    <string name="recover_text">Tap to restore the overlay and island</string>
+    <string name="crash_screen_title">Startup failed</string>
+    <string name="crash_safe_title">Safe mode</string>
+    <string name="crash_safe_sub">Safe mode is on because the app kept failing at startup (crash count: %1$d)</string>
+    <string name="crash_copy">Copy log</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_share_sheet">Share crash log</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_open_log">Log page</string>
+    <string name="crash_reset">Reset settings</string>
+    <string name="crash_retry">Try again</string>
+    <string name="crash_reread">Reload</string>
+    <string name="crash_auto_saved">The log is written to disk; open the Crash log icon on the home screen for it</string>
+    <string name="crash_empty">No crash record found.</string>
+    <string name="crash_log_title">Crash log</string>
+    <string name="crash_log_sub">External copy: %1$s</string>
+    <string name="crash_log_sub_none">External copy unavailable (no external storage)</string>
 </resources>

@@ -16,6 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.LinkedHashMap
 import java.util.Locale
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
 /** 一个可校时的时间源。regex 用于从响应体里抠毫秒时间戳，抠不到就退化用 Date 响应头。 */
@@ -91,8 +92,51 @@ object Sources {
         )
     )
 
-    /** 用户自定义的源，持久化在 SharedPreferences 里 */
+    /** 用户自定义源，持久化在 SharedPreferences 里 */
     private var customCache: List<TimeEndpoint> = emptyList()
+
+    /** 待校验的自定义源原始字段（与 org.json 解耦，便于在纯 JVM 下单测）。 */
+    internal data class RawCustomSource(
+        val name: String,
+        val url: String,
+        val regex: String?,
+        val id: String?
+    )
+
+    /**
+     * 纯逻辑：校验条目并归一化为 [TimeEndpoint]。名字/地址为空的丢弃；
+     * 缺 id 时用 [fallbackId] 兜底，同批内去重。不碰 Context 与 JSON。
+     */
+    internal fun normalizeCustomSources(
+        raw: List<RawCustomSource>,
+        fallbackId: () -> String = {
+            java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+        }
+    ): List<TimeEndpoint> {
+        val seen = HashSet<String>()
+        return raw.mapNotNull { r ->
+            val name = r.name.trim()
+            val url = r.url.trim()
+            if (name.isBlank() || url.isBlank()) return@mapNotNull null
+            var suffix = r.id?.trim().orEmpty()
+            if (suffix.isBlank()) {
+                // 缺 id 用随机短后缀，不用名字哈希：不同名字可能哈希碰撞，
+                // 跨备份导入时会挤掉同名/同哈希的已有源。
+                val base = fallbackId()
+                suffix = base
+                var n = 1
+                while (suffix in seen) suffix = "${base}_${n++}"
+            }
+            seen += suffix
+            TimeEndpoint(
+                id = "custom_$suffix",
+                label = name,
+                url = url,
+                regex = r.regex?.takeIf { it.isNotBlank() },
+                custom = true
+            )
+        }
+    }
 
     fun loadCustom(ctx: Context) {
         val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -103,32 +147,16 @@ object Sources {
     /** 解析自定义源原始 JSON：缺名字/地址的坏条目丢弃；id 缺失时在本批内去重兜底。 */
     private fun parseCustomRaw(raw: String): List<TimeEndpoint> = runCatching {
         val arr = JSONArray(raw)
-        val seen = HashSet<String>()
-        (0 until arr.length()).mapNotNull { i ->
+        val raws = (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            val name = o.optString("name").ifBlank { return@mapNotNull null }
-            val url = o.optString("url").ifBlank { return@mapNotNull null }
-            val storedId = o.optString("id", "")
-            val suffix = when {
-                storedId.isNotBlank() -> storedId
-                else -> {
-                    // 缺 id 用随机短后缀，不用名字哈希：不同名字可能哈希碰撞，
-                    // 跨备份导入时会挤掉同名/同哈希的已有源。
-                    var fallback = java.util.UUID.randomUUID().toString().replace("-", "").take(6)
-                    var n = 1
-                    while (fallback in seen) fallback = "${fallback}_${n++}"
-                    fallback
-                }
-            }
-            seen += suffix
-            TimeEndpoint(
-                id = "custom_$suffix",
-                label = name,
-                url = url,
+            RawCustomSource(
+                name = o.optString("name"),
+                url = o.optString("url"),
                 regex = o.optString("regex").ifBlank { null },
-                custom = true
+                id = o.optString("id", "")
             )
         }
+        normalizeCustomSources(raws)
     }.getOrDefault(emptyList())
 
     fun saveCustom(ctx: Context, list: List<TimeEndpoint>) {
@@ -338,6 +366,8 @@ enum class SyncFailure(val labelRes: Int) {
     ParseFailed(com.eta.preciseclock.R.string.sync_fail_parse),
     NoTimeInResponse(com.eta.preciseclock.R.string.sync_fail_no_time),
     ConnectFailed(com.eta.preciseclock.R.string.sync_fail_connect),
+    Timeout(com.eta.preciseclock.R.string.sync_fail_timeout),
+    NoNetwork(com.eta.preciseclock.R.string.sync_fail_no_network),
     Unknown(com.eta.preciseclock.R.string.sync_fail_unknown),
 }
 
@@ -551,6 +581,10 @@ object Clock {
     val now: Long
         get() = System.currentTimeMillis() + offsetMs + extraMs
 
+    /** 抠到的时间戳若是 10 位秒级（小于 10^10）补成毫秒；已是 13 位毫秒则原样返回。 */
+    internal fun normalizeEpochMs(raw: Long): Long =
+        if (raw < 10_000_000_000L) raw * 1000 else raw
+
     /** 每次配置变化后调用，把设置里的修正量同步进时钟。 */
     fun applyPrefs(prefs: com.eta.preciseclock.data.Prefs) {
         var extra = prefs.customOffsetMs.toLong()
@@ -635,8 +669,9 @@ object Clock {
         var bestRtt = Long.MAX_VALUE
         var found = false
         var error = ""
-        // 解析类失败的归类：网络层异常仍归 ConnectFailed，响应里抠不到时间另算。
+        // 解析类失败的归类：网络层异常仍归 ConnectFailed/超时/无网络，响应里抠不到时间另算。
         var parseFailure: SyncFailure? = null
+        var netFailure: SyncFailure? = null
 
         // 单次 HTTP 采样：成功就更新最优结果，失败返回异常信息。
         fun attempt(): String? {
@@ -686,6 +721,14 @@ object Clock {
                     }
                 }
             } catch (e: Exception) {
+                // 只对 IO 异常做网络归类；解析阶段主动抛的 IllegalStateException 不归这里
+                if (e is java.io.IOException) {
+                    netFailure = when (e) {
+                        is java.net.SocketTimeoutException -> SyncFailure.Timeout
+                        is java.net.UnknownHostException -> SyncFailure.NoNetwork
+                        else -> SyncFailure.ConnectFailed
+                    }
+                }
                 e.message ?: e.javaClass.simpleName
             } finally {
                 // 异常路径也要断开，否则 connect / 读流失败时连接只能等 GC 回收
@@ -703,7 +746,7 @@ object Clock {
 
         if (!found) {
             lastError = error.ifBlank { "sync failed" }
-            lastFailure = parseFailure ?: SyncFailure.ConnectFailed
+            lastFailure = parseFailure ?: netFailure ?: SyncFailure.ConnectFailed
             bump()
             android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: $lastError")
             return@withContext SyncResult(
@@ -746,7 +789,7 @@ object Clock {
                 val raw = m.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: m.value
                 val v = raw.toLongOrNull()
                 if (v != null) {
-                    val ms = if (v < 10_000_000_000L) v * 1000 else v
+                    val ms = normalizeEpochMs(v)
                     return ParseOutcome.Ok(ms)
                 }
                 // 数字不可解析：Date 头也没有时才算格式坏了，否则退到 Date 头再试
@@ -786,8 +829,17 @@ object TimeFmt {
         }
     }
 
-    fun signed(ms: Long): String {
-        if (ms == 0L) return "0ms"
+    /** 上次同步时间：当天只显示时分秒，跨天补上月日。 */
+    fun lastSyncText(ms: Long): String {
+        if (ms <= 0L) return "--"
+        val today = Calendar.getInstance()
+        val that = Calendar.getInstance().apply { timeInMillis = ms }
+        val sameDay = today.get(Calendar.YEAR) == that.get(Calendar.YEAR) &&
+            today.get(Calendar.DAY_OF_YEAR) == that.get(Calendar.DAY_OF_YEAR)
+        return if (sameDay) format(ms, "HH:mm:ss") else format(ms, "MM-dd HH:mm")
+    }
+
+    fun signed(ms: Long): String {        if (ms == 0L) return "0ms"
         val abs = kotlin.math.abs(ms)
         val sign = if (ms > 0) "+" else "-"
         return when {

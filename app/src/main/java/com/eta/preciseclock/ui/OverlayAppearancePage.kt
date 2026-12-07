@@ -95,6 +95,8 @@ fun OverlayAppearancePage(
     val tBorder = stringResource(R.string.group_border)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
+        // 顶部独立预览区：样式/配色/字号/字体改哪项这里立刻跟着变
+        previewHero { OverlayPreview(prefs) }
         groupTitle(tStyle)
         groupCard {
             OverlayDropdownPreference(
@@ -194,7 +196,7 @@ fun OverlayAppearancePage(
                 endActions = {
                     val swatch = when {
                         prefs.borderFlowMulti && mixList.isNotEmpty() -> Modifier.background(
-                            Brush.linearGradient(mixList.take(6).map { Color(it) }), CircleShape
+                            safeLinearGradient(mixList.take(6).map { Color(it) }), CircleShape
                         )
                         prefs.borderFlowColor == 0 -> Modifier.background(
                             Brush.linearGradient(

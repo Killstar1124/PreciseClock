@@ -19,12 +19,18 @@ class PreciseClockApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashReporter.install(this)
-        Sources.loadCustom(this)
-        com.eta.preciseclock.data.Events.load(this)
+        // 进程入口里的每一步都兜住：这里抛出去等于「一打开就崩」，且用户连日志界面都打不开。
+        // 每一步独立 try：某一步坏了不该把后面的（尤其自动同步）一起废掉。
+        step("sources") { Sources.loadCustom(this) }
+        step("events") { com.eta.preciseclock.data.Events.load(this) }
         // 读回各时间源的校准结果，并把显示切到设置里选中的那个源
-        Clock.init(this, Prefs.get(this).sourceId)
-        AutoSync.start(this)
+        step("clock") { Clock.init(this, Prefs.get(this).sourceId) }
+        step("autosync") { AutoSync.start(this) }
         // 进程每次起来都重排一次到点提醒：闹钟靠系统调度，不靠进程常驻
-        com.eta.preciseclock.time.ReminderAlarms.reschedule(this)
+        step("reminders") { com.eta.preciseclock.time.ReminderAlarms.reschedule(this) }
+    }
+
+    private fun step(tag: String, block: () -> Unit) {
+        runCatching(block).onFailure { CrashReporter.note(this, "app/$tag", it) }
     }
 }

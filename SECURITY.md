@@ -26,7 +26,7 @@
 - 悬浮窗与前台服务的权限使用是否越界
 - 自定义时间源的 URL 处理（是否可能被诱导发起任意请求）
 - 配置导入功能对粘贴内容的解析（是否可能造成崩溃或注入）
-- 依赖供应链（Miuix、hyperisland_kit、AboutLibraries 等）
+- 依赖供应链（Miuix、AboutLibraries 等）
 
 ## 不在范围内
 

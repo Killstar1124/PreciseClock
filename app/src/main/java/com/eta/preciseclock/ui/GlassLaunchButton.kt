@@ -74,6 +74,7 @@ private val fabStroke: EdgeStroke = EdgeStroke(
  * [backdrop] 传外壳那一层的页面捕获（与底栏采同一张纹理），
  * [blurEnabled] 关闭时退回实色 surfaceContainer 圆底，不做折射。
  * [shape] 默认正圆，也可传圆角方形；[active] 表示悬浮窗已在运行，描一圈主题色细边。
+ * [buttonSize] 是钮身高度；[buttonWidth] 大于它时钮身横向拉长，配合 50% 圆角即成正胶囊。
  * [onLongPress] 长按回调（跳到外观页用）。
  */
 @Composable
@@ -83,6 +84,7 @@ fun GlassLaunchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     buttonSize: Dp = 56.dp,
+    buttonWidth: Dp = buttonSize,
     shape: Shape = CircleShape,
     active: Boolean = false,
     intensity: Float = 1f,
@@ -119,7 +121,7 @@ fun GlassLaunchButton(
 
     Box(
         modifier = modifier
-            .size(buttonSize)
+            .size(width = buttonWidth, height = buttonSize)
             .dropShadow(
                 shape = shape,
                 shadow = Shadow(

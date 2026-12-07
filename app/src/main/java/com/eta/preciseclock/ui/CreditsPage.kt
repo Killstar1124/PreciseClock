@@ -1,6 +1,6 @@
 package com.eta.preciseclock.ui
 
-// 引用项目整页：版式照 HyperIsland 的「引用」页——
+// 引用项目整页：
 // 顶部一张感谢卡，下面「引用项目」分组，每行 = 项目名 + 主页地址 + 右侧链接图标。
 // 内容由 AboutLibraries 插件在编译期扫描依赖生成（R.raw.aboutlibraries），不再手写。
 
@@ -34,7 +34,6 @@ private val REFERENCED = listOf(
     "Miuix" to "https://github.com/compose-miuix-ui/miuix",
     "AndroidLiquidGlass" to "https://github.com/Kyant0/AndroidLiquidGlass",
     "KernelSU" to "https://github.com/tiann/KernelSU",
-    "HyperIsland ToolKit" to "https://github.com/D4vidDf/HyperIsland-ToolKit",
     "AboutLibraries" to "https://github.com/mikepenz/AboutLibraries",
     "Lucide Icons" to "https://github.com/lucide-icons/lucide",
 )

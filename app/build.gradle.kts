@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 154
-        versionName = "1.54"
+        versionCode = 160
+        versionName = "1.60"
     }
 
     signingConfigs {
@@ -136,8 +136,6 @@ dependencies {
     implementation("sh.calvin.reorderable:reorderable-android:3.1.0")
     // 冷启动的第一帧：系统原生 SplashScreen，避免白屏闪一下
     implementation("androidx.core:core-splashscreen:1.0.1")
-    // 原生上岛：直接构 build miui.focus.param，跳过 HyperIsland 的代理转发
-    implementation("io.github.d4viddf:hyperisland_kit:0.4.5")
 
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)

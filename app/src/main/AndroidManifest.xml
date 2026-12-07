@@ -5,16 +5,12 @@
     <!-- miuix-blur-android 声明 minSdk 33；本应用 minSdk 26，运行时按组件降级 -->
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
 
-
-    <!-- Android 11+ 包可见性：不声明就查不到超级岛模块，会一直显示「未检测到」 -->
-    <queries>
-        <package android:name="io.github.hyperisland" />
-    </queries>
-
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 推广常驻通知：让常驻时钟通知能被收进状态栏胶囊（超级岛） -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -56,6 +52,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 崩溃日志查看页：只在应用内「关于」里打开，不占桌面图标 -->
+        <activity
+            android:name=".CrashLogActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PreciseClock" />
 
         <service
             android:name=".overlay.OverlayService"

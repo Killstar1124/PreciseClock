@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.BuildConfig
+import com.eta.preciseclock.CrashLogActivity
 import com.eta.preciseclock.CrashReporter
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.Events
@@ -67,6 +68,15 @@ fun LogDialog(show: Boolean, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss
     ) {
         Column(Modifier.fillMaxWidth()) {
+            ArrowPreference(
+                title = stringResource(R.string.crash_log_app_name),
+                startAction = { LeadingIcon(AppIcons.report) },
+                onClick = {
+                    runCatching {
+                        ctx.startActivity(Intent(ctx, CrashLogActivity::class.java))
+                    }
+                }
+            )
             ArrowPreference(
                 title = stringResource(R.string.about_log_save),
                 startAction = { LeadingIcon(AppIcons.save) },

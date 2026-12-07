@@ -185,7 +185,7 @@ fun AboutPage(
                 Spacer(Modifier.fillMaxWidth().height(HeroTopAir + heroHeight + HeroBottomAir))
             }
 
-            // 顺序对齐 HyperIsland 的关于页：作者在最上面，其次才是项目。
+            // 顺序：作者在最上面，其次才是项目。
             groupTitle(developerTitle)
             groupCard {
                 BasicComponent(

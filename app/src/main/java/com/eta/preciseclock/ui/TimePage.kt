@@ -252,9 +252,7 @@ fun TimePage(
             val syncRev = Clock.version
             val offsetText = remember(syncRev) { TimeFmt.signed(Clock.offsetMs) }
             val rttText = remember(syncRev) { "${Clock.rttMs}ms" }
-            val lastText = remember(syncRev) {
-                if (Clock.lastSyncAt == 0L) "--" else TimeFmt.format(Clock.lastSyncAt, "HH:mm:ss")
-            }
+            val lastText = remember(syncRev) { TimeFmt.lastSyncText(Clock.lastSyncAt) }
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

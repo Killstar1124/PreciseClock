@@ -22,7 +22,7 @@
 毫秒时钟盯着倒计时，到点就点。
 
 整个界面基于 [Miuix](https://github.com/compose-miuix-ui/miuix)（HyperOS 风格 Compose 组件库），
-底栏是移植自 Miuix 官方示例的 iOS 26 液态玻璃实现，超级岛走系统原生 focus 参数直连。
+底栏是移植自 Miuix 官方示例的 iOS 26 液态玻璃实现，超级岛走系统「推广常驻通知」收进状态栏胶囊。
 
 ## 功能
 
@@ -31,8 +31,8 @@
 | **校时** | 系统时间 / 电商 / 银行 / NTP / 自定义接口，HTTP 抓时间戳或 NTP 报文，按往返延迟补偿，支持固定偏移与可选间隔自动同步 |
 | **事件提醒** | 新建事件倒计时，到点通知与震动（通知音跟随系统），支持每天 / 每周 / 每月 / 工作日重复，可稍后提醒，重启后由闹钟与开机广播恢复 |
 | **时间源管理** | 全部时间源同一张表，可排序、编辑态删除、隐藏与新增自定义源，顺序与隐藏集持久化 |
-| **悬浮窗** | 三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字；可拖拽、可锁定、位置记忆；可设背景与文字色、字号字重与自定义字体；外圈动态流光边与柔光晕可自定义颜色、范围、速度与混色；首页右下角液态玻璃浮钮一键开关，长按直达外观页 |
-| **超级岛** | 原生写 `miui.focus.param`，跳过模块转发；岛上显示到秒，毫秒交给悬浮窗；可换图标、自定义左右通知内容 |
+| **悬浮窗** | 三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字；可拖拽、可锁定、位置记忆；可设背景与文字色，毫秒段与副行可独立配色，字号字重与自定义字体；外圈动态流光边与柔光晕可自定义颜色、范围、速度与混色；首页右下角液态玻璃浮钮一键开关，长按直达外观页，浮钮圆角、横向拉伸（可成正圆也可成扁长胶囊）、图标大小、尺寸、靠边距离、颜色/不透明度/材质可调，三个相关页面顶部均有实时预览 |
+| **超级岛** | 推广常驻通知（promoted ongoing）收进状态栏胶囊；图标即通知 smallIcon，岛上显示到秒，毫秒交给悬浮窗；可换图标、调图标占槽比例、自定义左右通知内容 |
 | **外观** | 主题（浅色/深色/跟随系统）、Mount 主题取色、页面壁纸、语言、界面缩放；悬浮底栏、液态玻璃与模糊开关；悬浮窗字体、字号、字重与导入字体 |
 | **其他** | 首次启动引导、配置导出/导入、引用项目与许可证清单、更新日志、隐私协议、应用日志导出、捐赠与反馈入口、电池优化白名单与自启动引导 |
 
@@ -54,7 +54,6 @@
 - **Kotlin + Jetpack Compose**，图标以 Miuix 可变符号为主，少量 Material Icons Rounded（`compose.materialIconsExtended`）
 - **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc04`：UI、Preference、Nav、Icons、Glass、Blur、Material
 - **液态玻璃底栏**：移植自 Miuix 官方示例（源自 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)）
-- **[hyperisland_kit](https://github.com/d4viddf/HyperIslandToolKit)** `0.4.5`：构 `miui.focus.param`
 - **AboutLibraries**：编译期扫描依赖生成许可证清单
 - minSdk 26 / targetSdk 37 / JDK 21
 
@@ -136,6 +135,7 @@ app/src/main/java/com/eta/preciseclock/
 ## 已知限制
 
 - 液态玻璃底栏在「走秒文本带毫秒」的页面上会每帧重绘，整页捕获层随之每帧重录，低端机可能掉帧。
+- 悬浮窗处于应用内（隐身）时已把内容重绘降频到 500ms 兜底，不在前台时不刷新文字；退到后台或桌面后恢复按毫秒走表。
 - 超级岛刷新受系统焦点通知管线节流，无法做到毫秒级，毫秒显示请用悬浮窗。
 - 点阵样式只支持等宽数字，非数字字符会按等宽格子排布。
 
@@ -151,5 +151,4 @@ app/src/main/java/com/eta/preciseclock/
 - [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格组件库
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 液态玻璃原语
 - [KernelSU](https://github.com/tiann/KernelSU) — 悬浮底栏形态参考
-- [HyperIslandToolKit](https://github.com/d4viddf/HyperIslandToolKit) — 超级岛参数构造
 - [AboutLibraries](https://github.com/mikepenz/AboutLibraries) — 许可证清单

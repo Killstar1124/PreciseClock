@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,9 +81,9 @@ internal fun ColorPickerDialog(
 ) {
     var multi by remember(show) { mutableStateOf(prefs.borderFlowMulti) }
     var auto by remember(show) { mutableStateOf(prefs.borderFlowColor == 0) }
-    var hue by remember { mutableStateOf(200f) }
-    var sat by remember { mutableStateOf(0.75f) }
-    var valLight by remember { mutableStateOf(1f) }
+    var hue by remember { mutableFloatStateOf(200f) }
+    var sat by remember { mutableFloatStateOf(0.75f) }
+    var valLight by remember { mutableFloatStateOf(1f) }
     var mix by remember(show) { mutableStateOf<List<Int>>(prefs.borderFlowMix) }
 
     LaunchedEffect(show) {
