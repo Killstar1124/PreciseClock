@@ -143,9 +143,6 @@ app/src/main/java/com/eta/preciseclock/
 
 [Apache License 2.0](LICENSE)。
 
-液态玻璃底栏的移植来源为 Apache-2.0 的 Miuix 示例与 AndroidLiquidGlass；请勿混入 GPL/AGPL
-（KernelSU、HyperNavBar）代码，否则本项目的许可需要相应变更。
-
 ## 致谢
 
 - [Miuix](https://github.com/compose-miuix-ui/miuix) — HyperOS 风格组件库
