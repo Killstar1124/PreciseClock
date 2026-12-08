@@ -25,7 +25,7 @@ jobs:
         with:
           packages: platform-tools
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # 单测作为发版关卡：核心逻辑回归失败就不该出包，宁可让 tag 的流水线红掉
       - name: Unit tests

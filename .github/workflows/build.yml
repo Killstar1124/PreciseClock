@@ -23,7 +23,7 @@ jobs:
           # 默认 packages 会执行 sdkmanager tools 而报 Failed to find package 'tools'
           packages: platform-tools
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       # 先跑单测：核心逻辑（重复顺延、备份字段钳制）回归失败就直接挡在这里，
       # 不往下浪费一次打包。日志在失败时也要能拿到。
