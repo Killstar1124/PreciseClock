@@ -20,8 +20,8 @@ object CrashReporter {
     private const val FILE = "crash.txt"
     private const val HISTORY = "crash-history.txt"
 
-    /** 历史文件最多留几条，防止反复崩溃把它撑成几十 MB */
-    private const val HISTORY_MAX = 3
+    /** 历史文件最多留几条，防止反复崩溃把它撑成几十 MB（当前只保留最近一条） */
+    private const val HISTORY_MAX = 1
 
     /** 单份日志文件的硬上限（256 KB）：超长栈只保留开头一段，避免磁盘被一条栈写满 */
     private const val MAX_BYTES = 256 * 1024
@@ -124,8 +124,17 @@ object CrashReporter {
         return parts.filter { it.isNotBlank() }.distinct().joinToString("\n\n========\n\n")
     }
 
+    /** 清掉「待展示的最新一条」，历史批次保留（启动弹窗读完最新栈后调用）。 */
     fun clear(ctx: Context) {
         runCatching { File(ctx.filesDir, FILE).delete() }
+        runCatching { ctx.getExternalFilesDir(null)?.let { File(it, FILE).delete() } }
+    }
+
+    /** 彻底清空：私有 / 外部 / 历史四份都删（恢复默认设置时调用）。 */
+    fun clearAll(ctx: Context) {
+        clear(ctx)
+        runCatching { File(ctx.filesDir, HISTORY).delete() }
+        runCatching { ctx.getExternalFilesDir(null)?.let { File(it, HISTORY).delete() } }
     }
 
     /** 外部目录那份的绝对路径，显示给用户方便用文件管理器按图去翻。 */

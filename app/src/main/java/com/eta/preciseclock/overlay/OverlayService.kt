@@ -145,6 +145,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        RuntimeState.overlayServiceAlive = true
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         prefs = Prefs.get(this)
@@ -284,7 +285,8 @@ class OverlayService : Service() {
         clampPosition(p, v)
         try {
             wm.updateViewLayout(v, p)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/layout-init", e)
         }
         placeCloseHandle()
     }
@@ -512,7 +514,8 @@ class OverlayService : Service() {
         if (mounted != null) {
             try {
                 wm.updateViewLayout(mounted, p)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/layout-move", e)
             }
         }
 
@@ -613,7 +616,8 @@ class OverlayService : Service() {
         if (closeAdded) {
             try {
                 wm.updateViewLayout(view, p)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/layout-close", e)
             }
         } else {
             try {
@@ -653,7 +657,8 @@ class OverlayService : Service() {
             it.visibility = View.VISIBLE
             try {
                 wm.updateViewLayout(it, cp)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/layout-handle", e)
             }
         }
     }
@@ -717,6 +722,7 @@ class OverlayService : Service() {
         // 收起时额外加 FLAG_NOT_TOUCHABLE，把窗口整块变成穿透，点击照常落到应用上。
         val vis = if (AppGate.visible) View.INVISIBLE else View.VISIBLE
         if (r.visibility != vis) r.visibility = vis
+        RuntimeState.overlayVisible = vis == View.VISIBLE
         closeHandle?.let { if (it.visibility != vis) it.visibility = vis }
         val p = params ?: return
         val wantFlags = gatedFlags()
@@ -801,7 +807,8 @@ class OverlayService : Service() {
                     clampPosition(p, v)
                     try {
                         wm.updateViewLayout(v, p)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/layout-drag", e)
                     }
                     syncCloseHandlePosition()
                 }
@@ -850,7 +857,8 @@ class OverlayService : Service() {
             val i = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             startActivity(i)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            com.eta.preciseclock.CrashReporter.note(this@OverlayService, "overlay/open-app", e)
         }
     }
 
@@ -901,6 +909,8 @@ class OverlayService : Service() {
     // ---------------- 生命周期 ----------------
 
     override fun onDestroy() {
+        RuntimeState.overlayServiceAlive = false
+        RuntimeState.overlayVisible = false
         stopTicker()
         scope?.cancel()
         scope = null
@@ -952,13 +962,16 @@ object OverlayController {
             OverlayService.stop(ctx)
         }
         if (wantIsland) {
-            // 关键：只在应用可见时下发启动意图。
-            // 从后台调 startForegroundService，系统要么直接拦下，要么建了记录却来不及让服务跑到
-            // startForeground()，逾时就抛 ForegroundServiceDidNotStartInTimeException 崩进程——这正是之前闪退的根因。
-            // 服务一旦跑起来就常驻（START_STICKY + 一直挂通知），退到后台不需要也不可能再拉一次。
-            if (AppGate.visible && !IslandService.alive) {
+            // 对照 Live Clock：不设「应用可见才启动」的闸门。之前用 AppGate.visible 挡住，
+            // 手势退出/点 Fab 退出后 visible=false，岛服务永远起不来，普通时间岛也跟着不显示。
+            // IslandService.onCreate 第一时间 startForeground(minimal())，后台 startForegroundService 也是安全的。
+            // 用真实运行状态判断，不用 alive 静态布尔：通知被系统清掉后 alive 可能残留 true。
+            if (!IslandService.isRunning(ctx)) {
                 runCatching { IslandService.start(ctx) }
                     .onFailure { com.eta.preciseclock.CrashReporter.note(ctx, "island/start", it) }
+            } else {
+                // 服务在跑但通知可能被清掉或内容过期，强制重推一次。
+                IslandService.refreshGate()
             }
         } else {
             // 没跑就别 stopService：对一个「刚被请求拉起、还没真正 onCreate」的服务发停止，

@@ -52,7 +52,7 @@
 ## 技术栈
 
 - **Kotlin + Jetpack Compose**，图标以 Miuix 可变符号为主，少量 Material Icons Rounded（`compose.materialIconsExtended`）
-- **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc04`：UI、Preference、Nav、Icons、Glass、Blur、Material
+- **[Miuix](https://github.com/compose-miuix-ui/miuix)** `0.9.5-rc05`：UI、Preference、Nav、Icons、Glass、Blur、Material
 - **液态玻璃底栏**：移植自 Miuix 官方示例（源自 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)）
 - **AboutLibraries**：编译期扫描依赖生成许可证清单
 - minSdk 26 / targetSdk 37 / JDK 21

@@ -31,6 +31,45 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.70", "2026-12-09", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "校时可靠性增强：HTTP 与 SNTP 的 RTT/超时改用 SystemClock.elapsedRealtime() 单调时钟，墙上时间只用于算偏移，避免用户改时间或系统自动校时把 RTT 变成负数或异常大；SNTP 响应校验长度、来源地址、LI、版本、模式与层级，拒绝负 RTT 与超出阈值的异常结果",
+                "More reliable time sync: HTTP and SNTP RTT/timeout now use the monotonic SystemClock.elapsedRealtime(), wall time only feeds the offset calculation, so a user or system clock change can no longer turn RTT negative or wildly large; SNTP responses are checked for length, source address, LI, version, mode and stratum, and negative RTT or out-of-range results are rejected",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗流光重做为主边框稳定单色、局部窄幅高光沿真实圆角矩形路径移动：新增主/辅两层移动光带与辉光层，圆角与直线段速度一致；动画降至 30 FPS，离屏辉光 15 FPS 更新并复用上一帧纹理，窗口不可见、隐藏或视图脱离时停动画并回收 Bitmap",
+                "The overlay flow light was rebuilt: a stable single-color main border with narrow highlight sweeps along the real rounded-rect path, a secondary reverse sweep and a glow layer on top, with matching speed on corners and straight segments; animation drops to 30 FPS, the offscreen glow updates at 15 FPS reusing the previous frame texture, and animations stop with bitmaps recycled when the window is hidden or the view detaches",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "超级岛推送链路重写：秒级刷新从主线程移到独立 HandlerThread，push 加锁保护并发；整秒边界前 260ms 提前推送对齐真实时间；服务存活改用 getRunningServices() 实时查询，替代假的静态布尔；事件新增/激活/编辑/删除后立即刷新或拉起岛；MainActivity.onStop 加延迟兜底重推，启动浮钮先在前台拉起岛服务再退后台",
+                "The island push pipeline was rewritten: second-level ticks move off the main thread to a dedicated HandlerThread with locking around push(); a 260ms lead before the whole-second boundary keeps the displayed second aligned; liveness is queried live via getRunningServices() instead of a fake static boolean; events refresh or start the island immediately after add/activate/edit/delete, onStop adds a delayed fallback repush, and the FAB starts the service in foreground before going to background",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "事件倒计时上岛拆成两个独立文本位：左侧事件名（contentTitle/title），右侧倒计时（contentText/shortCriticalText）；普通时间模式左侧为时间源名或自定义文字，右侧为时间；事件变更主动刷新岛",
+                "Countdown events now use two separate island slots: event name on the left (contentTitle/title), countdown on the right (contentText/shortCriticalText); in normal time mode the left shows the source name or custom text and the right the time; the island refreshes immediately on event changes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "超级岛页面新增「实现方式」选择：原生（MIUI 焦点通知）/ HyperIsland 接管；islandMode 纳入备份导出与恢复，通知写入对应标记字段",
+                "The island page adds an Implementation choice: native (MIUI promoted notification) or HyperIsland takeover; islandMode travels with backup export/restore and the notification carries the corresponding marker",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "恢复「自定义通知内容」：自定义左侧文字与右侧格式重新参与岛渲染；自定义只作用于普通时间，事件倒计时仍优先显示事件名与倒计时",
+                "Custom notification content is restored: the custom left text and right pattern feed back into island rendering; customization applies only to normal time, while a countdown event still shows its name and remaining time first",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "新增统一运行状态 RuntimeState：记录应用可见性、悬浮窗存活/可见、岛存活/可见与自动同步开关，接入悬浮窗、岛、主页面与自动同步链路",
+                "A unified RuntimeState records app visibility, overlay alive/visible, island alive/visible and auto-sync enabled, wired into the overlay, island, main activity and sync chain",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.60", "2026-12-07", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,

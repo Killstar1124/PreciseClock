@@ -319,8 +319,16 @@ fun EventPage(
                                 EventCard(
                                     event = event,
                                     now = now,
-                                    onActivate = { Events.activate(ctx, event.id); rev++ },
-                                    onDeactivate = { Events.deactivate(ctx, event.id); rev++ },
+                                    onActivate = {
+                                        Events.activate(ctx, event.id)
+                                        com.eta.preciseclock.overlay.IslandService.refreshEvent(ctx)
+                                        rev++
+                                    },
+                                    onDeactivate = {
+                                        Events.deactivate(ctx, event.id)
+                                        com.eta.preciseclock.overlay.IslandService.refreshEvent(ctx)
+                                        rev++
+                                    },
                                     onEdit = { editing = event; dialogOpen = true },
                                     onDelete = { pendingDelete = event }
                                 )
@@ -349,6 +357,7 @@ fun EventPage(
             val current = editing
             if (current == null) Events.add(ctx, title, target, repeat, lead)
             else Events.update(ctx, current.id, title, target, repeat, lead)
+            com.eta.preciseclock.overlay.IslandService.refreshEvent(ctx)
             rev++
             dialogOpen = false
             editing = null
@@ -377,7 +386,11 @@ fun EventPage(
                 }
                 Button(
                     onClick = {
-                        pendingDelete?.let { Events.remove(ctx, it.id); rev++ }
+                        pendingDelete?.let {
+                            Events.remove(ctx, it.id)
+                            com.eta.preciseclock.overlay.IslandService.refreshEvent(ctx)
+                            rev++
+                        }
                         pendingDelete = null
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),

@@ -49,6 +49,9 @@ class IslandService : Service() {
         private const val CHANNEL_ID = "clock_island"
         private const val NOTIFY_ID = 1002
 
+        /** 通知管线提前量（ms）：对照 Live Clock 的 f894j=240+20，让岛上秒数与真实时间对齐。 */
+        private const val ISLAND_LEAD_MS = 260L
+
         /** 岛左侧自定义文字最多保留的字数，超出由 [islandLeft] 截断，避免挤掉右侧时间。 */
         private const val ISLAND_LEFT_MAX = 12
 
@@ -67,6 +70,10 @@ class IslandService : Service() {
         var alive = false
             private set
 
+        // 弱引用持有自身：静态字段强引用 Service 会被 lint 判为 Context 泄漏；
+        // 服务销毁后引用自然被回收，refreshGate 取不到就直接跳过。
+        private var instanceRef: java.lang.ref.WeakReference<IslandService>? = null
+
         fun start(ctx: Context) {
             val i = Intent(ctx, IslandService::class.java).setAction(ACTION_START)
             ctx.startForegroundService(i)
@@ -74,6 +81,45 @@ class IslandService : Service() {
 
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, IslandService::class.java))
+        }
+
+        /**
+         * 实时查询服务是否真的在跑（对照 Live Clock 的 m482a）。
+         * 不用 alive 静态布尔：进程/通知被系统回收时该布尔可能残留 true。
+         */
+        fun isRunning(ctx: Context): Boolean {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE)
+                as? android.app.ActivityManager ?: return alive
+            return runCatching {
+                am.getRunningServices(Int.MAX_VALUE).any {
+                    it.service.className == IslandService::class.java.name
+                }
+            }.getOrDefault(alive)
+        }
+
+        /** 前后台切换后立刻按闸门重推一次，不等秒级 tick。 */
+        fun refreshGate() {
+            instanceRef?.get()?.let { it.lastSub = ""; it.push() }
+        }
+
+        /**
+         * 事件变更（新增/激活/编辑/删除）后主动刷新：
+         * 服务在跑就立刻重推；服务没跑就按开关拉起。
+         * 之前只靠秒级 ticker，激活后马上退出应用时岛还停在旧内容，
+         * 得再次进应用触发 onStart 才刷新。
+         */
+        fun refreshEvent(ctx: Context) {
+            val inst = instanceRef?.get()
+            if (inst != null) {
+                inst.lastSub = ""
+                inst.push()
+                return
+            }
+            val p = Prefs.get(ctx)
+            if (p.overlayOn && p.islandOn) {
+                runCatching { start(ctx) }
+                    .onFailure { com.eta.preciseclock.CrashReporter.note(ctx, "island/refresh-start", it) }
+            }
         }
     }
 
@@ -96,10 +142,14 @@ class IslandService : Service() {
         return uiCtx!!
     }
 
-    private val handler = Handler(Looper.getMainLooper())
+    // 对照 Live Clock 的 HandlerThread("ClockUpdateThread")：岛的秒级刷新放到独立线程，
+    // 避免主线程被悬浮窗毫秒重绘 / 液态玻璃逐帧合成占满时 postDelayed 被推迟、岛上秒数滞后。
+    private var updateThread: android.os.HandlerThread? = null
+    private var updateHandler: Handler? = null
     private var ticker: Runnable? = null
     private var scope: CoroutineScope? = null
     private var lastSub = ""
+    private val pushLock = Any()
 
     /**
      * startForeground 是否已经成功调用过。
@@ -122,6 +172,7 @@ class IslandService : Service() {
     override fun onCreate() {
         super.onCreate()
         alive = true
+        instanceRef = java.lang.ref.WeakReference(this)
         // 顺序很关键：系统只给 startForegroundService 之后很短的时间窗口，
         // 逾时会异步抛 ForegroundServiceDidNotStartInTimeException 直接崩掉进程。
         // 所以这里先用「不依赖任何设置」的通道和最简通知把前台身份立起来，
@@ -187,23 +238,34 @@ class IslandService : Service() {
 
     private fun startTicker() {
         stopTicker()
+        if (updateThread == null) {
+            updateThread = android.os.HandlerThread("IslandUpdateThread").apply { start() }
+            updateHandler = Handler(updateThread!!.looper)
+        }
+        val h = updateHandler ?: return
         val r = object : Runnable {
             override fun run() {
                 // 一秒一跳的循环里任何异常都不能漏出去：这里抛出去就是整个进程崩溃。
                 runCatching { push() }
                     .onFailure { com.eta.preciseclock.CrashReporter.note(this@IslandService, "island/tick", it) }
-                handler.postDelayed(this, 1000L)
+                h.postDelayed(this, nextTickDelay())
             }
         }
         ticker = r
-        // 先对齐到下一个整秒再跳，避免每次启动都偏着几百毫秒走，秒数刷新节奏稳定
+        // 对齐到下一个整秒前 ISLAND_LEAD_MS 推送，让通知在跳秒前到达 SystemUI，
+        // 对照 Live Clock RunnableC0043b5 的整秒边界算法。
+        h.postDelayed(r, nextTickDelay())
+    }
+
+    /** 距离下一次「整秒前提前量」的毫秒数，钳制在 10~1000ms。 */
+    private fun nextTickDelay(): Long {
         val now = System.currentTimeMillis()
-        val first = 1000L - now % 1000L
-        handler.postDelayed(r, first)
+        val delay = ((now / 1000L + 1L) * 1000L - ISLAND_LEAD_MS) - now
+        return delay.coerceIn(10L, 1000L)
     }
 
     private fun stopTicker() {
-        ticker?.let { handler.removeCallbacks(it) }
+        ticker?.let { updateHandler?.removeCallbacks(it) }
         ticker = null
     }
 
@@ -216,7 +278,9 @@ class IslandService : Service() {
      */
     private fun islandTime(): String {
         val pattern = stripMillis(prefs.format).ifBlank { "HH:mm:ss" }
-        return TimeFmt.format(Clock.now, pattern)
+        // 对照 Live Clock 的 m479c()：SystemUI 通知管线有百毫秒级延迟，
+        // 加固定提前量补偿，让岛上显示的秒数与实际时间对齐。
+        return TimeFmt.format(Clock.now + ISLAND_LEAD_MS, pattern)
     }
 
     /** 去掉 SimpleDateFormat 格式串里的毫秒段（SSS / SS / S 及其前面的点） */
@@ -226,38 +290,38 @@ class IslandService : Service() {
     /** 当前展示的倒计时事件；过期后自动失效，回落到当前时间。 */
     private fun activeEvent() = Events.active(Clock.now)
 
-    /** 岛左侧：有倒计时事件时显示事件名，否则用自定义通知文字；没开自定义就是空的 */
+    /**
+     * 岛左侧：有倒计时事件显示事件名；普通时间优先用「超级岛左自定义」，
+     * 没开自定义则显示时间源名。
+     */
     private fun islandLeft(): String {
         activeEvent()?.let { return it.title.ifBlank { ui().getString(R.string.event_default_title) } }
-        val raw = if (prefs.islandContentOn) prefs.islandLeftText.trim() else ""
-        // 岛上宽度由系统排版决定，左侧文字过长会把右侧时间挤成半截，
-        // 所以这里先自己收一收：超过 12 字截断加省略号，保证时间始终完整。
-        return if (raw.length > ISLAND_LEFT_MAX) raw.take(ISLAND_LEFT_MAX) + "…" else raw
+        if (prefs.islandContentOn && prefs.islandLeftText.isNotBlank()) {
+            val raw = prefs.islandLeftText.trim()
+            return if (raw.length > ISLAND_LEFT_MAX) raw.take(ISLAND_LEFT_MAX) + "…" else raw
+        }
+        val source = Sources.byId(Clock.currentId).labelText(ui())
+        return if (source.length > ISLAND_LEFT_MAX) source.take(ISLAND_LEFT_MAX) + "…" else source
     }
 
-    /**
-     * 岛右侧：时间。
-     * - 有倒计时事件 → 直接显示剩余时长；
-     * - 开了「自定义通知内容」→ 按右侧的时间格式串输出，留空显示跟随主格式
-     * - 关着 → 默认 HH:mm:ss
-     */
+    /** 岛右侧：有倒计时事件显示剩余时长；普通时间用「超级岛右自定义格式」或当前时间。 */
     private fun islandText(): String {
-        activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now) }
-        if (!prefs.islandContentOn) return islandTime()
-        // 右侧格式留空 = 跟随设置里的「时间格式」，不再分两套逻辑
-        val pattern = stripMillis(prefs.islandRightPattern)
-        if (pattern.isBlank()) return islandTime()
-        return TimeFmt.format(Clock.now, pattern)
+        activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now + ISLAND_LEAD_MS) }
+        if (prefs.islandContentOn) {
+            val pattern = stripMillis(prefs.islandRightPattern)
+            if (pattern.isNotBlank()) return TimeFmt.format(Clock.now, pattern)
+        }
+        return islandTime()
     }
 
     /** 文本没变就不推：岛上每次更新都要过 SystemUI 的通知管线，白推只会让动画排队。 */
-    private fun push() {
-        // 不再按「在不在本应用内」收岛：前台服务必须一直挂着通知，
-        // 收起来还得再拉一次服务，正是那条会把进程崩掉的路径。岛常显即可。
+    private fun push() = synchronized(pushLock) {
+        // 对照 Live Clock：没有「应用在前台就收起岛」的闸门，岛始终按真实状态推送。
+        // 之前用 AppGate 收起 + 退后台恢复，状态切换慢半拍时会出现「慢几十秒才出来」。
         val text = islandText()
-        // 变化判定要把左侧文字一起算进去，否则改左侧文字岛不刷新
-        val signature = islandLeft() + "|" + subtitle() + "|" + text
-        if (signature == lastSub) return
+        // 事件名在 title 位、倒计时在 shortCriticalText 位，任一变化都要触发刷新
+        val signature = (activeEvent()?.title ?: "") + "|" + islandLeft() + "|" + subtitle() + "|" + text
+        if (signature == lastSub) return@synchronized
         lastSub = signature
         runCatching {
             getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, build())
@@ -500,17 +564,16 @@ class IslandService : Service() {
     // ---------- 通知组装 ----------
 
     private fun build(): Notification {
+        // 左右两个独立文本位，绝不拼接：
+        //   左侧 contentTitle / android.title    = 事件名 或 自定义左文字 或 时间源名
+        //   右侧 shortCriticalText / contentText = 倒计时 或 时间
         val text = islandText()
-        // 倒计时进行时副行只留事件名，收起时间源与 RTT 后缀。
-        val sub = if (activeEvent() != null) "" else subtitle()
-        val contentText = when {
-            islandLeft().isBlank() -> sub
-            sub.isBlank() -> islandLeft()
-            else -> "${islandLeft()} · $sub"
-        }
+        val label = islandLeft()
+        val contentText = text
+        val hyperMode = prefs.islandMode == "hyperisland"
 
         val builder = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(text)
+            .setContentTitle(label)
             .setContentText(contentText)
             .setSmallIcon(smallIcon())
             .setOngoing(true)
@@ -535,9 +598,16 @@ class IslandService : Service() {
         )
 
         val notif = builder.build()
-        // 推广常驻通知：让 SystemUI 把这条常驻通知收进状态栏胶囊（对照 Live Clock 的 extras）。
-        notif.extras.putBoolean("android.requestPromotedOngoing", true)
+        // 原生模式：发 requestPromotedOngoing，让 SystemUI 收进胶囊；
+        // HyperIsland 模式：不发，避免同时渲染 MIUI 原生胶囊，只留 HyperIsland 自己的岛。
+        if (!hyperMode) {
+            notif.extras.putBoolean("android.requestPromotedOngoing", true)
+        }
+        // 右侧主时间位只放倒计时；事件名放 title 位，两者分开不拼接。
         notif.extras.putCharSequence("android.shortCriticalText", text)
+        notif.extras.putCharSequence("android.title", label)
+        notif.extras.putCharSequence("android.text", contentText)
+        notif.extras.putString("preciseclock.island_mode", if (hyperMode) "hyperisland" else "native")
         return notif
     }
 
@@ -562,7 +632,11 @@ class IslandService : Service() {
 
     override fun onDestroy() {
         alive = false
+        instanceRef = null
         stopTicker()
+        updateThread?.quitSafely()
+        updateThread = null
+        updateHandler = null
         scope?.cancel()
         scope = null
         runCatching {

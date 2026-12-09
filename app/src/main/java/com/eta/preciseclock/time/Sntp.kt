@@ -1,5 +1,6 @@
 package com.eta.preciseclock.time
 
+import android.os.SystemClock
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -23,22 +24,34 @@ object Sntp {
                 // LI = 0（无闰秒警告），VN = 4，Mode = 3（客户端）
                 this[0] = (0 shl 6 or (4 shl 3) or 3).toByte()
             }
-            val t1 = System.currentTimeMillis()
+            // RTT 必须使用单调时钟；系统墙上时间可能在请求期间被改动。
+            val t1Elapsed = SystemClock.elapsedRealtime()
+            val t1Wall = System.currentTimeMillis()
             socket.send(DatagramPacket(request, request.size, address, 123))
 
             val buffer = ByteArray(48)
             val response = DatagramPacket(buffer, buffer.size)
             socket.receive(response)
-            val t4 = System.currentTimeMillis()
+            val t4Elapsed = SystemClock.elapsedRealtime()
+            val t4Wall = t1Wall + (t4Elapsed - t1Elapsed)
+
+            // 丢弃非 NTP server 响应、异常层级或来源地址不匹配的 UDP 包。
+            if (response.length < 48 || response.address != address) return null
+            val li = (buffer[0].toInt() ushr 6) and 0x03
+            val version = (buffer[0].toInt() ushr 3) and 0x07
+            val mode = buffer[0].toInt() and 0x07
+            val stratum = buffer[1].toInt() and 0xFF
+            if (li == 3 || version !in 3..4 || mode != 4 || stratum !in 1..15) return null
 
             // 取 originate(24..31) / receive(32..39) / transmit(40..47) 三个时间戳
             val t2 = readTimestamp(buffer, 32)
             val t3 = readTimestamp(buffer, 40)
             if (t2 == 0L || t3 == 0L) return null
 
-            val offset = ((t2 - t1) + (t3 - t4)) / 2
-            val rtt = (t4 - t1) - (t3 - t2)
-            offset to abs(rtt)
+            val offset = ((t2 - t1Wall) + (t3 - t4Wall)) / 2
+            val rtt = (t4Elapsed - t1Elapsed) - (t3 - t2)
+            if (rtt < 0L || rtt > timeoutMs.toLong() + 500L) return null
+            offset to rtt
         } catch (e: Exception) {
             android.util.Log.w("PreciseClock", "sntp $host fail: ${e.message}")
             null

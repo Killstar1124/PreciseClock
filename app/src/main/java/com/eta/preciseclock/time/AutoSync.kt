@@ -2,6 +2,7 @@ package com.eta.preciseclock.time
 
 import android.content.Context
 import com.eta.preciseclock.data.Prefs
+import com.eta.preciseclock.overlay.RuntimeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +58,7 @@ object AutoSync {
     private fun applyIfChanged(prefs: Prefs, force: Boolean) {
         val interval = prefs.autoIntervalSec
         val source = prefs.sourceId
+        RuntimeState.autoSyncEnabled = interval > 0
         val sourceChanged = source != appliedSource
 
         if (!force && interval == appliedInterval && !sourceChanged) return
@@ -133,5 +135,6 @@ object AutoSync {
         job = null
         scope?.cancel()
         scope = null
+        RuntimeState.autoSyncEnabled = false
     }
 }

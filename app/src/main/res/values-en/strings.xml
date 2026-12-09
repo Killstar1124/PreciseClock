@@ -282,6 +282,10 @@
     <string name="island_icon_hourglass">Hourglass icon</string>
     <string name="island_icon_flag">Flag icon</string>
     <string name="island_icon_custom">Use a custom image</string>
+    <string name="island_mode_title">Island implementation</string>
+    <string name="island_mode_summary">Native: MIUI focus notification (small pill shows time only); HyperIsland: requires the HyperIsland module, shows left and right text</string>
+    <string name="island_mode_native">Native (MIUI focus)</string>
+    <string name="island_mode_hyperisland">HyperIsland takeover</string>
     <string name="island_custom_content_title">Custom Notification Content</string>
     <string name="island_custom_content_summary">Left: text; right: time pattern. Empty right follows the time pattern.</string>
     <string name="island_left_label">Left text (next to icon)</string>

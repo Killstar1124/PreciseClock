@@ -281,6 +281,10 @@
     <string name="island_icon_hourglass">沙漏图标</string>
     <string name="island_icon_flag">旗帜图标</string>
     <string name="island_icon_custom">使用自己选的图片</string>
+    <string name="island_mode_title">超级岛实现方式</string>
+    <string name="island_mode_summary">原生：MIUI 原生焦点通知（小胶囊只显示时间）；HyperIsland：需安装 HyperIsland 模块，可显示左右两段文字</string>
+    <string name="island_mode_native">原生（MIUI 焦点通知）</string>
+    <string name="island_mode_hyperisland">HyperIsland 接管</string>
     <string name="island_custom_content_title">自定义通知内容</string>
     <string name="island_custom_content_summary">左侧填文字，右侧填时间格式；右侧留空则跟随「时间格式」那串</string>
     <string name="island_left_label">左侧文字（图标旁）</string>

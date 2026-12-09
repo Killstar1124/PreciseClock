@@ -181,6 +181,14 @@ class Prefs private constructor(ctx: Context) {
         set(v) = put("fab_glass", v)
 
     // ---------- 超级岛通知样式 ----------
+    /**
+     * 超级岛实现方式：native = MIUI 原生焦点通知（走 requestPromotedOngoing）；
+     * hyperisland = HyperIsland 接管（用它的 shortCriticalText 岛渲染）。
+     */
+    var islandMode: String
+        get() = s("island_mode", "native").takeIf { it in setOf("native", "hyperisland") } ?: "native"
+        set(v) = put("island_mode", v.takeIf { it in setOf("native", "hyperisland") } ?: "native")
+
     /** 岛上图标：clock / calendar / globe / custom */
     var islandIcon: String
         get() = s("island_icon", "clock")
@@ -441,7 +449,7 @@ class Prefs private constructor(ctx: Context) {
             listOf("fonts", "island", "update").forEach { dir ->
                 java.io.File(appCtx.filesDir, dir).listFiles()?.forEach { it.deleteRecursively() }
             }
-            java.io.File(appCtx.filesDir, "crash.txt").delete()
+            com.eta.preciseclock.CrashReporter.clearAll(appCtx)
         }
         // 校准清空后补偿量也要归零，否则时钟还会带着旧的 customOffset / 半程补偿
         runCatching { com.eta.preciseclock.time.Clock.applyPrefs(this) }
@@ -511,6 +519,7 @@ class Prefs private constructor(ctx: Context) {
         "haptic" to haptic,
         "hide_recents" to hideFromRecents,
         "auto_check_update" to autoCheckUpdate,
+        "island_mode" to islandMode,
         "island_icon" to islandIcon,
         "island_icon_path" to islandIconPath,
         "island_icon_size" to islandIconSize,
@@ -607,6 +616,7 @@ class Prefs private constructor(ctx: Context) {
         (map["haptic"] as? Boolean)?.let { haptic = it }
         (map["hide_recents"] as? Boolean)?.let { hideFromRecents = it }
         (map["auto_check_update"] as? Boolean)?.let { autoCheckUpdate = it }
+        map["island_mode"]?.let { islandMode = it.toString() }
         map["island_icon"]?.let { islandIcon = it.toString() }
         map["island_icon_path"]?.let { islandIconPath = it.toString() }
         (map["island_icon_size"] as? Number)?.let { islandIconSize = it.toInt() }

@@ -1,6 +1,7 @@
 package com.eta.preciseclock.time
 
 import android.annotation.SuppressLint
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -677,7 +678,9 @@ object Clock {
         fun attempt(): String? {
             var conn: HttpURLConnection? = null
             return try {
-                val t0 = System.currentTimeMillis()
+                // RTT 不能用墙上时间，避免系统校时/用户改时间导致测量失真。
+                val t0Elapsed = SystemClock.elapsedRealtime()
+                val t0Wall = System.currentTimeMillis()
 
                 val c = (URL(endpoint.url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 4000
@@ -697,12 +700,13 @@ object Clock {
                     // 有些源会返回 4xx，但 Date 头依然可用
                 }
 
-                val t1 = System.currentTimeMillis()
+                val t1Elapsed = SystemClock.elapsedRealtime()
+                val t1Wall = t0Wall + (t1Elapsed - t0Elapsed)
                 when (val outcome = parseOutcome(endpoint, body, dateHeader)) {
                     is ParseOutcome.Ok -> {
                         val server = outcome.ms
-                        val rtt = t1 - t0
-                        val offset = server + rtt / 2 - t1
+                        val rtt = t1Elapsed - t0Elapsed
+                        val offset = server + rtt / 2 - t1Wall
 
                         if (rtt < bestRtt) {
                             bestRtt = rtt

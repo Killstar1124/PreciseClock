@@ -287,18 +287,27 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // 回到前台：把可见性闸门打开（悬浮窗靠它决定显示/隐形），超级岛本身常驻不再停起
         com.eta.preciseclock.overlay.AppGate.visible = true
+        com.eta.preciseclock.overlay.RuntimeState.appVisible = true
         // 直接同步一次，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）
         com.eta.preciseclock.overlay.OverlayService.syncGateNow()
         OverlayController.apply(this)
+        com.eta.preciseclock.overlay.IslandService.refreshGate()
     }
 
     override fun onStop() {
         super.onStop()
         // 退到后台：关掉闸门让悬浮窗露出；超级岛服务已在跑，不需要在这里再拉
         com.eta.preciseclock.overlay.AppGate.visible = false
+        com.eta.preciseclock.overlay.RuntimeState.appVisible = false
         // 同样立刻把胶囊放出来，不等后台拉起服务的回调
         com.eta.preciseclock.overlay.OverlayService.syncGateNow()
         OverlayController.apply(this)
+        com.eta.preciseclock.overlay.IslandService.refreshGate()
+        // 刚激活事件就立刻退出时，服务可能还没走完 onCreate，refreshGate 会静默跳过。
+        // 延迟补一次，保证岛最终显示当前倒计时。
+        window.decorView.postDelayed({
+            com.eta.preciseclock.overlay.IslandService.refreshGate()
+        }, 600L)
         if (Prefs.get(this).hideFromRecents) finishAndRemoveTask()
     }
 }

@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 160
-        versionName = "1.60"
+        versionCode = 170
+        versionName = "1.70"
     }
 
     signingConfigs {
@@ -116,18 +116,18 @@ kotlin {
 
 dependencies {
     // MiuiX（HyperOS 风格组件库），Android 专用构件
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc04")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc04")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc04")
-    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc05")
 
     // Kyant Backdrop：用于 iOS 26 风格真实背景采样与镜头折射
 
     // 液态玻璃（Glass）与模糊管线：官方 miuix-glass / miuix-blur
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc04")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc05")
     // 上游示例用到的 EdgeStroke / 倾斜传感器 / RuntimeShader 工具
-    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc04")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc05")
 
     // 统一图标：Material Symbols Rounded（官方图标集，粗细一致，全靠 ImageVector，无外部资源）
     implementation(compose.materialIconsExtended)

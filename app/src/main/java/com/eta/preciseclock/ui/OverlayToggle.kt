@@ -37,9 +37,14 @@ fun toggleOverlayFromApp(
         onRequestOverlay()
         return
     }
-    // 先摘掉「在前台」标记再建窗：窗口一挂上就可见，省掉等 onStop 的那一拍。
-    AppGate.visible = false
     prefs.overlayWindow = true
+    // 关键：保持前台状态先 show 一次，让岛服务在 AppGate.visible=true 时被拉起。
+    // 以前这里先把 visible 设成 false，导致 apply 里的岛启动分支被跳过，
+    // 点 Fab 退出后岛服务根本没跑，只能再次进应用才启动。
     OverlayController.show(ctx)
+    // 再切到后台可见性并立刻同步悬浮窗，走和手势退出一致的 onStop 刷新路径。
+    AppGate.visible = false
+    com.eta.preciseclock.overlay.OverlayService.syncGateNow()
+    com.eta.preciseclock.overlay.IslandService.refreshGate()
     (ctx as? Activity)?.moveTaskToBack(true)
 }
