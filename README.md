@@ -128,7 +128,7 @@ app/src/main/java/com/eta/preciseclock/
     ├── AboutPage.kt         # 项目、支持与反馈、版本信息
     ├── DonateDialog.kt      # 赞赏弹窗：赞赏码与自愿赞助说明
     ├── LogDialog.kt         # 诊断日志弹窗：查看崩溃日志、保存 / 分享报告
-    ├── CrashLogPage.kt      # 崩溃日志页：玻璃顶栏 + 卡内独立滚动
+    ├── CrashLogPage.kt      # 崩溃日志页
     ├── EventPage.kt / TimeSourcePage.kt / CustomSourcePage.kt / CreditsPage.kt
     ├── OnboardingPage.kt     # 首次启动引导
     ├── GlassLaunchButton.kt  # 首页玻璃浮钮组件
