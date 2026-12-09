@@ -89,53 +89,82 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 ## 目录
 
+### 应用源码
+
 ```
 app/src/main/java/com/eta/preciseclock/
 ├── MainActivity.kt           # 路由、外壳、顶栏与页面分发
-├── PreciseClockApp.kt       # Application 入口与全局初始化
-├── CrashReporter.kt         # 未捕获异常落盘日志（私有 / 外部 / 历史三份，历史只留最近 3 条）
-├── CrashUi.kt               # 启动失败 / 安全模式 / 日志页兜底的纯系统控件界面
-├── CrashLogActivity.kt       # 崩溃日志查看页（Compose 渲染，失败退回 CrashUi）
-├── LocaleHelper.kt          # 界面语言跟随与切换
+├── PreciseClockApp.kt        # Application 入口与全局初始化
+├── CrashReporter.kt          # 未捕获异常落盘日志（私有 / 外部 / 历史三份，历史只留最近 1 条）
+├── CrashUi.kt                # 启动失败 / 安全模式 / 日志页兜底的纯系统控件界面
+├── CrashLogActivity.kt        # 崩溃日志查看页（Compose 渲染，失败退回 CrashUi）
+├── LocaleHelper.kt           # 界面语言跟随与切换
 ├── data/
-│   ├── Prefs.kt             # 全部偏好项（SharedPreferences）
-│   ├── Events.kt            # 事件倒计时存储
+│   ├── Prefs.kt              # 全部偏好项（SharedPreferences）
+│   ├── Events.kt             # 事件倒计时存储
 │   ├── Changelog.kt         # 应用内更新日志数据源
-│   ├── Privacy.kt          # 隐私协议文本
-│   ├── OpenRequest.kt       # 外部跳转与打开请求
-│   └── Updater.kt           # 版本检查与更新包下载安装
+│   ├── Privacy.kt            # 隐私协议文本
+│   ├── OpenRequest.kt        # 外部跳转与打开请求
+│   └── Updater.kt            # 版本检查与更新包下载安装
 ├── time/
-│   ├── Time.kt              # 时间源定义、校时与偏移计算
-│   ├── Sntp.kt             # NTP 报文校时
-│   ├── AutoSync.kt         # 可选间隔自动同步
-│   ├── EventReminder.kt     # 事件倒计时与到点提醒排程
-│   ├── ReminderAlarms.kt    # 精确闹钟登记与取消
-│   ├── ReminderReceiver.kt  # 闹钟与通知点击接收
-│   └── BootReceiver.kt      # 开机恢复闹钟
+│   ├── Time.kt               # 时间源定义、校时与偏移计算
+│   ├── Sntp.kt               # NTP 报文校时
+│   ├── AutoSync.kt           # 可选间隔自动同步
+│   ├── EventReminder.kt      # 事件倒计时与到点提醒排程
+│   ├── ReminderAlarms.kt      # 精确闹钟登记与取消
+│   ├── ReminderReceiver.kt    # 闹钟与通知点击接收
+│   └── BootReceiver.kt        # 开机恢复闹钟
 ├── overlay/
-│   ├── OverlayService.kt    # 悬浮窗前台服务与可见性闸门
-│   ├── IslandService.kt      # 超级岛前台服务
-│   ├── BorderFlowView.kt     # 流光描边与柔光晕层
-│   └── DotClockView.kt       # 点阵数字视图
+│   ├── OverlayService.kt      # 悬浮窗前台服务与可见性闸门
+│   ├── IslandService.kt       # 超级岛前台服务
+│   ├── RuntimeState.kt        # 后台能力只读快照：应用可见性、悬浮窗 / 岛存活与自动同步开关
+│   ├── BorderFlowView.kt      # 流光描边与柔光晕层
+│   └── DotClockView.kt        # 点阵数字视图
 └── ui/
-    ├── TimePage.kt          # 首页时间、事件与操作
-    ├── OverlayPage.kt      # 显示方式、显示内容与后台保活
-    ├── OverlayWindowPage.kt # 悬浮窗权限、交互与位置
+    ├── TimePage.kt            # 首页时间、事件与操作
+    ├── OverlayPage.kt         # 显示方式、显示内容与后台保活
+    ├── OverlayWindowPage.kt   # 悬浮窗权限、交互与位置
     ├── OverlayAppearancePage.kt # 样式、描边光效与字体
-    ├── IslandPage.kt        # 超级岛开关、图标与通知内容
-    ├── FabPage.kt           # 启动浮钮外观、图标材质与位置
-    ├── SettingsPage.kt      # 主题、底栏、语言、缩放与数据
-    ├── AboutPage.kt         # 项目、支持与反馈、版本信息
-    ├── DonateDialog.kt      # 赞赏弹窗：赞赏码与自愿赞助说明
-    ├── LogDialog.kt         # 诊断日志弹窗：查看崩溃日志、保存 / 分享报告
-    ├── CrashLogPage.kt      # 崩溃日志页
+    ├── IslandPage.kt          # 超级岛开关、图标与通知内容
+    ├── FabPage.kt             # 启动浮钮外观、图标材质与位置
+    ├── SettingsPage.kt        # 主题、底栏、语言、缩放与数据
+    ├── AboutPage.kt          # 项目、支持与反馈、版本信息
+    ├── DonateDialog.kt       # 赞赏弹窗：赞赏码与自愿赞助说明
+    ├── LogDialog.kt          # 诊断日志弹窗：查看崩溃日志、保存 / 分享报告
+    ├── CrashLogPage.kt       # 崩溃日志页
     ├── EventPage.kt / TimeSourcePage.kt / CustomSourcePage.kt / CreditsPage.kt
     ├── OnboardingPage.kt     # 首次启动引导
     ├── GlassLaunchButton.kt  # 首页玻璃浮钮组件
-    ├── OverlayToggle.kt      # 悬浮窗开关共用逻辑
+    ├── OverlayToggle.kt       # 悬浮窗开关共用逻辑
+    ├── UpdateDialog.kt        # 新版本更新对话框
+    ├── InputDialog.kt         # 单行输入悬浮卡片
+    ├── AppSnackbar.kt        # 统一 Snackbar 出口，替代散落的 Toast
+    ├── Theme.kt / SubPages.kt / ShellSelection.kt  # 主题、缩放档位与页面选中态
+    ├── ClockTypography.kt      # 字体族与字重兜底
+    ├── FabButtonIcon.kt       # 浮钮形状与图标颜色
+    ├── Previews.kt            # 预览区示例时间与预览组件
+    ├── BrushExt.kt            # 单色安全渐变兜底，避免单色 Brush 构造崩溃
     ├── LiquidGlassBottomBar.kt + liquid/  # 液态玻璃底栏
-    ├── BrushExt.kt           # 单色安全渐变兜底，避免单色 Brush 构造崩溃
     └── AppIcons.kt / ColorPicker.kt / FontPicker.kt / Common.kt / Sheets.kt / ... # 图标、取色、字体等通用件
+```
+
+### 仓库根目录
+
+```
+.github/                 # CI 工作流：build.yml 单测 / lint / 调试包，release.yml 打 tag 出签名 Release
+app/                     # 应用模块：源码、资源、清单与模块构建脚本
+docs/                    # README 截图与发版说明模板
+tools/                   # 图标生成脚本、aapt2 arm64 兜底包装与原始素材
+gradle/wrapper/         # Gradle Wrapper 固定版本与 jar
+build.gradle.kts         # 根构建脚本（插件版本与仓库声明）
+settings.gradle.kts      # 模块声明与仓库配置
+gradle.properties        # Gradle / JVM 参数与 AGP 退出口配置
+gradlew / gradlew.bat    # Wrapper 启动脚本（Linux/macOS 与 Windows）
+version.json             # 应用内更新检查读取的当前版本号与 Release 地址
+CHANGELOG.md             # 完整版本变更记录
+LICENSE / SECURITY.md / README.md
+keystore.properties.example  # 签名配置模板（真实密钥与 .jks 不入库）
+.gitattributes / .gitignore
 ```
 
 ## 已知限制
