@@ -23,6 +23,16 @@ class PreciseClockApp : Application() {
         // 每一步独立 try：某一步坏了不该把后面的（尤其自动同步）一起废掉。
         step("sources") { Sources.loadCustom(this) }
         step("events") { com.eta.preciseclock.data.Events.load(this) }
+        // 系统「应用 → 语言」优先：用户在系统里显式选过语言就采用它。
+        // 系统里没有显式选择时 systemLang 返回空串，此时绝不能回写 prefs——
+        // 老版本用户的站内设置会被静默清成「跟随系统」。
+        step("locale") {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val sys = LocaleHelper.systemLang(this)
+                val prefs = Prefs.get(this)
+                if (sys.isNotEmpty() && sys != prefs.appLang) prefs.appLang = sys
+            }
+        }
         // 读回各时间源的校准结果，并把显示切到设置里选中的那个源
         step("clock") { Clock.init(this, Prefs.get(this).sourceId) }
         step("autosync") { AutoSync.start(this) }

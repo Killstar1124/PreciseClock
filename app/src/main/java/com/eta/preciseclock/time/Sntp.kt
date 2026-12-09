@@ -4,15 +4,18 @@ import android.os.SystemClock
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import kotlin.math.abs
+import java.security.SecureRandom
 
 /**
  * 极简 SNTP 客户端（RFC 4330 客户端侧）。
  *
  * 只做一件事：问服务器「现在几点」，并按 (t2 - t1 + t3 - t4) / 2 算出本机与服务器的偏移。
  * UDP 123 端口，48 字节报文；不依赖任何第三方库。
+ * 报文构造与校验在 [SyncSupport] 里，便于纯 JVM 单测。
  */
 object Sntp {
+
+    private val random = SecureRandom()
 
     /** 返回「服务器时间 - 本机时间」的偏移量，失败返回 null。 */
     fun query(host: String, timeoutMs: Int = 3000): Pair<Long, Long>? {
@@ -20,10 +23,10 @@ object Sntp {
         return try {
             socket = DatagramSocket().apply { soTimeout = timeoutMs }
             val address = InetAddress.getByName(host)
-            val request = ByteArray(48).apply {
-                // LI = 0（无闰秒警告），VN = 4，Mode = 3（客户端）
-                this[0] = (0 shl 6 or (4 shl 3) or 3).toByte()
+            val token = ByteArray(8).also { bytes ->
+                do { random.nextBytes(bytes) } while (bytes.all { it.toInt() == 0 })
             }
+            val request = SyncSupport.makeRequest(token)
             // RTT 必须使用单调时钟；系统墙上时间可能在请求期间被改动。
             val t1Elapsed = SystemClock.elapsedRealtime()
             val t1Wall = System.currentTimeMillis()
@@ -35,13 +38,12 @@ object Sntp {
             val t4Elapsed = SystemClock.elapsedRealtime()
             val t4Wall = t1Wall + (t4Elapsed - t1Elapsed)
 
-            // 丢弃非 NTP server 响应、异常层级或来源地址不匹配的 UDP 包。
-            if (response.length < 48 || response.address != address) return null
-            val li = (buffer[0].toInt() ushr 6) and 0x03
-            val version = (buffer[0].toInt() ushr 3) and 0x07
-            val mode = buffer[0].toInt() and 0x07
-            val stratum = buffer[1].toInt() and 0xFF
-            if (li == 3 || version !in 3..4 || mode != 4 || stratum !in 1..15) return null
+            // 检查 NTP 回包身份、版本、层级及本次请求 nonce，过滤迟到/伪造/非单播应答。
+            if (!SyncSupport.validResponse(
+                    buffer, response.length,
+                    response.address == address && response.port == 123,
+                    token
+                )) return null
 
             // 取 originate(24..31) / receive(32..39) / transmit(40..47) 三个时间戳
             val t2 = readTimestamp(buffer, 32)

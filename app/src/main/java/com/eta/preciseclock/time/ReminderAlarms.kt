@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.eta.preciseclock.data.ClockEvent
 import com.eta.preciseclock.data.Events
@@ -51,6 +52,17 @@ object ReminderAlarms {
     private const val SOON_MS = 3_000L
 
     /**
+     * 已排闹钟清单，单独存一份。
+     *
+     * 闹钟身份由事件 id 派生，事件删掉之后 id 就不在 [Events.all] 里了；
+     * 只按当前事件遍历的取消逻辑会漏掉它，那颗闹钟要等到点自己触发才消失，
+     * 到点时还会把进程拉起来、发一条本该不存在的提醒。
+     */
+    private const val ALARM_PREFS = "precise_clock_alarms"
+    private const val KEY_SCHEDULED = "scheduled_ids"
+    private const val KEY_SNOOZE = "snooze_ids"
+
+    /**
      * 这条事件下一次该响的时刻：
      * 有提前量就先在「目标 - 提前量」响一次，到点再响一次；两者都已过去则没有可排的。
      */
@@ -74,11 +86,15 @@ object ReminderAlarms {
 
         val now = System.currentTimeMillis()
         // 每条未结束的事件都排：不再只跟"当前倒计时"那一条走，其余事件到点同样要提醒
+        val scheduled = LinkedHashSet<String>()
         Events.upcoming(now).forEach { event ->
             val at = nextTrigger(event, now) ?: return@forEach
             val fireAt = if (at <= now) now + SOON_MS else at
-            schedule(app, am, event.id, fireAt, event.targetMillis)
+            // 只记真的排成功的：排失败（权限被撤、系统拒绝）的 id 留在清单里，
+            // 下次重排会去 cancel 一颗并不存在的闹钟，清单也会越攒越脏
+            if (schedule(app, am, event.id, fireAt, event.targetMillis)) scheduled += event.id
         }
+        saveScheduled(app, scheduled)
     }
 
     /** 只取消不重排（关闭提醒开关、或事件数据被整体替换时用）。 */
@@ -96,13 +112,25 @@ object ReminderAlarms {
         val at = System.currentTimeMillis() + minutes.coerceIn(1, 24 * 60) * 60_000L
         val pi = snoozePending(app, eventId)
         runCatching { am.cancel(pi) }
-        runCatching {
+        val ok = runCatching {
             if (canScheduleExact(app)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             } else {
                 am.setWindow(AlarmManager.RTC_WAKEUP, at, INEXACT_WINDOW_MS, pi)
             }
-        }
+        }.isSuccess
+        if (ok) saveSnooze(app, storedSnooze(app) + eventId)
+    }
+
+    /**
+     * 延后提醒已经响过：把这条从清单里摘掉。
+     * 不摘也能工作（下次重排会统一清空），但清单会一直挂着已经响完的 id，排查时看不出真实状态。
+     */
+    fun forgetSnooze(ctx: Context, eventId: String?) {
+        if (eventId.isNullOrBlank()) return
+        val app = ctx.applicationContext
+        val ids = storedSnooze(app)
+        if (eventId in ids) saveSnooze(app, ids - eventId)
     }
 
     /**
@@ -133,29 +161,54 @@ object ReminderAlarms {
 
     // ---------------- 内部：排程与取消 ----------------
 
-    private fun schedule(app: Context, am: AlarmManager, eventId: String, fireAt: Long, dueAt: Long) {
+    private fun schedule(app: Context, am: AlarmManager, eventId: String, fireAt: Long, dueAt: Long): Boolean {
         val pi = remindPending(app, eventId, dueAt)
-        runCatching {
+        return runCatching {
             if (canScheduleExact(app)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fireAt, pi)
             } else {
                 // 用户没授予「闹钟与提醒」权限：退化为窗口闹钟，仍会响，只是可能有几十秒偏差
                 am.setWindow(AlarmManager.RTC_WAKEUP, fireAt, INEXACT_WINDOW_MS, pi)
             }
-        }
+        }.isSuccess
     }
 
     /**
-     * 取消所有已知槽位。
-     * 事件删掉之后 id 就不在列表里了，那种残留闹钟不在这里清；它响的时候 [EventReminder.fire] 找不到事件，
-     * 只会安静地重排一次，不会弹任何东西。
+     * 取消所有已知槽位：**清单里的 id ∪ 当前事件 id**。
+     *
+     * 只按 [Events.all] 遍历是老版本的写法，事件删掉后它就不在列表里了，
+     * 那颗闹钟再也取消不到，只能等它到点自己触发；清单补上了这一块。
      */
     private fun cancelScheduled(app: Context, am: AlarmManager) {
         runCatching { am.cancel(legacyPending(app)) }
-        Events.all().forEach { event ->
-            runCatching { am.cancel(remindPending(app, event.id, 0L)) }
-            runCatching { am.cancel(snoozePending(app, event.id)) }
+        val live = Events.all().map { it.id }
+        (storedScheduled(app) + live).forEach { id ->
+            runCatching { am.cancel(remindPending(app, id, 0L)) }
         }
+        (storedSnooze(app) + live).forEach { id ->
+            runCatching { am.cancel(snoozePending(app, id)) }
+        }
+        saveScheduled(app, emptySet())
+        saveSnooze(app, emptySet())
+    }
+
+    // ---------------- 已排清单的读写 ----------------
+
+    private fun alarmPrefs(app: Context) =
+        app.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+
+    private fun storedScheduled(app: Context): Set<String> =
+        AlarmIdCodec.decode(alarmPrefs(app).getString(KEY_SCHEDULED, null))
+
+    private fun storedSnooze(app: Context): Set<String> =
+        AlarmIdCodec.decode(alarmPrefs(app).getString(KEY_SNOOZE, null))
+
+    private fun saveScheduled(app: Context, ids: Set<String>) {
+        alarmPrefs(app).edit { putString(KEY_SCHEDULED, AlarmIdCodec.encode(ids)) }
+    }
+
+    private fun saveSnooze(app: Context, ids: Set<String>) {
+        alarmPrefs(app).edit { putString(KEY_SNOOZE, AlarmIdCodec.encode(ids)) }
     }
 
     /** 旧版全局独占闹钟的身份；升级后重排前先把它清掉。 */

@@ -64,6 +64,8 @@ object EventReminder {
 
         if (snoozed) {
             notify(uiCtx, event, advanceMinutes = null)
+            // 这颗延后闹钟已经响完，从已排清单里摘掉；留着只会在下次重排时多 cancel 一次
+            ReminderAlarms.forgetSnooze(app, eventId)
             return
         }
 

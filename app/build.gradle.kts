@@ -17,7 +17,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.compose")
-    id("com.mikepenz.aboutlibraries.plugin") version "15.3.0"
+    alias(libs.plugins.aboutlibraries)
 }
 
 // 引用项目不再手写：由插件在编译期扫描 gradle 依赖，生成库名/许可/主页链接。
@@ -37,8 +37,8 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 170
-        versionName = "1.70"
+        versionCode = 171
+        versionName = "1.71"
     }
 
     signingConfigs {
@@ -115,32 +115,28 @@ kotlin {
 }
 
 dependencies {
-    // MiuiX（HyperOS 风格组件库），Android 专用构件
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc05")
-
-    // Kyant Backdrop：用于 iOS 26 风格真实背景采样与镜头折射
+    // MiuiX（HyperOS 风格组件库），Android 专用构件；版本统一在 gradle/libs.versions.toml
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.nav)
 
     // 液态玻璃（Glass）与模糊管线：官方 miuix-glass / miuix-blur
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc05")
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.blur)
     // 上游示例用到的 EdgeStroke / 倾斜传感器 / RuntimeShader 工具
-    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc05")
+    implementation(libs.miuix.material)
 
-    // 统一图标：Material Symbols Rounded（官方图标集，粗细一致，全靠 ImageVector，无外部资源）
-    implementation(compose.materialIconsExtended)
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(libs.androidx.activity.compose)
     // 列表拖拽排序（长按整行起拖），Apache-2.0
-    implementation("sh.calvin.reorderable:reorderable-android:3.1.0")
+    implementation(libs.reorderable)
     // 冷启动的第一帧：系统原生 SplashScreen，避免白屏闪一下
-    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation(libs.androidx.core.splashscreen)
 
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)
     implementation(compose.foundation)
 
     // JVM 单测：事件重复顺延、备份字段钳制等纯逻辑
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
 }

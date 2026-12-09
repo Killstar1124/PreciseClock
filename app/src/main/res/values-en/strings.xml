@@ -235,6 +235,8 @@
     <string name="time_stat_offset">Offset</string>
     <string name="time_stat_rtt">RTT</string>
     <string name="time_stat_last_sync">Last Sync</string>
+    <string name="time_calibration_stale">Calibration is over 6 hours old — sync again</string>
+    <string name="time_calibration_missing">No calibration yet · showing system time</string>
     <string name="time_source_summary">Current: %1$s</string>
     <string name="time_sync_title">Sync Now</string>
     <string name="time_sync_idle">Fetch server time again</string>

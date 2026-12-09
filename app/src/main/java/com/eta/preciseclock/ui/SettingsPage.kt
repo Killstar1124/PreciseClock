@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
@@ -34,6 +35,7 @@ fun SettingsPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
+    val ctx = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val styles = MiuixTheme.textStyles
     val themeLabels = listOf(
@@ -90,6 +92,8 @@ fun SettingsPage(
                 selectedIndex = LANG_KEYS.indexOf(prefs.appLang).coerceAtLeast(0),
                 onSelectedIndexChange = {
                     prefs.appLang = LANG_KEYS[it]
+                    // 同步给系统「应用 → 语言」，两处入口不打架
+                    com.eta.preciseclock.LocaleHelper.pushToSystem(ctx, prefs.appLang)
                     onLanguageChanged()
                 }
             )

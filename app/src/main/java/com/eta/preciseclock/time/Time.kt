@@ -19,6 +19,8 @@ import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** 一个可校时的时间源。regex 用于从响应体里抠毫秒时间戳，抠不到就退化用 Date 响应头。 */
 data class TimeEndpoint(
@@ -397,6 +399,9 @@ object Clock {
     private val rtts = ConcurrentHashMap<String, Long>()
     private val syncedAt = ConcurrentHashMap<String, Long>()
 
+    /** Serializes manual and background requests, preventing out-of-order offset updates. */
+    private val syncMutex = Mutex()
+
     /** 当前用于显示的源（由设置里的时间源决定） */
     @Volatile
     var currentId: String = Sources.SYSTEM.id
@@ -578,13 +583,23 @@ object Clock {
 
     private const val CALIB_PREFS = "precise_clock_calibration"
     private const val CALIB_KEY = "offsets"
+    private const val HTTP_BODY_LIMIT = 4096
+
+    /** Milliseconds since the last successful sync; null means this source has no calibration. */
+    fun calibrationAgeMs(nowMs: Long = System.currentTimeMillis()): Long? {
+        val at = lastSyncAt
+        return if (at <= 0L) null else (nowMs - at).coerceAtLeast(0L)
+    }
+
+    /** True when the selected offset is old enough to warrant a freshness hint. */
+    fun calibrationIsStale(nowMs: Long = System.currentTimeMillis()): Boolean =
+        SyncSupport.isCalibrationStale(lastSyncAt, nowMs)
 
     val now: Long
         get() = System.currentTimeMillis() + offsetMs + extraMs
 
     /** 抠到的时间戳若是 10 位秒级（小于 10^10）补成毫秒；已是 13 位毫秒则原样返回。 */
-    internal fun normalizeEpochMs(raw: Long): Long =
-        if (raw < 10_000_000_000L) raw * 1000 else raw
+    internal fun normalizeEpochMs(raw: Long): Long = SyncSupport.normalizeEpochMs(raw)
 
     /** 每次配置变化后调用，把设置里的修正量同步进时钟。 */
     fun applyPrefs(prefs: com.eta.preciseclock.data.Prefs) {
@@ -594,7 +609,12 @@ object Clock {
         extraMs = extra
     }
 
-    suspend fun sync(endpoint: TimeEndpoint): SyncResult = withContext(Dispatchers.IO) {
+    /** All callers (manual and automatic) share one lock; a later selection can never be overwritten by an older request. */
+    suspend fun sync(endpoint: TimeEndpoint): SyncResult = syncMutex.withLock {
+        syncLocked(endpoint)
+    }
+
+    private suspend fun syncLocked(endpoint: TimeEndpoint): SyncResult = withContext(Dispatchers.IO) {
         if (endpoint.id == Sources.SYSTEM.id) {
             val at = System.currentTimeMillis()
             offsets[endpoint.id] = 0L
@@ -604,9 +624,9 @@ object Clock {
                 offsetMs = 0L
                 rttMs = 0L
                 lastSyncAt = at
+                lastError = ""
+                lastFailure = null
             }
-            lastError = ""
-            lastFailure = null
             save()
             bump()
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
@@ -630,11 +650,13 @@ object Clock {
             }
             val hit = best
             if (hit == null) {
-                lastError = "NTP no response"
-                lastFailure = SyncFailure.NtpNoResponse
+                if (endpoint.id == currentId) {
+                    lastError = "NTP no response"
+                    lastFailure = SyncFailure.NtpNoResponse
+                }
                 bump()
                 return@withContext SyncResult(
-                    false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.NtpNoResponse
+                    false, offsetMs, rttMs, endpoint.label, "NTP no response", SyncFailure.NtpNoResponse
                 )
             }
             val at = System.currentTimeMillis()
@@ -645,9 +667,9 @@ object Clock {
                 offsetMs = hit.first
                 rttMs = hit.second
                 lastSyncAt = at
+                lastError = ""
+                lastFailure = null
             }
-            lastError = ""
-            lastFailure = null
             save()
             bump()
             val note = if (fallbackHost != null) "Fallback $fallbackHost" else ""
@@ -658,11 +680,13 @@ object Clock {
         // 老用户的自定义源或备份导入里可能还留着 http 地址，这里直接给出可读原因，
         // 而不是让它在几秒超时后报一句含糊的「连接失败」。
         if (endpoint.url.startsWith("http://", ignoreCase = true) && endpoint.id != "pdd") {
-            lastError = "cleartext blocked"
-            lastFailure = SyncFailure.CleartextBlocked
+            if (endpoint.id == currentId) {
+                lastError = "cleartext blocked"
+                lastFailure = SyncFailure.CleartextBlocked
+            }
             bump()
             return@withContext SyncResult(
-                false, offsetMs, rttMs, endpoint.label, lastError, SyncFailure.CleartextBlocked
+                false, offsetMs, rttMs, endpoint.label, "cleartext blocked", SyncFailure.CleartextBlocked
             )
         }
 
@@ -695,7 +719,9 @@ object Clock {
 
                 var body = ""
                 try {
-                    body = c.inputStream.bufferedReader().use { it.readText() }.take(4096)
+                    body = c.inputStream.bufferedReader().use {
+                        SyncSupport.readLimited(it, HTTP_BODY_LIMIT)
+                    }
                 } catch (_: Exception) {
                     // 有些源会返回 4xx，但 Date 头依然可用
                 }
@@ -749,12 +775,15 @@ object Clock {
         }
 
         if (!found) {
-            lastError = error.ifBlank { "sync failed" }
-            lastFailure = parseFailure ?: netFailure ?: SyncFailure.ConnectFailed
+            val reason = parseFailure ?: netFailure ?: SyncFailure.ConnectFailed
+            if (endpoint.id == currentId) {
+                lastError = error.ifBlank { "sync failed" }
+                lastFailure = reason
+            }
             bump()
-            android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: $lastError")
+            android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: ${error.ifBlank { "sync failed" }}")
             return@withContext SyncResult(
-                false, offsetMs, rttMs, endpoint.label, lastError, lastFailure
+                false, offsetMs, rttMs, endpoint.label, error.ifBlank { "sync failed" }, reason
             )
         }
 
@@ -766,16 +795,16 @@ object Clock {
             offsetMs = bestOffset
             rttMs = bestRtt
             lastSyncAt = at
+            lastError = ""
+            lastFailure = null
         }
-        lastError = ""
-        lastFailure = null
         save()
         bump()
         android.util.Log.i(
             "PreciseClock",
-            "sync ok ${endpoint.label} offset=${offsetMs}ms rtt=${rttMs}ms"
+            "sync ok ${endpoint.label} offset=$bestOffset ms rtt=$bestRtt ms"
         )
-        SyncResult(true, offsetMs, rttMs, endpoint.label, "")
+        SyncResult(true, bestOffset, bestRtt, endpoint.label, "")
     }
 
     private sealed class ParseOutcome {

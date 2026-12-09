@@ -235,6 +235,8 @@
     <string name="time_stat_offset">时差</string>
     <string name="time_stat_rtt">网络延迟</string>
     <string name="time_stat_last_sync">上次同步</string>
+    <string name="time_calibration_stale">校准已超过 6 小时，建议重新同步</string>
+    <string name="time_calibration_missing">尚无校准 · 当前显示系统时间</string>
     <string name="time_source_summary">当前：%1$s</string>
     <string name="time_sync_title">立即同步</string>
     <string name="time_sync_idle">重新拉取服务器时间</string>

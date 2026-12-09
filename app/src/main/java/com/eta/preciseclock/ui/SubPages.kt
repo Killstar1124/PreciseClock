@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eta.preciseclock.R
 import com.eta.preciseclock.data.CHANGELOG
+import com.eta.preciseclock.data.CHANGELOG_EARLIER_EN
+import com.eta.preciseclock.data.CHANGELOG_EARLIER_ZH
 import com.eta.preciseclock.data.ChangelogCategory
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.TimeFmt
@@ -225,6 +227,9 @@ fun BackupPage(
                         showResetDialog = false
                         val langBefore = prefs.appLang
                         prefs.resetAll()
+                        // 站内语言已回到「跟随系统」，系统侧的应用级覆盖也必须清掉，
+                        // 否则系统设置里仍显示着旧语言，重建后行为与显示不一致
+                        com.eta.preciseclock.LocaleHelper.pushToSystem(ctx, "")
                         toast(ctx, res.getString(R.string.backup_reset_done))
                         // 重置会把应用内语言改回「跟随系统」：Activity 的 base context 仍是旧语言包过的，
                         // 不重建的话英文界面会一直显示英文，和「跟随系统（中文）」的设置对不上。
@@ -357,6 +362,16 @@ fun ChangelogPage(
                         Spacer(Modifier.height(4.dp))
                     }
                 }
+            }
+        }
+        // 列表只保留最近若干版本，末尾说明完整历史在哪
+        groupCard {
+            Column(Modifier.padding(20.dp)) {
+                Text(
+                    text = if (english) CHANGELOG_EARLIER_EN else CHANGELOG_EARLIER_ZH,
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantSummary
+                )
             }
         }
     }

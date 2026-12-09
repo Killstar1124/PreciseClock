@@ -149,6 +149,12 @@ private fun collectLog(ctx: android.content.Context): String {
         appendLine("current: ${Clock.currentId} (${source.label})")
         appendLine("offset: ${Clock.offsetMs} ms · rtt: ${Clock.rttMs} ms")
         if (Clock.lastSyncAt > 0L) appendLine("last sync: ${fmt(Clock.lastSyncAt)}")
+        // 校准龄期直接写进诊断：排查「时间看着准其实用的是几小时前的偏移」时这是关键一行
+        appendLine(
+            "calibration age: ${
+                Clock.calibrationAgeMs()?.let { "${it / 60_000} min" } ?: "none"
+            }${if (Clock.calibrationIsStale()) " (stale)" else ""}"
+        )
         appendLine("last error: ${Clock.lastError.ifBlank { "-" }}")
         appendLine("failure: ${Clock.lastFailure?.name ?: "-"}")
         appendLine()

@@ -1,14 +1,15 @@
 package com.eta.preciseclock.ui
 
 // 图标统一入口：只使用 miuix 内置 Symbol（HyperOS 设计语言），不再提供第三方图标集切换。
-// 少数 Symbol 包内没有近似字形时，回退到 Material Rounded。
+//
+// 以前 miuix 里没有近似字形时会退回 Material Rounded，为此引了整个 materialIconsExtended，
+// 而全项目其实只用到 4 个字形。这 4 个改为按 Material 原始路径自绘，依赖整个去掉：
+// 少一个大 AAR，debug 构建与增量编译都跟着变快，图标风格仍与其余 Material 字形一致。
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatBold
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Annotation
@@ -71,12 +72,37 @@ object AppIcons {
     private fun sym(s: () -> VariableSymbol): ImageVector =
         s().toImageVector(weight = SymbolWeights.Demibold, defaultSize = 24.dp)
 
+    /**
+     * 用 Material 的 24×24 路径数据自绘一个图标。
+     * 与 Material 官方图标生成器的做法一致：addPathNodes 解析路径串，单色填充。
+     * 尺寸固定 24dp，与 miuix Symbol 的默认尺寸对齐，混排时视觉重量一致。
+     */
+    private fun vector(name: String, pathData: String): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            addPath(
+                pathData = addPathNodes(pathData),
+                fill = SolidColor(Color.Black)
+            )
+        }.build()
+
+    // ---- 自绘字形（原 Material Rounded，路径取自 Material 图标源） ----
+    private val PLAY_PATH = "M8,5v14l11,-7z"
+    private val STOP_PATH = "M6,6h12v12H6z"
+    private val BOLD_PATH = "M15.6,10.79c0.97,-0.67 1.65,-1.77 1.65,-2.79 0,-2.26 -1.75,-4 -4,-4H7v14h7.04c2.09,0 3.71,-1.7 3.71,-3.79 0,-1.52 -0.86,-2.82 -2.15,-3.42zM10,7.5h3c0.83,0 1.5,0.67 1.5,1.5s-0.67,1.5 -1.5,1.5h-3v-3zM13.5,15.5H10v-3h3.5c0.83,0 1.5,0.67 1.5,1.5s-0.67,1.5 -1.5,1.5z"
+    private val SUN_PATH = "M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5 5,-2.24 5,-5 -2.24,-5 -5,-5zM2,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1H2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM20,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1h-2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0 0.39,-0.39 0.39,-1.03 0,-1.41l-1.06,-1.06zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06z"
+
     // ---- miuix Symbol / Material 图标 ----
     private val fLayout = sym { MiuixIcons.Symbol.GridView }
     private val fPalette = sym { MiuixIcons.Symbol.Theme }
     private val fPaintBucket = sym { MiuixIcons.Symbol.Background }
     private val fType = sym { MiuixIcons.Symbol.Annotation }
-    private val fBold = Icons.Rounded.FormatBold
+    private val fBold = vector("FormatBold", BOLD_PATH)
     private val fTextScale = sym { MiuixIcons.Symbol.ScreenSize }
     private val fFileDown = sym { MiuixIcons.Symbol.FileDownloads }
     private val fLayers = sym { MiuixIcons.Symbol.Layers }
@@ -84,7 +110,7 @@ object AppIcons {
     private val fImage = sym { MiuixIcons.Symbol.Image }
     private val fAppWindow = sym { MiuixIcons.Symbol.IcSmallWindow }
     private val fLock = sym { MiuixIcons.Symbol.Lock }
-    private val fSun = Icons.Rounded.LightMode
+    private val fSun = vector("LightMode", SUN_PATH)
     private val fMove = sym { MiuixIcons.Symbol.MoveFile }
     private val fBookmark = sym { MiuixIcons.Symbol.Bookmark }
     private val fClose = sym { MiuixIcons.Symbol.Close1 }
@@ -125,8 +151,8 @@ object AppIcons {
     private val fReport = sym { MiuixIcons.Symbol.Report }
     private val fSave = sym { MiuixIcons.Symbol.Save }
     private val fShare = sym { MiuixIcons.Symbol.Share }
-    private val fPlay = Icons.Rounded.PlayArrow
-    private val fStop = Icons.Rounded.Stop
+    private val fPlay = vector("PlayArrow", PLAY_PATH)
+    private val fStop = vector("Stop", STOP_PATH)
 
     // 显示与样式
     val layout: ImageVector get() = fLayout

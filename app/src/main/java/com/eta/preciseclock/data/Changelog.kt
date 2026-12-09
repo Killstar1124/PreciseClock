@@ -31,6 +31,44 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.71", "2026-12-09", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "校时不再采信来源不符或过时的回包：请求携带一次性标识（nonce），服务器须原样回显，并核对来源地址与端口；此前仅比对地址，超时后迟到的旧回包可能被当作本次结果",
+                "Time sync no longer trusts replies from the wrong source or from a stale request: each request carries a one-time nonce the server must echo back, and the source address and port are checked; previously only the address was compared, so a late reply from an earlier request could be taken as the current result",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "「立即同步」与后台自动同步改为串行执行，并发请求不再互相覆盖偏移；非当前时间源的同步失败不再写入首页状态行",
+                "Manual sync and background auto-sync now run serially, so concurrent requests no longer overwrite each other's offset; a failed sync from a non-selected source no longer writes into the home status line",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "删除事件后其已排定的闹钟会被真正取消：此前闹钟身份由事件 id 派生，事件删除后不在遍历范围内，到点仍会触发一次并拉起进程",
+                "Deleting an event now actually cancels its scheduled alarm: the alarm identity was derived from the event id, so once the event was gone it fell outside the traversal and still fired once at the due time, waking the process",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "「稍后提醒」触发后从已排清单中移除，不再长期保留",
+                "Snoozed reminders leave the scheduled list once they fire instead of lingering",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "校时响应边读边截断至 4096 字符，不再先将整页响应读入内存；首页偏移超过 6 小时未更新时以琥珀色提示重新同步，从未校准的源提示当前显示的是系统时间；诊断日志增加校准龄期与过期标记",
+                "Time-sync responses are streamed and truncated at 4096 characters instead of being fully loaded into memory; the home page warns in amber when the offset is older than 6 hours and notes when an uncalibrated source means system time is shown; diagnostics now record calibration age and staleness",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "接入系统「应用 → 语言」：站内切换语言同步写回系统，系统内显式选择优先；校时纯逻辑抽到 SyncSupport 并补充回归测试，用例数增至 74",
+                "System per-app language support: switching language in the app writes back to the system, while an explicit system choice takes precedence; time-sync pure logic moved into SyncSupport with regression tests, bringing the suite to 74 cases",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "依赖版本集中到 gradle/libs.versions.toml，移除 materialIconsExtended（4 个字形改为自绘矢量），R8 规则只保留序列化器入口",
+                "Dependency versions moved into gradle/libs.versions.toml, materialIconsExtended dropped (its four glyphs are now hand-drawn vectors), and R8 rules keep only the serializer entry",
+            ),
+        )
+    ),    ChangelogVersion(
         "1.70", "2026-12-09", listOf(
             ChangelogEntry(
                 ChangelogCategory.Improved,
@@ -68,8 +106,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "A unified RuntimeState records app visibility, overlay alive/visible, island alive/visible and auto-sync enabled, wired into the overlay, island, main activity and sync chain",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.60", "2026-12-07", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
@@ -147,8 +184,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Clarify the background guidance: distinguish screen-off and battery-saver kills, and note that some devices require lifting the background restriction",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.54", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -156,8 +192,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "The overlay appearance adds separate Millis Color and Sub-line Color options: the millisecond part after the dot can be tinted on its own, blue by default; the source and delay text can be colored independently, following the text color with reduced opacity by default",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.53", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Changed,
@@ -170,8 +205,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Drop the old locally generated WeChat/Alipay QR cards and the ZXing dependency used only for encoding",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.52", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -179,8 +213,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "The display-mode step of the first-launch tour adds a Home-page launch button switch: decide right in the tour whether to keep the glass button at the bottom right, on by default; it works independently of the floating window / super island / both choices",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.51", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Improved,
@@ -208,8 +241,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Code quality: SharedPreferences writes and URI/bitmap helpers now use the KTX forms, static context fields are documented, duplicated toggle logic is unified, and lint is warning-free with warnings failing the build",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.50", "2026-12-06", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -227,8 +259,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "A Background group on the Display page offers battery whitelist and autostart shortcuts, and the home page hints when the app is not whitelisted; foreground/background gating is event-driven with a lower-frequency fallback check to save power",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.42", "2026-12-04", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -246,8 +277,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "The tour supports swipe navigation, middle pages fade in; buttons press down slightly and brighten when enabled, and the whole tour lifts and fades out at the end",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.41", "2026-12-04", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -305,8 +335,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Bright colors are dimmed by relative luminance so they do not overpower a light background; the glow also dims together with a locked or semi-transparent capsule",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.40", "2026-12-03", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -414,8 +443,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Removed a dead field in IslandService, unused icon mappings and obsolete resources",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.32", "2026-12-03", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -433,8 +461,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Fixed the ✕ flashing in the top-left corner before jumping to the right edge of the capsule when toggling the overlay: the button stays hidden until the capsule has been measured and its position aligned",
             ),
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.31", "2026-12-03", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -537,8 +564,7 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 "Lock position and move mode merged into a single lock switch: locked means not draggable, unlocked means freely draggable; the old move mode in backups migrates to unlocked",
             )
         )
-    ),
-    ChangelogVersion(
+    ),    ChangelogVersion(
         "1.30", "2026-12-02", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -572,554 +598,15 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
             ),
         )
     ),
-    ChangelogVersion(
-        "1.29", "2026-12-02", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复更新对话框关闭时没有退场动画的问题：弹窗改为常驻、由显示状态驱动进出场，退场期间继续渲染最近一次内容",
-                "Fixed the update dialog closing without an exit animation: it now stays composed and is driven by a visibility state, still rendering the last content while leaving",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复捐赠弹窗入场动画卡顿、位置突兀的问题：收款码编码移到后台线程并加缓存，入场不再被主线程阻塞",
-                "Fixed the donate dialog stuttering on entry and jumping into place: the payment QR encoding moved to a background thread with caching, so entry no longer blocks the main thread",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "「已是最新版本」提示只保留版本号，不再附带更新来源后缀",
-                "The “already up to date” message now shows only the version number, without the update source suffix",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "捐赠弹窗正文区加上高度上限并可滚动，关闭按钮固定在底部，与更新对话框保持一致",
-                "The donate dialog body is capped in height and scrollable, with its close button pinned at the bottom to match the update dialog",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "底栏「显示」图标改为 ScreenMirroring，关于页「更新日志」图标改为 Merge",
-                "Changed the bottom bar Display icon to ScreenMirroring and the About page changelog icon to Merge",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.28", "2026-12-02", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复检测到新版本后更新对话框不弹出的问题：对话框状态未被弹窗宿主收集，已在根层级补宿主",
-                "Fixed the update dialog not appearing after a new version was detected: its state was not collected by the popup host, which has now been added at the root level",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "检查更新新增 jsDelivr 镜像兜底：API 限流或网页不可达时，从镜像读取 version.json 获取最新版本号",
-                "Update checks gained a jsDelivr mirror fallback: when the API is rate limited or the web page is unreachable, the latest version is read from version.json on the mirror",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "更新对话框改为规范样式：标题「更新日志」，底部「取消 / 更新」按钮固定常驻，日志区独立滚动",
-                "The update dialog was restyled: titled “Release notes”, with pinned Cancel/Update buttons at the bottom and a separately scrolling notes area",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "有新版本时检查更新行显示「有新版本」摘要与红点，关闭对话框后提示保留，再点可重新打开",
-                "When a new version exists, the check row shows a “new version” summary with a red dot; the hint stays after closing the dialog and tapping it reopens the dialog",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "精简更新提示，移除与弹窗重复的成功 / 等待 Toast，失败与已是最新仍保留提示",
-                "Streamlined update prompts by dropping toasts that duplicated the dialog; failures and the up-to-date message still show",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.27", "2026-12-02", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "捐赠弹窗微信 / 支付宝改为展示收款二维码，下方保留可直接打开或复制的链接",
-                "The donate dialog now shows WeChat/Alipay payment QR codes, keeping the links below for direct opening or copying",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "新版本提示由内联 Snackbar 改为规范模态更新对话框，弹窗内只展示最新版本小节与版本号",
-                "The new version hint became a proper modal update dialog instead of an inline snackbar, showing only the latest version section and its version number",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "各设置行补齐 miuix Symbol 行首图标，行首图标尺寸调整为 26dp",
-                "Added miuix Symbol leading icons to the remaining settings rows and sized them at 26dp",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "液态玻璃底栏图标放大到 24dp、标签加粗到 12sp",
-                "Enlarged the liquid glass bottom bar icons to 24dp and thickened the labels to 12sp",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "一批页面与底栏图标按 Symbol 语义重新归位",
-                "Repositioned a batch of page and bottom bar icons according to their Symbol semantics",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Removed,
-                "移除图标风格选择器与 Lucide / Tabler / Heroicons 三套第三方图标集，只保留默认 miuix Symbol；同步清理持久化项、备份字段与对应依赖",
-                "Removed the icon style picker and the Lucide/Tabler/Heroicons third-party icon sets, keeping only the default miuix Symbol set; the persisted option, backup field and related dependencies were cleaned up as well",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.26", "2026-12-02", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "应用内语言切换：跟随系统 / 中文 / English",
-                "In-app language switching: follow system, Chinese or English",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "图标风格可切换：内置 Symbol 之外，新增 Lucide、Tabler、Heroicons 三套线性图标集",
-                "Switchable icon styles: in addition to the built-in Symbol set, added Lucide, Tabler and Heroicons line icon sets",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "关于页 GitHub、捐赠弹窗微信 / 支付宝改用 simple-icons 官方品牌标",
-                "The About page GitHub icon and the donate dialog WeChat/Alipay icons now use the official simple-icons brand marks",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复关于页 Hero 图标偶发上移压住大标题的问题",
-                "Fixed the About page hero icon occasionally drifting up and covering the large title",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "更新日志按「新增 / 修复 / 优化 / 变更 / 移除」分类展示，并标注发布日期",
-                "The changelog is grouped into Added/Fixed/Improved/Changed/Removed and shows release dates",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "捐赠入口支持直接跳转微信 / 支付宝链接，无法唤起时复制到剪贴板",
-                "Donation links open WeChat/Alipay directly and are copied to the clipboard when the app cannot be launched",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.25", "2026-12-01", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "检查更新在 GitHub 接口被限流（HTTP 403/429）时自动回退到网页查询，不再直接报错",
-                "Update checks automatically fall back to the web page when the GitHub API is rate limited (HTTP 403/429) instead of failing outright",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.24", "2026-12-01", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "超级岛的图标与自定义内容样式并回「超级岛」二级页，不再单独进入三级页面",
-                "The super island icon and custom content settings moved back into the super island page instead of a separate third-level page",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.23", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "悬浮窗、超级岛开关不再被首页总开关置灰，随时可改；它们决定总开关打开后往哪显示",
-                "The overlay and super island switches are no longer greyed out by the home master switch and can be changed at any time; they decide where content shows once the master switch is on",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "关于页「项目」顺序调整为：检查更新、GitHub、更新日志、引用项目、隐私协议、问题反馈",
-                "Reordered the About page project section to: check for updates, GitHub, changelog, referenced projects, privacy policy, feedback",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.22", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "显示页拆为两条纯箭头入口，「悬浮窗」「超级岛」各自进入二级页管理自己的设置",
-                "The display page split into two arrow-only entries, each opening its own page for overlay or super island settings",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "悬浮窗与超级岛完全独立，不开悬浮窗也能单独开启超级岛，两者互不联动",
-                "The overlay and super island are fully independent—the island can be enabled without the overlay, with nothing linked between them",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.21", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "显示页移除重复的总开关（总开关保留在首页），页面只分「悬浮窗」「超级岛」两块",
-                "Removed the duplicated master switch from the display page (it stays on the home page); the page now only has overlay and island sections",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "超级岛依附悬浮窗，关闭悬浮窗时岛一并关闭；悬浮窗未开启时岛开关置灰不可点",
-                "The super island depended on the overlay and closed together with it; the island switch was greyed out while the overlay was off",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.20", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "加入崩溃记录，下次启动会弹出上次的崩溃栈，便于定位闪退",
-                "Added crash logging: the previous crash stack is shown on the next launch to help pin down force closes",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.19", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "「展示目标」拆成「悬浮窗」「超级岛」两个独立开关，可单选也可同时开",
-                "“Display target” split into two independent switches, overlay and super island, usable alone or together",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "超级岛改为离开应用后才出现，回到应用里自动收起",
-                "The super island only appears after you leave the app and collapses automatically when you return",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "透明穿透样式的 ✕ 移入胶囊内部右侧，不再浮在胶囊外",
-                "In the transparent style the ✕ moved inside the capsule's right edge instead of floating outside it",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "悬浮窗页重排为「总开关 → 两个去向」，文案整体精简",
-                "Reorganized the overlay page into the master switch followed by the two destinations, with tighter copy throughout",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "设置页移除多余提示文案",
-                "Removed redundant hint text from the settings page",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.18", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "透明穿透样式新增独立的 ✕ 小圆点；该样式下胶囊窗口整体不可触摸，之前完全没有关闭入口",
-                "Added a separate ✕ dot for the transparent style: the capsule window is fully non-touchable there, so there had been no way to close it at all",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "前台服务通知增加「关闭悬浮窗」动作，通知栏下拉即可关",
-                "Added a “close overlay” action to the foreground service notification, so the overlay can be closed straight from the notification shade",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.17", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "「时间格式」对超级岛也生效，岛上自动省略毫秒，只显示到秒",
-                "The time format now applies to the super island too; milliseconds are omitted there and only seconds are shown",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "「网络延迟补偿」只对 HTTP 源生效，NTP 源不再被重复补偿",
-                "“Network delay compensation” now applies to HTTP sources only, so NTP sources are no longer compensated twice",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "「系统」时间源固定在第一位，不可拖动、不可移除",
-                "The System time source is pinned first and cannot be dragged or removed",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "「检查更新」移到关于页；版本号改为只从构建配置读取一处",
-                "“Check for updates” moved to the About page; the version number is now read from a single build configuration value",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源列表改为整页可拖拽，拖到屏幕边缘会自动滚动",
-                "The time source list can be dragged across the whole page and auto-scrolls when dragged to the screen edge",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "删除自定义源时一并清理它的校准记录；备份 JSON 增加 schema 字段",
-                "Deleting a custom source now also clears its calibration record; the backup JSON gained a schema field",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "清理死代码与废弃配置项；「顶栏模糊」改名「模糊效果」",
-                "Cleaned up dead code and obsolete settings; “top bar blur” was renamed to “blur effect”",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.16", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "自定义岛内容拆为左侧文字与右侧时间格式两个输入框",
-                "Custom island content split into two fields: left text and right time format",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "岛上图标缩小并加内边距",
-                "Shrank the island icon and added padding around it",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.15", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "「锁定位置」与「移动模式」互斥，开启一个自动关闭另一个",
-                "“Lock position” and “move mode” became mutually exclusive: enabling one disables the other",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "悬浮窗页按展示目标只显示相关设置（超级岛 / 悬浮窗 / 两者）",
-                "The overlay page now only shows settings relevant to the chosen display target (island, overlay or both)",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "超级岛图标换为 Material Symbols 圆底图标",
-                "The super island icon switched to Material Symbols with a circular background",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.14", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "新增「通知样式」页，超级岛图标可在时钟 / 日历 / 地球 / 自定义图片间切换",
-                "Added a notification style page where the super island icon can be switched among clock, calendar, globe and a custom image",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "支持自定义岛内容，按日期格式符输出（留空显示 Live Clock）",
-                "Custom island content is supported, formatted with date pattern symbols (leave it empty to show Live Clock)",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.13", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "「液态玻璃」收起/展开加入过渡动画（高度伸缩 + 淡入淡出）",
-                "Added a transition animation (height expansion plus fade) when collapsing and expanding the liquid glass bar",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.12", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源管理支持长按整行拖拽排序，去掉上下移动箭头",
-                "Time source management supports long-press drag reordering of whole rows, replacing the up/down arrows",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.11", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "关掉「悬浮底栏」后，「液态玻璃」整行自动收起，与系统设置一致",
-                "Turning off the floating bottom bar now collapses the liquid glass row automatically, consistent with system settings",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.10", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "新增 NTP 时间源（阿里云 / 腾讯 / 国家授时中心），UDP 直连，采样三次取最优",
-                "Added NTP time sources (Alibaba Cloud, Tencent, National Time Service Center) over UDP, sampling three times and keeping the best",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "设置新增「检查更新」，读取 GitHub Releases 最新版本并跳转发布页",
-                "Added “check for updates” to settings, reading the latest version from GitHub Releases and opening the release page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "冷启动接入系统 SplashScreen，消除首帧白屏",
-                "Cold start now uses the system SplashScreen, removing the white first frame",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.09", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "底栏默认态改为浅灰胶囊，静止无折射，按压时才出现折射气泡",
-                "The bottom bar default became a light gray capsule with no refraction at rest; the refraction bubble only appears while pressing",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.08", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "液态玻璃恢复上游绘制层级，选中胶囊覆盖内容并对页面/页签内容做折射，与 KernelSU 的放大气泡一致",
-                "Restored the upstream liquid glass drawing order so the selected capsule covers and refracts the content, matching the magnified bubble in KernelSU",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.07", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "液态玻璃恢复完整折射，选中胶囊移到内容层下方绘制，玻璃底色改回亮色，边缘高光常驻",
-                "Restored full refraction in the liquid glass bar: the selected capsule is drawn beneath the content layer, the glass tint is bright again, and the edge highlight stays visible",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源管理的编辑按钮改用与返回箭头同款的 GlassIconButton",
-                "The edit button in time source management now uses the same GlassIconButton as the back arrow",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.06", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "设置里的「玻璃强度」四档改为「液态玻璃」开关，开 = 完整液态玻璃，关 = 实色底栏，不再有中间档",
-                "The four-step “glass intensity” became a single “liquid glass” switch: on means full liquid glass, off means a solid bar, with no intermediate steps",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复底栏选中态，胶囊不再遮挡选中项图标，选中项主题色高亮，胶囊常驻一道细高光边",
-                "Fixed the bottom bar selection state: the capsule no longer covers the selected icon, the selection is highlighted in the theme color, and the capsule keeps a thin highlight edge",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源管理的「编辑 / 完成」改为与返回箭头同款的圆形图标按钮",
-                "The edit/done action in time source management became a circular icon button matching the back arrow",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.05", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "底栏选中态图标的层级修正",
-                "Fixed the layering of the selected bottom bar icon",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "省电档保留背景模糊、不做折射，不再退化成灰色实心底",
-                "The power saver tier keeps background blur without refraction and no longer degrades into a solid gray background",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源管理的「编辑 / 完成」改为纯图标按钮，与返回箭头风格一致",
-                "The edit/done action in time source management became an icon-only button matching the back arrow",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.04", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "关于页 Hero 改回完全静态，不淡出、不缩放、不改高度，跟着列表自然滚出，修掉上滑被往下推的抽搐",
-                "The About page hero is fully static again—no fade, scale or height change—and scrolls out naturally with the list, fixing the jitter that pushed it down when scrolling up",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "去掉滚动时为 Hero 做的高度动画，避免列表每帧重新测量造成掉帧",
-                "Removed the height animation applied to the hero while scrolling, avoiding per-frame list remeasurement and dropped frames",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.03", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "关于页 Hero 改为「高度一起收」，滚动后图标区随渐隐同步塌缩，不再留下空白",
-                "The About page hero now collapses its height together with the fade, so no blank space is left behind",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "Hero 折叠由离散滚动阈值 + 320ms 缓动驱动，避免高度变化反向影响滚动偏移造成抖动",
-                "Hero collapse is driven by a discrete scroll threshold plus a 320ms ease, stopping height changes from feeding back into the scroll offset and causing jitter",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "仓库补齐发布工程化（LICENSE / README / CHANGELOG / Issue 模板 / Release workflow / 签名配置 / 截图）",
-                "Completed release engineering in the repository (LICENSE, README, CHANGELOG, issue templates, release workflow, signing configuration, screenshots)",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.02", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "「编辑 / 完成」改用 Miuix 自带文字按钮，顶栏右侧不再自绘可点文本",
-                "The edit/done action now uses Miuix's built-in text button instead of custom clickable text in the top bar",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源页去掉「可排序」「删除模式」等提示文案",
-                "Removed hint copy such as “sortable” and “delete mode” from the time source page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "重写完整隐私协议，涵盖收集范围、校时请求、本地存储、六项权限、超级岛、第三方组件、权利与免责",
-                "Rewrote the full privacy policy covering what is collected, time sync requests, local storage, the six permissions, the super island, third-party components, rights and disclaimers",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Removed,
-                "清理测试性内容，自定义时间源页移除「测试第一个」按钮与结果区",
-                "Removed test-only content, including the “test the first one” button and its result area on the custom time source page",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.01", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "图标统一为 Material Symbols Rounded，不再混用线性与字体类图标",
-                "Unified icons to Material Symbols Rounded instead of mixing line and font-style icons",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "设置页填充主题、Monet、页面背景、界面缩放、悬浮底栏、玻璃强度、顶栏模糊等可调项",
-                "The settings page gained adjustable items: theme, Monet, page background, interface scale, floating bottom bar, glass intensity and top bar blur",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "取消「主题」二级页，减少一层跳转",
-                "Removed the separate theme page to save one navigation step",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.00", null, listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "超级岛改为原生接入，直接写 focus 参数，跳过模块代理，刷新更快（岛上只显示到秒）",
-                "The super island moved to native integration by writing the focus parameters directly, skipping the module proxy for faster refreshes (the island only shows to the second)",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "悬浮窗三种样式：透明穿透胶囊 / 深色玻璃胶囊 / 5×7 点阵数字",
-                "Three overlay styles: transparent pass-through capsule, dark glass capsule and 5×7 dot-matrix digits",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "新增「外观与样式」二级页，样式、字号、字体、背景色、文字色集中管理",
-                "Added an appearance and style page that centralizes style, font size, font, background color and text color",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "新增「时间源管理」二级页，全部时间源可排序，右上角「编辑」进入删除模式",
-                "Added a time source management page where all sources can be reordered, with an edit action in the top-right corner to enter delete mode",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "时间源顺序与隐藏状态持久化",
-                "Time source order and hidden state are persisted",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "去掉设置页与时间页重复的时间源入口",
-                "Removed the duplicated time source entry from the settings and time pages",
-            ),
-        )
-    ),
+    // 更早的版本不在应用内重复维护：完整历史以仓库根的 CHANGELOG.md 为准，
+    // 两端各写一份只会在发版时漏改其中一边。
 )
+
+/**
+ * 应用内列表结尾的说明：历史被裁剪过，完整记录在仓库文件里。
+ * 单独放常量而不是塞进某个版本块，是因为它不属于任何一次发布。
+ */
+const val CHANGELOG_EARLIER_ZH =
+    "更早的版本记录见仓库 CHANGELOG.md，应用内只保留最近 12 个版本。"
+const val CHANGELOG_EARLIER_EN =
+    "Older releases are listed in CHANGELOG.md in the repository; this app keeps the latest 12."

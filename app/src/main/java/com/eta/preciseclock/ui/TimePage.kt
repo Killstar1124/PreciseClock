@@ -193,8 +193,10 @@ fun TimePage(
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
                         val statusColor = when {
                             Clock.lastError.isNotBlank() -> Color(0xFFE53935)
+                            Clock.calibrationIsStale(nowState) -> Color(0xFFFF9F0A)
                             Clock.lastSyncAt > 0L -> Color(0xFF34C759)
                             else -> scheme.outline
                         }
@@ -209,6 +211,21 @@ fun TimePage(
                             text = currentSourceLabel,
                             style = styles.footnote1,
                             color = scheme.onSurfaceVariantSummary
+                        )
+                    }
+                    if (Clock.lastSyncAt > 0L && Clock.calibrationIsStale(nowState)) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.time_calibration_stale),
+                            style = styles.footnote2,
+                            color = Color(0xFFFF9F0A)
+                        )
+                    } else if (Clock.lastSyncAt <= 0L && Clock.currentId != Sources.SYSTEM.id) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.time_calibration_missing),
+                            style = styles.footnote2,
+                            color = scheme.outline
                         )
                     }
                     if (Clock.lastError.isNotBlank()) {
