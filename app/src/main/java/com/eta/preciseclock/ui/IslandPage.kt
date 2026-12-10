@@ -107,11 +107,8 @@ fun IslandPage(
             )
 
             OverlayDropdownPreference(
+                // 不传 summary：右侧已经显示当前选中项，再复述一遍就是同一句话出现两次
                 title = stringResource(R.string.island_mode_title),
-                summary = when (prefs.islandMode) {
-                    "hyperisland" -> stringResource(R.string.island_mode_hyperisland)
-                    else -> stringResource(R.string.island_mode_native)
-                },
                 startAction = { LeadingIcon(AppIcons.timer) },
                 items = listOf(
                     stringResource(R.string.island_mode_native),
@@ -122,13 +119,6 @@ fun IslandPage(
                     prefs.islandMode = if (index == 1) "hyperisland" else "native"
                     com.eta.preciseclock.overlay.IslandService.refreshGate()
                 }
-            )
-
-            Text(
-                text = stringResource(R.string.island_mode_summary),
-                style = styles.footnote1,
-                color = scheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 18.dp).padding(top = 2.dp, bottom = 14.dp)
             )
 
             OverlayDropdownPreference(

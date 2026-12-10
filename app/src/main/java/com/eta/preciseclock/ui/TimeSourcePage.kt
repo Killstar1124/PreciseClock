@@ -44,6 +44,8 @@ import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
 import com.eta.preciseclock.time.labelText
+import com.eta.preciseclock.time.precision
+import com.eta.preciseclock.time.TimePrecision
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -175,6 +177,10 @@ fun TimeSourcePage(
                                     if (endpoint.id == Sources.SYSTEM.id) stringResource(R.string.source_system_base)
                                     else endpoint.url.ifBlank { stringResource(R.string.source_local_fallback) }
                                 )
+                                // 只靠 Date 头的源天生 ±500ms，如实标出来，别让用户以为和 NTP 一样准
+                                if (endpoint.precision == TimePrecision.Second) {
+                                    append(stringResource(R.string.source_precision_second))
+                                }
                                 if (selected) append(stringResource(R.string.source_current))
                             },
                             insideMargin = PaddingValues(18.dp, 12.dp),
@@ -240,7 +246,12 @@ fun TimeSourcePage(
                 ) {
                     BasicComponent(
                         title = endpoint.labelText(ctx),
-                        summary = endpoint.url.ifBlank { stringResource(R.string.source_local_fallback) },
+                        summary = buildString {
+                            append(endpoint.url.ifBlank { stringResource(R.string.source_local_fallback) })
+                            if (endpoint.precision == TimePrecision.Second) {
+                                append(stringResource(R.string.source_precision_second))
+                            }
+                        },
                         insideMargin = PaddingValues(18.dp, 12.dp),
                         onClick = { Sources.unhide(ctx, endpoint.id); rev++ },
                         endActions = {
@@ -285,6 +296,17 @@ fun TimeSourcePage(
                     summary = stringResource(R.string.source_sync_summary),
                     startAction = { LeadingIcon(AppIcons.refresh) },
                     onClick = onOpenSync
+                )
+            }
+        }
+
+        item {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+                val styles = MiuixTheme.textStyles
+                top.yukonga.miuix.kmp.basic.Text(
+                    text = stringResource(R.string.source_precision_hint),
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantSummary
                 )
             }
         }

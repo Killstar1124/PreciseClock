@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.content.Context
 import androidx.core.content.edit
@@ -38,6 +39,17 @@ data class TimeEndpoint(
 
 /** 按当前语言取这个源的显示名。 */
 fun TimeEndpoint.labelText(ctx: Context): String = labelRes?.let { ctx.getString(it) } ?: label
+
+/**
+ * 这个源实际能给到的精度。用于在时间源列表里如实标注「秒级精度」：
+ * 只靠 `Date` 响应头的源天生 ±500ms，界面不说明会被当成和 NTP 一样准。
+ */
+val TimeEndpoint.precision: TimePrecision
+    get() = SyncSupport.precisionOf(
+        isSystem = id == Sources.SYSTEM.id,
+        isNtp = ntpHost != null,
+        hasRegex = regex != null
+    )
 
 object Sources {
 
@@ -415,6 +427,26 @@ object Clock {
     var rttMs: Long = 0L
         private set
 
+    /** 最近一轮成功样本的偏移波动范围（max - min），仅诊断展示，不参与时钟计算。 */
+    @Volatile
+    var syncOffsetRangeMs: Long = 0L
+        private set
+
+    /** 最近一轮成功样本的 RTT 波动范围（max - min）。 */
+    @Volatile
+    var syncRttRangeMs: Long = 0L
+        private set
+
+    /** 最近一轮成功样本数；小于目标采样数时 UI 可提醒结果稳定性有限。 */
+    @Volatile
+    var syncSampleCount: Int = 0
+        private set
+
+    /** 最近一轮质量档位；仅反映样本一致性，不代表绝对准确度。 */
+    @Volatile
+    var syncQuality: SyncQuality = SyncQuality.Unknown
+        private set
+
     @Volatile
     var lastSyncAt: Long = 0L
         private set
@@ -442,12 +474,20 @@ object Clock {
     var extraMs: Long = 0L
         private set
 
+    /** 设置里选中的手动修正量与补偿开关；同步后 rtt 变了要据此重算 [extraMs] */
+    private var prefCustomOffsetMs: Long = 0L
+    private var prefCompensate: Boolean = false
+
     /**
      * 同步结果版本号。
      * Clock 是普通 object，字段变化不会触发 Compose 重组；
      * UI 读一下这个值就能在每次同步（含自动同步）后即时刷新。
      */
     var version by mutableIntStateOf(0)
+        private set
+
+    /** 是否正在校时；悬浮窗用它显示米粒大小的校时状态点。 */
+    var syncing by mutableStateOf(false)
         private set
 
     private fun bump() {
@@ -466,6 +506,13 @@ object Clock {
         appCtx = ctx.applicationContext
         load()
         select(selectedId)
+        // 必须在 select 之后读设置：补偿开关等要影响 extraMs，
+        // 而 select() 里的 recomputeExtra() 用的还是初值。
+        // 少了这一步，应用刚启动到第一次同步之间，显示的是未补偿的时间（慢半个 RTT）。
+        runCatching { applyPrefs(com.eta.preciseclock.data.Prefs.get(ctx)) }
+        // 启动时锚点为空，now 会走「系统时钟 + 偏移」的兜底分支；
+        // 这里显式建一次锚点，让之后改设置时能按差值平移，而不是每次都用系统时钟重算。
+        reanchorFromSystem()
     }
 
     /** 切换显示的源：立刻用它上次的校准结果，不必等下一次同步。 */
@@ -476,9 +523,31 @@ object Clock {
         currentId = real.id
         offsetMs = offsets[real.id] ?: 0L
         rttMs = rtts[real.id] ?: 0L
+        // 样本波动来自最近一轮探测，不随历史 offset 跨源复用。
+        syncOffsetRangeMs = 0L
+        syncRttRangeMs = 0L
+        syncSampleCount = 0
+        syncQuality = SyncQuality.Unknown
         lastSyncAt = syncedAt[real.id] ?: 0L
         currentIsNtp = real.ntpHost != null
+        recomputeExtra()
+        // 换源后 offsetMs 已切到新源旧校准值，必须立刻用当前系统基准重建锚点；
+        // 只做差值平移会把旧源的锚点带过去，新源时间会跳到旧源偏移上。
+        reanchorFromSystem()
         bump()
+    }
+
+    /**
+     * 系统时间被改动后调用（NTP 自动校正、用户手动改、换时区）。
+     *
+     * 这里**故意不重建锚点**：锚点存的是「某个单调时刻对应的真实时间」，
+     * 与系统时钟后来怎么跳无关，显示本来就该保持不变。
+     * 若这里按系统时钟重算，会把那段跳变一起算进锚点，显示立刻就错了。
+     *
+     * 只重算一次额外偏移（补偿开关等设置可能被改），锚点按差值平移。
+     */
+    fun onSystemTimeChanged(ctx: Context) {
+        runCatching { applyPrefs(com.eta.preciseclock.data.Prefs.get(ctx)) }
     }
 
     /** 删掉某个源的校准记录（自定义源被移除时调用，避免残留数据跟着备份走） */
@@ -504,9 +573,10 @@ object Clock {
         // 那样当前源会静默回退到 0 偏移，看起来像「校时突然不准了」。
         val parsed = parseCalib(raw) ?: return
         runCatching {
-            ctx.getSharedPreferences(CALIB_PREFS, Context.MODE_PRIVATE)
-                .edit { putString(CALIB_KEY, raw) }
             applyCalib(parsed)
+            // applyCalib 在遇到旧格式时已把换算后的结果落库；
+            // 这里再存一次，确保新格式的备份导入后也立刻带上格式标记。
+            save()
             select(currentId)
         }
     }
@@ -532,36 +602,63 @@ object Clock {
         applyCalib(parsed)
     }
 
-    /** 三张表一起换：偏移 / RTT / 校准时刻。 */
+    /**
+     * 三张表一起换：偏移 / RTT / 校准时刻。
+     *
+     * 顺带做一次格式迁移：旧版本把「含半程补偿的偏移」存进了 offset，
+     * 而新语义下 offset 存的是不含补偿的原始值，直接沿用会让显示又快了半个 RTT。
+     * 这里按标记把旧数据换算过来并落回存储，只做一次。
+     */
     private fun applyCalib(t: Calibration) {
         offsets.clear(); offsets.putAll(t.offset)
         rtts.clear(); rtts.putAll(t.rtt)
         syncedAt.clear(); syncedAt.putAll(t.at)
+        if (t.legacy) {
+            // 旧值含补偿 → 减去半程 RTT，还原成不含补偿的原始偏移。
+            // system 源的 rtt 恒为 0，减 0 无害。
+            rtts.forEach { (id, rtt) ->
+                offsets[id] = SyncSupport.migrateLegacyOffset(offsets[id] ?: 0L, rtt)
+            }
+            // 立刻落库并打上新格式标记；不落库的话下次启动会再换算一遍，偏移就越改越偏。
+            // save() 在 appCtx 为空时会直接 return，此时宁可留下原子性风险也不能重复换算，
+            // 因此调用方（load / importCalib）都必须保证 appCtx 已就绪。
+            save()
+        }
     }
 
     private class Calibration(
         val offset: Map<String, Long>,
         val rtt: Map<String, Long>,
-        val at: Map<String, Long>
+        val at: Map<String, Long>,
+        /** 旧格式：offset 里含半程补偿，需要换算 */
+        val legacy: Boolean = false
     )
 
-    /** 解析校准 JSON；结构不对返回 null，调用方据此拒绝整份备份。 */
+    /**
+     * 解析校准 JSON；结构不对返回 null，调用方据此拒绝整份备份。
+     *
+     * 带 [CALIB_FORMAT_KEY] 的是新格式（offset 不含补偿）；
+     * 不带的是旧格式（offset 含补偿），解析时打上 legacy 标记。
+     */
     private fun parseCalib(raw: String): Calibration? = runCatching {
         val obj = JSONObject(raw)
+        val legacy = !obj.has(CALIB_FORMAT_KEY)
         val offset = HashMap<String, Long>()
         val rtt = HashMap<String, Long>()
         val at = HashMap<String, Long>()
         obj.keys().forEach { id ->
+            if (id == CALIB_FORMAT_KEY) return@forEach
             val o = obj.optJSONObject(id) ?: return@forEach
             offset[id] = o.optLong("offset", 0L)
             rtt[id] = o.optLong("rtt", 0L)
             at[id] = o.optLong("at", 0L)
         }
-        Calibration(offset, rtt, at)
+        Calibration(offset, rtt, at, legacy)
     }.getOrNull()
 
     private fun saveJson(): String {
         val obj = JSONObject()
+        obj.put(CALIB_FORMAT_KEY, CALIB_FORMAT_V2)
         offsets.keys.forEach { id ->
             obj.put(
                 id,
@@ -583,7 +680,14 @@ object Clock {
 
     private const val CALIB_PREFS = "precise_clock_calibration"
     private const val CALIB_KEY = "offsets"
+
+    /** 校准数据格式标记：存在即为新格式（offset 不含半程补偿）。 */
+    private const val CALIB_FORMAT_KEY = "__format"
+    private const val CALIB_FORMAT_V2 = 2
     private const val HTTP_BODY_LIMIT = 4096
+    internal const val SYNC_SAMPLE_COUNT = 5
+    internal const val MIN_QUALITY_SAMPLES = 3
+    internal const val SYNC_SAMPLE_GAP_MS = 40L
 
     /** Milliseconds since the last successful sync; null means this source has no calibration. */
     fun calibrationAgeMs(nowMs: Long = System.currentTimeMillis()): Long? {
@@ -595,26 +699,126 @@ object Clock {
     fun calibrationIsStale(nowMs: Long = System.currentTimeMillis()): Boolean =
         SyncSupport.isCalibrationStale(lastSyncAt, nowMs)
 
+    /**
+     * 锚点：重新校准那一刻的「校正后时间」与当时的单调时钟读数。
+     *
+     * 显示时间 = 锚点校正时间 + (当前单调时钟 - 锚点单调时钟)，
+     * 这样系统时钟被 NTP/运营商/用户改动时，显示不会跟着跳。
+     * 只在「真正用网络校准过」的源上锚定；系统时间源直接跟系统走。
+     *
+     * 锚点必须整体原子替换：如果拆成两个 @Volatile 字段，读线程可能读到
+     * 「新的校正时间 + 旧的单调时钟」，算出来的时间会突然偏掉一大截。
+     */
+    private class Anchor(val correctedMs: Long, val elapsedMs: Long)
+
+    @Volatile
+    private var anchor: Anchor? = null
+
     val now: Long
-        get() = System.currentTimeMillis() + offsetMs + extraMs
+        get() {
+            val a = anchor
+            if (a == null) {
+                // 还没锚定（进程刚起、或选的是系统时间源）：按系统时钟 + 偏移算
+                return System.currentTimeMillis() + offsetMs + extraMs
+            }
+            return SyncSupport.anchoredNow(
+                anchorCorrectedMs = a.correctedMs,
+                anchorElapsedMs = a.elapsedMs,
+                elapsedNowMs = SystemClock.elapsedRealtime()
+            )
+        }
+
+    /**
+     * 用「当前系统时钟 + 偏移」重建锚点。
+     *
+     * 只能在校准结果**刚刚测得**时调用：此时 offset 与当前系统时钟是同一基准，
+     * 相加才等于真实时间。若在系统时钟被改动过之后调用，会把那段跳变一起算进锚点，
+     * 显示就跟着错了——这是这里必须区分「刚测完」与「只是改了设置」的原因。
+     */
+    private fun reanchorFromSystem() {
+        anchor = if (currentId == Sources.SYSTEM.id) {
+            // 系统时间源不做锚定：用户就是要看系统时间，系统改时间它就该跟着变
+            null
+        } else {
+            Anchor(
+                correctedMs = System.currentTimeMillis() + offsetMs + extraMs,
+                elapsedMs = SystemClock.elapsedRealtime()
+            )
+        }
+    }
+
+    /**
+     * 偏移变化时按差值平移锚点，而不是拿系统时钟重算。
+     *
+     * 锚点里的 correctedMs 是「某个单调时刻对应的真实时间」，与系统时钟后来的跳变无关；
+     * 只要把偏移的变化量加到这个真值上，显示就会按预期移动，且不会被系统改时间污染。
+     */
+    private fun shiftAnchorBy(deltaMs: Long) {
+        if (deltaMs == 0L) return
+        val a = anchor ?: return
+        anchor = Anchor(a.correctedMs + deltaMs, a.elapsedMs)
+    }
 
     /** 抠到的时间戳若是 10 位秒级（小于 10^10）补成毫秒；已是 13 位毫秒则原样返回。 */
     internal fun normalizeEpochMs(raw: Long): Long = SyncSupport.normalizeEpochMs(raw)
 
-    /** 每次配置变化后调用，把设置里的修正量同步进时钟。 */
+    /**
+     * 每次配置变化后调用，把设置里的修正量同步进时钟。
+     *
+     * [offsetMs] 存的是不含补偿的原始偏移；半程补偿只在这里按开关叠加一次，
+     * 与 offsetMs 相加后得到 Clock.now 用的总修正。
+     */
     fun applyPrefs(prefs: com.eta.preciseclock.data.Prefs) {
-        var extra = prefs.customOffsetMs.toLong()
-        // NTP 已经自带了往返校正，只有 HTTP 源才需要补半程
-        if (prefs.compensateDelay && !currentIsNtp) extra += rttMs / 2
-        extraMs = extra
+        prefCustomOffsetMs = prefs.customOffsetMs.toLong()
+        prefCompensate = prefs.compensateDelay
+        recomputeExtra()
     }
 
-    /** All callers (manual and automatic) share one lock; a later selection can never be overwritten by an older request. */
-    suspend fun sync(endpoint: TimeEndpoint): SyncResult = syncMutex.withLock {
-        syncLocked(endpoint)
+    /**
+     * 由「手动修正 + 半程补偿」重算额外偏移。
+     * rttMs 会在每次同步后变化，而补偿量依赖 rtt，所以同步成功、切换源之后都要重算一次，
+     * 否则会一直沿用上一次的 rtt 算出补偿值。
+     */
+    private fun recomputeExtra() {
+        val oldTotal = offsetMs + extraMs
+        extraMs = SyncSupport.effectiveOffset(
+            manualOffsetMs = prefCustomOffsetMs,
+            rttMs = rttMs,
+            compensateHalfRtt = prefCompensate,
+            isNtp = currentIsNtp
+        )
+        // 按差值平移锚点：这里可能只是改了设置，offset 仍是旧基准测的，
+        // 拿系统时钟重算会把期间的系统改时间一起算进去
+        shiftAnchorBy((offsetMs + extraMs) - oldTotal)
     }
 
-    private suspend fun syncLocked(endpoint: TimeEndpoint): SyncResult = withContext(Dispatchers.IO) {
+    /** 完整校时：5 次采样取最优，手动/自动同步都走这里。 */
+    suspend fun sync(endpoint: TimeEndpoint): SyncResult {
+        syncing = true
+        return try {
+            syncMutex.withLock { syncLocked(endpoint, SYNC_SAMPLE_COUNT) }
+        } finally {
+            syncing = false
+        }
+    }
+
+    /**
+     * 快速校时：只采样 1 次，拿到就用，用于「打开即抢」时尽快得到新校准。
+     * 与完整校时共用同一把锁，不会并发写坏状态。
+     */
+    suspend fun quickSync(endpoint: TimeEndpoint): SyncResult {
+        syncing = true
+        return try {
+            syncMutex.withLock { syncLocked(endpoint, 1) }
+        } finally {
+            syncing = false
+        }
+    }
+
+    private suspend fun syncLocked(
+        endpoint: TimeEndpoint,
+        sampleCount: Int
+    ): SyncResult = withContext(Dispatchers.IO) {
         if (endpoint.id == Sources.SYSTEM.id) {
             val at = System.currentTimeMillis()
             offsets[endpoint.id] = 0L
@@ -626,33 +830,49 @@ object Clock {
                 lastSyncAt = at
                 lastError = ""
                 lastFailure = null
+                recomputeExtra()
+                // 刚测完：偏移与当前系统时钟同一基准，重算锚点才是对的
+                reanchorFromSystem()
             }
             save()
             bump()
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
         }
 
-        // NTP 源：UDP 直接对表，采样 3 次取延迟最小的一次；主源全失败再依次试备用 NTP
+        // NTP 源：UDP 直接对表，采 5 次以降低偶发排队/无线抖动的影响；
+        // 最低 RTT 样本作为本轮时差，全部成功样本用于显示稳定度。
         if (endpoint.ntpHost != null) {
-            var best: Pair<Long, Long>? = null
+            val samples = ArrayList<Pair<Long, Long>>(sampleCount)
             var fallbackHost: String? = null
-            repeat(3) {
-                val r = Sntp.query(endpoint.ntpHost)
-                if (r != null && (best == null || r.second < best.second)) best = r
+            repeat(sampleCount) {
+                Sntp.query(endpoint.ntpHost)?.let(samples::add)
             }
-            if (best == null) {
+            if (samples.size < MIN_QUALITY_SAMPLES) {
                 val backups = listOf("ntp.aliyun.com", "ntp.tencent.com", "ntp.ntsc.ac.cn")
                     .filter { it != endpoint.ntpHost }
                 for (h in backups) {
-                    val r = Sntp.query(h)
-                    if (r != null) { best = r; fallbackHost = h; break }
+                    // 最多从一个备用源补样本，避免一次同步变成多秒的长等待
+                    val missing = (MIN_QUALITY_SAMPLES - samples.size).coerceAtMost(2)
+                    repeat(missing) { index ->
+                        Sntp.query(h)?.let {
+                            samples += it
+                            fallbackHost = h
+                        }
+                        if (index < missing - 1) kotlinx.coroutines.delay(SYNC_SAMPLE_GAP_MS)
+                    }
+                    if (samples.size >= MIN_QUALITY_SAMPLES) break
                 }
             }
-            val hit = best
+            val hit = SyncSupport.bestSample(samples)
+            val stability = SyncSupport.stabilityOrEmpty(samples)
             if (hit == null) {
                 if (endpoint.id == currentId) {
                     lastError = "NTP no response"
                     lastFailure = SyncFailure.NtpNoResponse
+                    syncOffsetRangeMs = 0L
+                    syncRttRangeMs = 0L
+                    syncSampleCount = 0
+                    syncQuality = SyncQuality.Unknown
                 }
                 bump()
                 return@withContext SyncResult(
@@ -666,9 +886,16 @@ object Clock {
             if (endpoint.id == currentId) {
                 offsetMs = hit.first
                 rttMs = hit.second
+                syncOffsetRangeMs = stability.offsetRangeMs
+                syncRttRangeMs = stability.rttRangeMs
+                syncSampleCount = stability.count
+                syncQuality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
                 lastSyncAt = at
                 lastError = ""
                 lastFailure = null
+                recomputeExtra()
+                // 刚测完：偏移与当前系统时钟同一基准，重算锚点才是对的
+                reanchorFromSystem()
             }
             save()
             bump()
@@ -690,6 +917,7 @@ object Clock {
             )
         }
 
+        val samples = ArrayList<Pair<Long, Long>>(sampleCount)
         var bestOffset = 0L
         var bestRtt = Long.MAX_VALUE
         var found = false
@@ -717,23 +945,31 @@ object Clock {
                 c.connect()
                 val dateHeader = c.getHeaderFieldDate("Date", 0L)
 
-                var body = ""
-                try {
-                    body = c.inputStream.bufferedReader().use {
-                        SyncSupport.readLimited(it, HTTP_BODY_LIMIT)
-                    }
-                } catch (_: Exception) {
-                    // 有些源会返回 4xx，但 Date 头依然可用
-                }
-
+                // 时间点必须打在「收到响应头」这一刻：body 下载耗时不属于网络往返，
+                // 算进 rtt 会让 rtt/2 把显示时间往后推（首页 HTML 动辄几百毫秒）。
                 val t1Elapsed = SystemClock.elapsedRealtime()
                 val t1Wall = t0Wall + (t1Elapsed - t0Elapsed)
+
+                // 没有正则的源只靠 Date 头取时间，body 没有任何用处：不读，省流量也省时间
+                var body = ""
+                if (endpoint.regex != null) {
+                    try {
+                        body = c.inputStream.bufferedReader().use {
+                            SyncSupport.readLimited(it, HTTP_BODY_LIMIT)
+                        }
+                    } catch (_: Exception) {
+                        // 有些源会返回 4xx，但 Date 头依然可用
+                    }
+                }
+
                 when (val outcome = parseOutcome(endpoint, body, dateHeader)) {
                     is ParseOutcome.Ok -> {
                         val server = outcome.ms
                         val rtt = t1Elapsed - t0Elapsed
-                        val offset = server + rtt / 2 - t1Wall
+                        val offset = SyncSupport.measuredOffset(server, t1Wall)
 
+                        val sample = offset to rtt
+                        samples += sample
                         if (rtt < bestRtt) {
                             bestRtt = rtt
                             bestOffset = offset
@@ -766,12 +1002,11 @@ object Clock {
             }
         }
 
-        repeat(3) { attempt()?.let { error = it } }
-
-        // 三轮都没成功：稍等片刻再补一次重试，排除瞬时网络抖动。
-        if (!found) {
-            kotlinx.coroutines.delay(800)
+        repeat(sampleCount) { index ->
             attempt()?.let { error = it }
+            // 相邻请求留一点间隔，减少同一无线突发队列对所有样本的共同影响；
+            // 最后一次后不等待，失败路径已有下面的错误返回。
+            if (index < sampleCount - 1) kotlinx.coroutines.delay(SYNC_SAMPLE_GAP_MS)
         }
 
         if (!found) {
@@ -779,6 +1014,10 @@ object Clock {
             if (endpoint.id == currentId) {
                 lastError = error.ifBlank { "sync failed" }
                 lastFailure = reason
+                syncOffsetRangeMs = 0L
+                syncRttRangeMs = 0L
+                syncSampleCount = 0
+                syncQuality = SyncQuality.Unknown
             }
             bump()
             android.util.Log.w("PreciseClock", "sync fail ${endpoint.label}: ${error.ifBlank { "sync failed" }}")
@@ -788,15 +1027,22 @@ object Clock {
         }
 
         val at = System.currentTimeMillis()
+        val stability = SyncSupport.stabilityOf(samples)
         offsets[endpoint.id] = bestOffset
         rtts[endpoint.id] = bestRtt
         syncedAt[endpoint.id] = at
         if (endpoint.id == currentId) {
             offsetMs = bestOffset
             rttMs = bestRtt
+            syncOffsetRangeMs = stability.offsetRangeMs
+            syncRttRangeMs = stability.rttRangeMs
+            syncSampleCount = stability.count
+            syncQuality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
             lastSyncAt = at
             lastError = ""
             lastFailure = null
+            recomputeExtra()
+            reanchorFromSystem()
         }
         save()
         bump()

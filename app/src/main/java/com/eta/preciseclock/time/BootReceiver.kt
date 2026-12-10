@@ -39,10 +39,17 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            -> {
+                // 系统时间被改（NTP 自动校正、用户手动改、换时区）：
+                // 已排闹钟要重排，时钟锚点也要重算，否则显示会一直走旧锚点算出的时间。
+                Clock.onSystemTimeChanged(ctx.applicationContext)
+                ReminderAlarms.reschedule(ctx.applicationContext)
+            }
+
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
             -> {
                 ReminderAlarms.reschedule(ctx.applicationContext)
                 runCatching { postRecoverHint(ctx.applicationContext) }
@@ -50,6 +57,11 @@ class BootReceiver : BroadcastReceiver() {
             }
         }
     }
+
+    /**
+     * 开机/更新后进程是死的，这里只发一条提示；改时间那条路径不该反复打扰，
+     * 所以提示只在真正「恢复」的两个时机发。
+     */
 
     private fun postRecoverHint(ctx: Context) {
         val prefs = Prefs.get(ctx)

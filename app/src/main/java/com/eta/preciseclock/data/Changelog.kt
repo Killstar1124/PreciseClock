@@ -31,6 +31,129 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.72", "2026-12-10", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗新增米粒大小的校时状态点：校时中白色闪烁、失败红、过期黄，正常时完全隐藏，不出文字、不挡毫秒读数",
+                "A grain-sized sync status dot in the overlay: blinking white while syncing, red on failure, yellow when stale, fully hidden when healthy, with no text and no interference with the milliseconds",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "接入系统「应用 → 语言」（localeConfig）：站内切换语言同步写回系统；系统内显式选择优先，未设置时不影响站内原有选择",
+                "System per-app language support via localeConfig: switching language in the app writes back to the system, while an explicit system choice takes precedence; leaving it unset keeps the in-app choice",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "校时链路纯逻辑抽到 SyncSupport，补充 NTP 回包校验、限量读取、校准时效与闹钟清单编码等回归测试",
+                "Time-sync logic moved into SyncSupport, with regression tests for NTP reply validation, bounded reads, calibration age and alarm list encoding",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "校时不再采信来源不符或过时的回包：请求携带一次性标识（nonce），服务器须原样回显，并核对来源地址与端口",
+                "Time sync no longer trusts replies from the wrong source or a stale request: each request carries a one-time nonce the server must echo back, and the source address and port are verified",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "「立即同步」与后台自动同步改为串行执行，并发不再互相覆盖偏移；非当前时间源的失败不再写进首页状态行",
+                "Manual sync and background auto-sync now run serially, so concurrent runs no longer overwrite each other's offset; a failure from a non-selected source no longer lands in the home status line",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修正「时间偏快」：补偿重复叠加导致 HTTP 源快约 rtt/2，且往返延迟把网页下载耗时也算进去；改为收到响应头时打点、补偿只叠一次，实测偏差由约 88ms 降到约 25ms",
+                "Fixed the fast clock: double-applied compensation made HTTP sources run about rtt/2 ahead and the round trip also counted page download time; the timestamp is now taken when response headers arrive and compensation applies once, cutting the measured error from about 88ms to about 25ms",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "旧版本校准数据按格式标记自动迁移，升级后不再沿用含旧补偿的偏移；启动末尾补读设置并重建锚点，首帧不会显示未补偿的时间",
+                "Old calibration data migrates automatically by format marker so upgrades no longer reuse offsets that carry the old compensation; settings are re-read at the end of startup and the anchor rebuilt, so the first frame never shows uncompensated time",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "切换时间源时重建时间基准，新源不再沿用旧源校准；系统自动校时、手动改时或切时区时不重建锚点，跳变不计入显示时间",
+                "Switching time sources now rebuilds the time base so the new source no longer inherits the old calibration, while automatic or manual clock changes and time zone switches no longer rebuild the anchor, keeping the jump out of the displayed time",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "时间基准改为单一不可变对象原子替换，并发读取不再拿到撕裂的锚点",
+                "The time base is now a single immutable object swapped atomically, so concurrent reads can no longer see a torn anchor",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "删除事件后其已排定的闹钟被真正取消；「稍后提醒」响完即从已排清单移除",
+                "Deleting an event now really cancels its scheduled alarm, and snoozed reminders leave the scheduled list once they fire",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "首页时差恢复老版本口径，显示实际生效的总校正量（offsetMs + extraMs），不再出现数值由负变正",
+                "The home offset readout returns to the old convention and shows the total compensation actually applied (offsetMs + extraMs) instead of flipping from negative to positive",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复 release 构建的 UseKtx 硬错误，发布包可正常出包",
+                "Fixed the UseKtx hard error in release builds so the signed package can be produced",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "校时改为两阶段：打开悬浮窗先采 1 次立即生效，后台再做 5 次精修；30 秒内重复开关不重复校时",
+                "Syncing is now two-stage: one sample takes effect immediately when the overlay opens, then five refinement samples run in the background; toggling again within 30 seconds skips resyncing",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "同步改为 5 次采样，降低单次网络排队偏差；NTP 主源有效样本不足时才用备用源补齐",
+                "Sync now takes five samples to reduce one-off network queuing error; backup sources only fill in when the primary NTP source has too few valid samples",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "网络校准后改用单调时钟向前走，显示不再跳变；悬浮窗与超级岛按校正时间对齐整秒边界，不再提前或滞后跳秒",
+                "After network calibration the clock advances on a monotonic basis so the display stops jumping, and the overlay and island align second boundaries to corrected time instead of ticking early or late",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "毫秒固定 16ms 节拍刷新，不再跟随屏幕逐帧，高刷屏上数字不闪；一次刷新只取一次校正时间，主文本、事件判断与倒计时同源，毫秒位不再与事件状态错位",
+                "Milliseconds refresh on a fixed 16ms tick instead of per screen frame, so digits stop flickering on high-refresh displays; each refresh reads the corrected time once, so the main text, event checks and countdown share one instant and the milliseconds no longer drift out of step with event state",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "「显示来源名」与「显示 RTT」默认关闭，悬浮窗只显示时间，抢购时视野不被「拼多多 85ms」占用，需要时在「显示」页打开",
+                "Show source name and Show RTT are now off by default so the overlay shows only the time; turn them back on in the Display page when needed",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "校时状态点前移到副行（网络延迟）之后，阅读顺序更自然；副行隐藏时状态点一并隐藏",
+                "The sync status dot moved behind the latency subline for a more natural reading order, and hides together with that subline",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "时间源列表标注精度：只靠 Date 头取时的源标为「秒级精度」，避免误当毫秒级；这类源不再读取响应体",
+                "The source list now marks precision: sources that only read the Date header are labelled second-level to avoid being mistaken for millisecond sources, and those sources skip reading the response body",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "校时响应边读边截断至 4096 字符，不再先把整页读进内存；首页在偏移超过 6 小时未更新时以琥珀色提示重新同步，从未校准的源提示当前显示系统时间",
+                "Time-sync responses are streamed and truncated at 4096 characters instead of being fully loaded into memory; the home page warns in amber when the offset is older than six hours and notes when an uncalibrated source means system time is shown",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "诊断日志增加校准龄期与过期标记；超级岛「实现方式」去掉重复副标题与长说明，选项精简为「MIUI 原生 / HyperIsland 模块」",
+                "Diagnostics now record calibration age and staleness; the island Implementation setting drops its duplicate subtitle and long description, with the options reduced to MIUI native and HyperIsland module",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "去掉采样波动小字与「同步中」的采样说明，后台仍做 5 次采样，界面只留必要信息",
+                "Removed the sample-variance footnote and the syncing sample hint; five samples still run in the background while the UI keeps only what matters",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "移除 materialIconsExtended 依赖，仅用到的 4 个字形改为自绘矢量图标；精简 R8 规则，只保留序列化器入口，依赖版本集中到 gradle/libs.versions.toml",
+                "Dropped the materialIconsExtended dependency and redrew its four glyphs as vectors; R8 rules keep only the serializer entry and dependency versions now live in gradle/libs.versions.toml",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "密钥库路径解析加固，仓库根目录或 app 目录都能找到配置；应用内更新日志只保留最近 12 个版本，完整历史以仓库 CHANGELOG.md 为准",
+                "Keystore path resolution is more forgiving, finding the config at the repository root or in the app directory; the in-app changelog keeps only the latest 12 versions, with the full history in CHANGELOG.md",
+            ),
+        ),
+    ),    ChangelogVersion(
         "1.71", "2026-12-09", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
@@ -441,160 +564,6 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 ChangelogCategory.Removed,
                 "移除 IslandService 死字段、未使用的图标映射与无用资源",
                 "Removed a dead field in IslandService, unused icon mappings and obsolete resources",
-            ),
-        )
-    ),    ChangelogVersion(
-        "1.32", "2026-12-03", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "关于页新增「发送日志」入口：把版本、机型与崩溃记录汇总成一段，可自选文件夹保存为 .log 文件，或拉起系统分享面板发给他人，便于反馈问题",
-                "New “Send log” entry on the About page: it gathers version, device model and crash records into one block, lets you save it as a .log file in a folder you choose, or hand it off through the system share sheet—so reporting a problem takes less work",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复关闭悬浮窗后，✕ 关闭按钮残留成屏幕上孤立图标的问题：用独立挂载标记替代不可靠的挂载标志判断；重复挂载按已挂载处理并对齐布局、不再清空引用；服务启动首帧去重避免重复初始化；关闭路径主动摘除视图，服务销毁时兜底清场",
-                "Fixed the ✕ close button lingering as a stray icon on screen after closing the overlay: an explicit mounted flag replaces the unreliable attach flag, an already-added view is treated as mounted and only realigned, service startup no longer sets up twice on the first frame, and the close path removes views eagerly with a fallback cleanup on destroy",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复悬浮窗开关瞬间，✕ 先在左上角闪现再跳到胶囊右侧的问题：按钮先隐藏，等胶囊测量完、坐标对准后再显示",
-                "Fixed the ✕ flashing in the top-left corner before jumping to the right edge of the capsule when toggling the overlay: the button stays hidden until the capsule has been measured and its position aligned",
-            ),
-        )
-    ),    ChangelogVersion(
-        "1.31", "2026-12-03", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "事件倒计时：新建带目标时刻的事件，待开始 / 已结束分段切换，可设为当前倒计时；选中后首页大时钟、悬浮窗与超级岛切换为剩余时长（首页点按时钟区可切回当前时间）；事件随备份导出与导入",
-                "Event countdown: create events with a target time, switch between pending and ended, and set one as the current countdown; once selected, the home clock, overlay and super island show the remaining time (tapping the clock area on the home page switches back to the current time); events travel with backup export and import",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "到点提醒：倒计时到期时发高重要性通知，播放系统默认提示音并震动；可在事件页开关，重复事件到点自动顺延到下一周期",
-                "Due-time reminders: a high-importance notification with the system default sound and vibration when a countdown hits zero; toggled on the events page, and repeating events roll forward to the next cycle automatically",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "事件支持每天 / 每周重复；已结束事件可在「已结束」分段手动一键清空",
-                "Events support daily and weekly repeats; ended events can be cleared in one tap from the ended tab",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "超级岛新增闹钟、秒表、沙漏、旗帜 4 个内置图标，全套岛图标改为与页面行标题一致的 miuix Symbol 线性单色风格，去掉彩色圆底；轮廓取自 Lucide Icons（ISC 协议），鸣谢页已列归属",
-                "Added four built-in super island icons (alarm, stopwatch, hourglass, flag) and switched the whole island icon set to miuix Symbol line style matching page row titles, dropping the colored circular background; outlines come from Lucide Icons (ISC license) and are credited on the thanks page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复自定义时间源新增 / 编辑弹窗关闭时跳过退场动画的问题：弹窗改为常驻组合树、由显示状态驱动进出场，打开时重置上次输入",
-                "Fixed the add/edit custom time source dialog skipping its exit animation: the dialog now stays in the composition tree and is driven by a visibility state, resetting the previous input when reopened",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复倒计时秒数越界、出现 01:90 这类非法值的问题",
-                "Fixed countdown seconds overflowing into illegal values such as 01:90",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复同时开启悬浮窗与超级岛时，关闭悬浮窗后超级岛仍在后台运行的问题：关闭悬浮窗（✕ / 通知栏关闭）现在整体退出，悬浮窗与岛一并收起；两个服务在开关关闭时也会自检自停",
-                "Fixed the super island continuing to run in the background after closing the overlay while both were enabled: closing the overlay (✕ or from the notification) now exits both, and each service shuts itself down when its switch is turned off",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "输入、字体导入、自定义源弹窗的底部按钮固定在滚动区外，长文本或键盘弹起时不再随正文一起滚走",
-                "Bottom buttons in the input, font import and custom source dialogs are pinned outside the scrolling area, so long text or a raised keyboard no longer scrolls them away",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "倒计时进行时悬浮窗与超级岛副行只显示事件名，收起时间源与 RTT；取消倒计时后恢复",
-                "While a countdown is running, the overlay and super island subtitle show only the event name, hiding the time source and RTT; restored once the countdown is cleared",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "事件入口卡与事件列表行不再重复显示剩余时长，未结束项副行改显计时中状态",
-                "The event entry card and event list rows no longer repeat the remaining time; unfinished items show a counting status in the subtitle instead",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "悬浮窗玻璃卡片精修为磨砂质感：20dp 大圆角、顶部轻微提亮做玻璃高光、细白描边收边",
-                "Refined the overlay glass card into a frosted look: 20dp large corner radius, a slight highlight along the top for glass sheen, and a thin white stroke to close the edge",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "更新包安装前校验包名与签名和本机一致，不一致则取消安装，避免损坏包或被替换包装上",
-                "The update APK is checked against the installed package name and signing certificate before installation and blocked on any mismatch, so corrupted or repackaged files cannot be installed",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "备份导入增加字段范围钳制与事件时间合法性校验，坏备份不再写坏当前配置",
-                "Backup import now clamps field ranges and validates event target times, so a bad backup can no longer corrupt the current configuration",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "同步失败改为指数退避重试：连续失败时间隔逐步拉长并封顶，一次成功后恢复正常间隔",
-                "Failed syncs now retry with exponential backoff: the interval grows on consecutive failures up to a cap and returns to normal after one success",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "事件页「待开始 / 已结束」分段切换时，高亮块平滑滑动、下方列表交叉淡入",
-                "Switching the pending/ended tabs on the events page now slides the highlight smoothly while the list below cross-fades",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "事件新建 / 编辑的日期与时间改用 miuix 滚轮选择器，去掉系统原生日历 / 圆盘弹窗，风格与应用统一；修复滚轮拨动不生效的问题",
-                "Event creation and editing use miuix wheel pickers for the date and time instead of the system calendar/clock dialogs, matching the app's style; also fixed wheels ignoring their input",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "「待开始 / 已结束」分段改为连体胶囊轨道，高度与间隔对齐 miuix 规范，选中 / 未选文字层级区分",
-                "The pending/ended segmented control became a single connected capsule track with height and spacing aligned to miuix specs and a clearer hierarchy between selected and unselected text",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "事件目标时刻可选到秒：时间滚轮为时:分:秒，事件卡片目标时刻一并显示到秒",
-                "Event target time can now be set down to the second: the time wheels are hour:minute:second and event cards show the target time with seconds as well",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "备份「导出为文件」改为系统保存选择器自选位置落盘 .json，不再拉起分享面板",
-                "Backup “export to file” now opens the system save picker so you choose where the .json lands, instead of the share sheet",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "合并锁定位置与移动模式为单一锁定开关：开启锁定不可拖动，关闭即可自由拖动；旧备份的移动模式自动迁移为未锁定",
-                "Lock position and move mode merged into a single lock switch: locked means not draggable, unlocked means freely draggable; the old move mode in backups migrates to unlocked",
-            )
-        )
-    ),    ChangelogVersion(
-        "1.30", "2026-12-02", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "应用内下载并安装更新：检测到新版本后可直接在应用内下载 APK，独立进度弹窗展示下载百分比，支持取消与失败重试，完成后拉起系统安装；拿不到安装包直链时退回跳转发布页手动安装",
-                "Downloading and installing updates in-app: once a new version is found you can download the APK inside the app with a dedicated progress dialog showing the percentage, cancel or retry on failure, then hand off to the system installer; when no direct APK link is available it falls back to the release page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复导入字体、备份导入弹窗关闭时跳过退场动画的问题：弹窗改为常驻组合树、由显示状态驱动进出场，重新打开时重置上次输入与提示",
-                "Fixed the font import and backup import dialogs skipping their exit animation: both now stay in the composition tree and are driven by a visibility state, resetting the previous input and message when reopened",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "关于页 Hero（图标、应用名、版本号）在顶栏与开发者分组之间垂直居中",
-                "The About page hero (icon, app name, version) is vertically centered between the top bar and the developer group",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "时间源显示名与同步失败原因接入多语言，按当前语言展示；更新检查的异常文案改为中性英文",
-                "Time source display names and sync failure reasons are localized and shown in the current language; update check errors now use neutral English text",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "清理未引用的函数、字段、图标映射、字符串资源与导入，移除死代码",
-                "Removed unreferenced functions, fields, icon mappings, string resources and imports as dead code",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Removed,
-                "移除一批未使用的 miuix Symbol 图标映射与旧版分组占位逻辑",
-                "Removed a batch of unused miuix Symbol icon mappings and the old placeholder grouping logic",
             ),
         )
     ),

@@ -240,7 +240,7 @@
     <string name="time_source_summary">当前：%1$s</string>
     <string name="time_sync_title">立即同步</string>
     <string name="time_sync_idle">重新拉取服务器时间</string>
-    <string name="time_syncing">同步中…</string>
+    <string name="time_syncing_simple">同步中…</string>
     <string name="time_synced">已同步 · %1$dms</string>
     <string name="time_sync_failed">同步失败：%1$s</string>
     <string name="sync_fail_ntp">NTP 服务器无响应</string>
@@ -284,9 +284,8 @@
     <string name="island_icon_flag">旗帜图标</string>
     <string name="island_icon_custom">使用自己选的图片</string>
     <string name="island_mode_title">超级岛实现方式</string>
-    <string name="island_mode_summary">原生：MIUI 原生焦点通知（小胶囊只显示时间）；HyperIsland：需安装 HyperIsland 模块，可显示左右两段文字</string>
-    <string name="island_mode_native">原生（MIUI 焦点通知）</string>
-    <string name="island_mode_hyperisland">HyperIsland 接管</string>
+    <string name="island_mode_native">MIUI 原生</string>
+    <string name="island_mode_hyperisland">HyperIsland 模块</string>
     <string name="island_custom_content_title">自定义通知内容</string>
     <string name="island_custom_content_summary">左侧填文字，右侧填时间格式；右侧留空则跟随「时间格式」那串</string>
     <string name="island_left_label">左侧文字（图标旁）</string>
@@ -362,7 +361,7 @@
     <string name="sync_off">关闭</string>
     <string name="sync_seconds">%1$d 秒</string>
     <string name="sync_compensate_title">网络延迟补偿</string>
-    <string name="sync_compensate_summary">只对电商/银行这类 HTTP 源生效：按往返延迟的一半修正。NTP 源自带校正，不重复补偿</string>
+    <string name="sync_compensate_summary">按往返延迟的一半把时间往前推，抵消单程延迟；NTP 源本身已含校正，不受影响。关闭后不做补偿</string>
     <string name="sync_offset_title">自定义时差</string>
     <string name="sync_offset_summary">在同步结果上再叠加一个固定偏移</string>
 
@@ -410,6 +409,8 @@
     <string name="source_add_summary">填一个返回服务器时间的 URL，可选正则提取秒数</string>
     <string name="source_sync_title">同步设置</string>
     <string name="source_sync_summary">自动同步间隔、延迟补偿、自定义时差</string>
+    <string name="source_precision_second"> · 秒级精度</string>
+    <string name="source_precision_hint">标「秒级精度」的源只能取到服务器响应头里的时间，那个时间没有毫秒位，误差约在半秒以内；需要毫秒级请选 NTP 源，或给自定义源填一条能抠出毫秒时间戳的正则</string>
     <string name="source_reorder_hint">长按整行可拖动排序；「系统」是基准，固定在第一位。</string>
 
     <!-- 自定义源页 -->

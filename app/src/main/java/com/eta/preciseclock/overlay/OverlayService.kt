@@ -34,6 +34,7 @@ import com.eta.preciseclock.data.Events
 import com.eta.preciseclock.data.Prefs
 import com.eta.preciseclock.time.Clock
 import com.eta.preciseclock.time.Sources
+import com.eta.preciseclock.time.SyncSupport
 import com.eta.preciseclock.time.TimeFmt
 import com.eta.preciseclock.time.labelText
 import com.eta.preciseclock.ui.clockAndroidTypeface
@@ -119,6 +120,10 @@ class OverlayService : Service() {
     private var timeText: TextView? = null
     private var subText: TextView? = null
     private var closeBtn: TextView? = null
+    /** 米粒大小的校时状态点：校时中白闪、失败红、过期黄，正常隐藏 */
+    private var syncDot: View? = null
+    /** 副行是否启用（来源名/RTT 至少一个开着且非点阵样式）；副行隐藏时状态点也隐藏 */
+    private var subRowEnabled = true
     /** 边缘流光描边层，叠在内容之上、不消费触摸事件 */
     private var borderFlow: BorderFlowView? = null
     private var params: WindowManager.LayoutParams? = null
@@ -229,6 +234,7 @@ class OverlayService : Service() {
         timeText = null
         subText = null
         dotView = null
+        syncDot = null
         borderFlow?.stopAnimation()
         borderFlow = null
     }
@@ -322,8 +328,28 @@ class OverlayService : Service() {
             setTextColor(Color.argb(200, 255, 255, 255))
             includeFontPadding = false
         }
+        // 副行容器：延迟文字 + 其后的米粒状态点，同一水平行
+        val subRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        // 米粒状态点：默认隐藏，只有校时中/失败/过期才出现；放在副行（网络延迟）后面
+        val stateDot = View(this).apply {
+            val size = (5 * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginStart = (4 * dp).toInt()
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            visibility = android.view.View.GONE
+        }
+        syncDot = stateDot
+        subRow.addView(sub)
+        subRow.addView(stateDot)
         column.addView(mainText)
-        column.addView(sub)
+        column.addView(subRow)
 
         val close = TextView(this).apply {
             text = "✕"
@@ -470,11 +496,11 @@ class OverlayService : Service() {
             else clockAndroidTypeface(prefs.clockFont, prefs.clockWeight, prefs, this@OverlayService)
             setTextColor(prefs.textColor)
         }
+        subRowEnabled = style != "dot" && (prefs.showSourceName || prefs.showRtt)
         subText?.apply {
             textSize = (prefs.fontSize * 0.45f).coerceAtLeast(9f)
             setTextColor(if (prefs.subColor == 0) withAlpha(prefs.textColor, 0.75f) else prefs.subColor)
-            visibility = if (style != "dot" && (prefs.showSourceName || prefs.showRtt))
-                android.view.View.VISIBLE else android.view.View.GONE
+            visibility = if (subRowEnabled) android.view.View.VISIBLE else android.view.View.GONE
         }
 
         // 透明穿透样式的窗口整体 FLAG_NOT_TOUCHABLE，胶囊里的 ✕ 永远收不到点击，
@@ -664,11 +690,14 @@ class OverlayService : Service() {
     }
 
     private fun updateContent() {
-        val activeEvent = Events.active(Clock.now)
+        // 同一帧只取一次校正时间：此前主文本、事件判断各取一次，
+        // 在 tick 边界可能毫秒位与事件状态来自不同瞬间，看起来会跳。
+        val now = Clock.now
+        val activeEvent = Events.active(now)
         val mainText = if (activeEvent != null) {
-            Events.countdownText(activeEvent.targetMillis, Clock.now)
+            Events.countdownText(activeEvent.targetMillis, now)
         } else {
-            TimeFmt.format(Clock.now, prefs.format)
+            TimeFmt.format(now, prefs.format)
         }
         timeText?.text = styledMainText(mainText)
         dotView?.text = mainText
@@ -683,22 +712,42 @@ class OverlayService : Service() {
             parts.joinToString("  ")
         }
         subText?.text = subTextLine
+        updateSyncDot(now)
     }
 
-    /**
-     * 只有格式里带毫秒（SSS）且当前不是倒计时才需要 30fps 刷新；
-     * 倒计时主文本只到秒（见 Events.countdownText），走整秒刷新即可，省掉无意义的 33ms 重绘。
-     * 只显示到秒时对齐到下一个整秒再刷。
-     */
+    /** 米粒状态点：校时中白闪、失败红、过期黄，正常隐藏。只在可见时刷新。 */
+    private fun updateSyncDot(now: Long) {
+        val v = syncDot ?: return
+        val state = com.eta.preciseclock.time.SyncSupport.dotState(
+            syncing = com.eta.preciseclock.time.Clock.syncing,
+            hasError = com.eta.preciseclock.time.Clock.lastError.isNotBlank(),
+            lastSyncAt = com.eta.preciseclock.time.Clock.lastSyncAt,
+            nowMs = now
+        )
+        if (!subRowEnabled || state == com.eta.preciseclock.time.SyncSupport.DotState.Hidden) {
+            if (v.visibility != View.GONE) v.visibility = View.GONE
+            return
+        }
+        val color = when (state) {
+            com.eta.preciseclock.time.SyncSupport.DotState.Syncing -> {
+                // 校时中：按 250ms 明暗交替，提示"时间还在校准"
+                if ((now / 250L) % 2L == 0L) Color.WHITE else Color.argb(70, 255, 255, 255)
+            }
+            com.eta.preciseclock.time.SyncSupport.DotState.Failed -> Color.rgb(0xE5, 0x39, 0x35) // 红
+            com.eta.preciseclock.time.SyncSupport.DotState.Stale -> Color.rgb(0xFF, 0x9F, 0x0A) // 黄
+            else -> Color.TRANSPARENT
+        }
+        if (v.visibility != View.VISIBLE) v.visibility = View.VISIBLE
+        (v.background as? GradientDrawable)?.setColor(color)
+    }
+
+    /** 毫秒模式固定 16ms 节拍稳定刷新；秒模式只在下个校正整秒边界刷新。 */
     private fun needsMillisecondTick(): Boolean =
         Events.active(Clock.now) == null && prefs.format.contains('S')
 
     private fun tickDelayMs(): Long =
-        if (needsMillisecondTick()) 33L
-        else {
-            val now = System.currentTimeMillis()
-            1000L - now % 1000L
-        }
+        if (needsMillisecondTick()) 16L
+        else SyncSupport.msUntilNextSecond(Clock.now).coerceIn(16L, 1000L)
 
     /**
      * App 回到前台时收起胶囊，退到后台时再显示（和超级岛走同一道闸门）。
@@ -747,15 +796,11 @@ class OverlayService : Service() {
 
     private fun startTicker() {
         stopTicker()
-        if (ticker != null) return
-        // 闸门（前台/后台可见性）事件驱动已经在 onStartCommand / apply 里同步过，
-        // ticker 这里只做兜底：每第 5 拍核一次，避免每秒都重算一次 flags。
+        // 隐藏时每 500ms 只核一次闸门，不刷文字；毫秒/整秒都走稳定的定时器节拍。
         var gateTick = 0
         val r = object : Runnable {
             override fun run() {
                 gateTick++
-                // 在本应用内（胶囊被 INVISIBLE 收起）时不刷文字：不可见的 View 每 33ms
-                // 重绘纯属空耗，只保留低频闸门兜底；退到后台恢复毫秒/整秒刷新。
                 val hidden = AppGate.visible
                 if (gateTick % 5 == 0) syncGate(rebuild = false)
                 if (!hidden) updateContent()
@@ -935,6 +980,27 @@ object AppGate {
 }
 
 object OverlayController {
+
+    /** 上次「开悬浮窗触发校时」的单调时刻，30 秒内重复开关不重复校时。 */
+    private var lastOverlaySyncElapsed = 0L
+
+    /**
+     * 打开悬浮窗时校时：先快速采 1 次立即生效，再在后台做 5 次精修。
+     * 「打开即抢」场景下，让用户最快看到刚校过的时间，同时保留多次采样的稳定性。
+     */
+    private fun syncOnOverlayShown(ctx: Context) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastOverlaySyncElapsed < 30_000L) return
+        lastOverlaySyncElapsed = now
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            val prefs = Prefs.get(ctx.applicationContext)
+            val endpoint = com.eta.preciseclock.time.Sources.byId(prefs.sourceId)
+            // 快速首发：一次采样拿到就用；失败也不阻断后台精修（可能只是单次抖动）
+            runCatching { com.eta.preciseclock.time.Clock.quickSync(endpoint) }
+            // 后台精修：完整 5 次采样，静默替换
+            runCatching { com.eta.preciseclock.time.Clock.sync(endpoint) }
+        }
+    }
     /**
      * 总开关在首页。悬浮窗与超级岛互相独立：
      * - 悬浮窗：总开关 + 「悬浮窗」开关
@@ -947,6 +1013,8 @@ object OverlayController {
         val wantIsland = master && prefs.islandOn
 
         if (wantOverlay) {
+            // 打开即校时：快速首发 + 后台精修，30 秒内不重复
+            syncOnOverlayShown(ctx)
             // 先让已存活的实例立刻跟上前台/后台状态，再发启动意图。
             // 以前只依赖 start 之后的回调，后台被限制启动服务时就会白等一两秒才出现。
             OverlayService.syncGateNow()

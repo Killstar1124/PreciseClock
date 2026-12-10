@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 import java.util.Properties
 
 // 签名配置：优先读仓库根目录的 keystore.properties（已 gitignore），
@@ -10,6 +11,20 @@ val keystoreProps = Properties().apply {
 fun signingValue(key: String, env: String): String? =
     keystoreProps.getProperty(key) ?: System.getenv(env)
 val hasSigning = signingValue("storeFile", "SIGNING_STORE_FILE") != null
+
+/**
+ * 解析密钥库路径。
+ * 这里不直接用 file()：它按 app 模块目录解析，而习惯上密钥常被放在仓库根目录，
+ * 放错位置会报一句很难懂的 "Keystore file not found"。
+ * 现在绝对路径原样使用，相对路径先找仓库根、再找 app 目录，两种摆法都能用。
+ */
+fun resolveStoreFile(path: String): File {
+    val direct = File(path)
+    if (direct.isAbsolute) return direct
+    val atRoot = rootProject.file(path)
+    if (atRoot.exists()) return atRoot
+    return file(path)
+}
 
 plugins {
     id("com.android.application")
@@ -37,14 +52,14 @@ android {
         applicationId = "com.eta.preciseclock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 171
-        versionName = "1.71"
+        versionCode = 172
+        versionName = "1.72"
     }
 
     signingConfigs {
         if (hasSigning) {
             create("release") {
-                storeFile = file(signingValue("storeFile", "SIGNING_STORE_FILE")!!)
+                storeFile = resolveStoreFile(signingValue("storeFile", "SIGNING_STORE_FILE")!!)
                 storePassword = signingValue("storePassword", "SIGNING_STORE_PASSWORD")
                 keyAlias = signingValue("keyAlias", "SIGNING_KEY_ALIAS")
                 keyPassword = signingValue("keyPassword", "SIGNING_KEY_PASSWORD")

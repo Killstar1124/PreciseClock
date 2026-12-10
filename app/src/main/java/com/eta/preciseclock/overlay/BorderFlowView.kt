@@ -363,6 +363,8 @@ class BorderFlowView(ctx: Context) : View(ctx) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // 用 KTX 的 isVisible：lint 的 UseKtx 在这里是硬错误（warningsAsErrors），
+        // 语义与 visibility == VISIBLE 完全一致
         if (isVisible) startAnimation()
     }
 

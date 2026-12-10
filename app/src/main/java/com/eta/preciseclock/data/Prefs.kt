@@ -371,11 +371,11 @@ class Prefs private constructor(ctx: Context) {
         set(v) = put("time_format", v)
 
     var showSourceName: Boolean
-        get() = b("show_source", true)
+        get() = b("show_source", false)
         set(v) = put("show_source", v)
 
     var showRtt: Boolean
-        get() = b("show_rtt", true)
+        get() = b("show_rtt", false)
         set(v) = put("show_rtt", v)
 
     var showCloseButton: Boolean
@@ -407,8 +407,15 @@ class Prefs private constructor(ctx: Context) {
         set(v) = put("keep_screen_on", v)
 
     // ---------- 校时 ----------
+    /**
+     * 网络延迟补偿：按往返延迟的一半把时间往前推，抵消「服务器发时间戳 → 本机收到」的单程延迟。
+     *
+     * 默认开启。同步测得的偏移本身不含补偿，只有这里开着才会加，所以开关是真实生效的；
+     * 老版本里补偿被写死在同步内部、这里再加一次，等于打开就重复补偿，故把默认值改成 true，
+     * 让没动过这个开关的用户行为与之前保持一致。
+     */
     var compensateDelay: Boolean
-        get() = b("compensate", false)
+        get() = b("compensate", true)
         set(v) = put("compensate", v)
 
     var customOffsetMs: Int

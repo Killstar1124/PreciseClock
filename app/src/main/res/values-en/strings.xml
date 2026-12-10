@@ -240,7 +240,7 @@
     <string name="time_source_summary">Current: %1$s</string>
     <string name="time_sync_title">Sync Now</string>
     <string name="time_sync_idle">Fetch server time again</string>
-    <string name="time_syncing">Syncing…</string>
+    <string name="time_syncing_simple">Syncing…</string>
     <string name="time_synced">Synced · %1$dms</string>
     <string name="time_sync_failed">Sync failed: %1$s</string>
     <string name="sync_fail_ntp">NTP server did not respond</string>
@@ -285,9 +285,8 @@
     <string name="island_icon_flag">Flag icon</string>
     <string name="island_icon_custom">Use a custom image</string>
     <string name="island_mode_title">Island implementation</string>
-    <string name="island_mode_summary">Native: MIUI focus notification (small pill shows time only); HyperIsland: requires the HyperIsland module, shows left and right text</string>
-    <string name="island_mode_native">Native (MIUI focus)</string>
-    <string name="island_mode_hyperisland">HyperIsland takeover</string>
+    <string name="island_mode_native">MIUI native</string>
+    <string name="island_mode_hyperisland">HyperIsland module</string>
     <string name="island_custom_content_title">Custom Notification Content</string>
     <string name="island_custom_content_summary">Left: text; right: time pattern. Empty right follows the time pattern.</string>
     <string name="island_left_label">Left text (next to icon)</string>
@@ -363,7 +362,7 @@
     <string name="sync_off">Off</string>
     <string name="sync_seconds">%1$d s</string>
     <string name="sync_compensate_title">RTT Compensation</string>
-    <string name="sync_compensate_summary">Applies to HTTP sources such as shopping/banking: corrects by half the RTT. NTP sources self-correct.</string>
+    <string name="sync_compensate_summary">Shifts the time earlier by half the round trip to offset one-way delay; NTP sources are already corrected. Turn off to skip compensation</string>
     <string name="sync_offset_title">Custom Offset</string>
     <string name="sync_offset_summary">Add a fixed offset on top of the sync result</string>
 
@@ -411,6 +410,8 @@
     <string name="source_add_summary">Enter a URL returning server time; optional regex to extract the timestamp</string>
     <string name="source_sync_title">Sync Settings</string>
     <string name="source_sync_summary">Auto-sync interval, RTT compensation, custom offset</string>
+    <string name="source_precision_second"> · Second precision</string>
+    <string name="source_precision_hint">Sources marked "Second precision" can only read the server response header, which has no milliseconds — expect roughly half a second of error. For millisecond accuracy use an NTP source, or give a custom source a regex that captures a millisecond timestamp</string>
     <string name="source_reorder_hint">Long-press a row to drag and reorder. \'System\' is the base and stays first.</string>
 
     <!-- Custom source page -->

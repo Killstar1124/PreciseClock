@@ -147,7 +147,7 @@ private fun collectLog(ctx: android.content.Context): String {
 
         appendLine("== Time source ==")
         appendLine("current: ${Clock.currentId} (${source.label})")
-        appendLine("offset: ${Clock.offsetMs} ms · rtt: ${Clock.rttMs} ms")
+        appendLine("offset: ${Clock.offsetMs + Clock.extraMs} ms (raw ${Clock.offsetMs} + extra ${Clock.extraMs}) · rtt: ${Clock.rttMs} ms")
         if (Clock.lastSyncAt > 0L) appendLine("last sync: ${fmt(Clock.lastSyncAt)}")
         // 校准龄期直接写进诊断：排查「时间看着准其实用的是几小时前的偏移」时这是关键一行
         appendLine(

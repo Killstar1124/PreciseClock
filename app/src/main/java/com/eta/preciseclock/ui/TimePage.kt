@@ -56,7 +56,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
 
-private const val TICK_MILLIS_NANOS = 33_000_000L   // 显示毫秒时 ≈30fps
+private const val TICK_MILLIS_NANOS = 16_000_000L   // 毫秒显示：稳定 16ms 一刷，不逐帧闪
 private const val TICK_SECOND_NANOS = 500_000_000L  // 只显示到秒时，半秒检查一次即可
 
 // 引导加电池白名单是悬浮时钟的后台常驻前提，lint 的 Play 政策提示在此不适用
@@ -89,14 +89,15 @@ fun TimePage(
         var lastTick = 0L
         while (true) {
             withFrameNanos { frame ->
-                // 倒计时主文本只到秒：处于倒计时态时按整秒刷新，不跑 30fps；
-                // 切回当前时间显示且格式带毫秒时，再恢复毫秒频率。
+                // 毫秒模式用固定 16ms 稳定节拍，不跟屏幕帧逐帧闪；
+                // 只显示到秒或正在倒计时仍用半秒检查，最终只在文本变更时触发重组。
                 val counting = Events.active(Clock.now) != null && showCountdown
                 val interval = if (hasMillis && !counting) TICK_MILLIS_NANOS else TICK_SECOND_NANOS
                 if (frame - lastTick >= interval) {
                     lastTick = frame
-                    nowState = Clock.now
-                    val next = TimeFmt.format(Clock.now, prefs.format)
+                    val now = Clock.now
+                    nowState = now
+                    val next = TimeFmt.format(now, prefs.format)
                     if (next != timeText) timeText = next
                 }
             }
@@ -267,7 +268,9 @@ fun TimePage(
             // Clock 是普通 object，字段变化不会触发 Compose 重组；
             // 读一下 version（Compose State）保证同步完成后这块会刷新
             val syncRev = Clock.version
-            val offsetText = remember(syncRev) { TimeFmt.signed(Clock.offsetMs) }
+            // 时差按老版本口径显示：实际生效的总校正量 = 原始偏移 + 补偿 + 手动修正。
+            // 只显示 offsetMs 会比老版本少一个 rtt/2，符号看起来会变，容易误以为校准错了。
+            val offsetText = remember(syncRev) { TimeFmt.signed(Clock.offsetMs + Clock.extraMs) }
             val rttText = remember(syncRev) { "${Clock.rttMs}ms" }
             val lastText = remember(syncRev) { TimeFmt.lastSyncText(Clock.lastSyncAt) }
             Row(
@@ -313,7 +316,10 @@ fun TimePage(
             }
             ArrowPreference(
                 title = stringResource(R.string.time_sync_title),
-                summary = message.ifBlank { if (syncing) stringResource(R.string.time_syncing) else stringResource(R.string.time_sync_idle) },
+                summary = message.ifBlank {
+                    if (syncing) stringResource(R.string.time_syncing_simple)
+                    else stringResource(R.string.time_sync_idle)
+                },
                 // 同步中把图标换成转圈：文字变色太不明显，一眼看不出在干活
                 startAction = {
                     if (syncing) {

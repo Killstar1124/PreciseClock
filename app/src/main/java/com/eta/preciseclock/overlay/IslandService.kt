@@ -259,7 +259,9 @@ class IslandService : Service() {
 
     /** 距离下一次「整秒前提前量」的毫秒数，钳制在 10~1000ms。 */
     private fun nextTickDelay(): Long {
-        val now = System.currentTimeMillis()
+        // 与悬浮窗同源：按校正后的时间算下一次整秒，而不是系统时钟，
+        // 否则系统时钟偏几百毫秒时，岛上跳秒会明显早于真实整秒
+        val now = Clock.now
         val delay = ((now / 1000L + 1L) * 1000L - ISLAND_LEAD_MS) - now
         return delay.coerceIn(10L, 1000L)
     }
