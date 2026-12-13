@@ -233,6 +233,7 @@
 
     <!-- Time page -->
     <string name="time_stat_offset">Offset</string>
+    <string name="time_stat_offset_uncertainty">Offset (second-precision source, ±0.5s)</string>
     <string name="time_stat_rtt">RTT</string>
     <string name="time_stat_last_sync">Last Sync</string>
     <string name="time_calibration_stale">Calibration is over 6 hours old — sync again</string>

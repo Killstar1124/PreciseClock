@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 自适应图标底色：与秒表的浅蓝外壳协调的浅冷色 -->
-    <color name="ic_launcher_background">#FFFFFF</color>
-    <color name="splash_background">#FFFFFF</color>
+    <!-- 低版本兜底：浅底深线，与 v31 莫奈方向一致 -->
+    <!-- 图标底色：浅灰，与深色描边形成对比 -->
+    <color name="ic_launcher_background">#FFF2F3F6</color>
+    <!-- 前景描边色：深灰蓝 -->
+    <color name="ic_launcher_foreground">#FF2B3346</color>
+    <color name="splash_background">#FFF2F3F6</color>
 </resources>

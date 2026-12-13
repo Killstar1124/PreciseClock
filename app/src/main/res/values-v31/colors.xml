@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 底色走莫奈动态浅色，跟随壁纸；前景改固定深色，保证任何主题下 logo 都清晰可见 -->
+    <color name="ic_launcher_background">@android:color/system_accent1_100</color>
+    <color name="ic_launcher_foreground">#FF1A1D24</color>
+</resources>

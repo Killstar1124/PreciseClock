@@ -83,6 +83,12 @@
             android:name=".time.ReminderReceiver"
             android:exported="false" />
 
+        <!-- Doze 兜底校时：setAndAllowWhileIdle 闹钟唤醒本 receiver 补一次同步，
+             显式广播、只有本应用能发，进程被杀也能由系统拉起 -->
+        <receiver
+            android:name=".time.AutoSyncReceiver"
+            android:exported="false" />
+
         <!-- 开机 / 应用更新 / 改时间后重建闹钟 -->
         <receiver
             android:name=".time.BootReceiver"

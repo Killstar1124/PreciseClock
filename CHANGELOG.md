@@ -3,6 +3,28 @@
 版本号规则：`1.00` 起，每次迭代 +0.01。条目按 **新增 / 修复 / 优化 / 变更 / 移除** 分类；应用内「更新日志」、本文件与 GitHub Release 说明保持同一套结构。
 
 
+## 1.80 · 2026-12-13
+
+### 新增
+- 桌面图标换新 logo：秒表轮廓 + 斜向指针的极简单线图形
+- 桌面图标支持莫奈配色：低版本浅灰底 `#FFF2F3F6` + 深灰蓝描边 `#FF2B3346`，Android 12+ 底色跟随壁纸取色、前景固定 `#FF1A1D24`；不设 monochrome 图层，前景为独立位图 `ic_launcher_fg`
+
+### 修复
+- Doze 深度休眠下自动同步失效：增加 `setAndAllowWhileIdle` 闹钟兜底，进程被杀或长时间休眠后仍能补一次校时，与亮屏补同步互不重复
+- 应用内更新包新增 SHA-256 完整性校验（Release 附件提供 `digest` 时启用），配合 50MB 上限与 Content-Length 检查，截断或篡改的包落盘即拦截
+
+### 优化
+- NTP 备用源样本单独记账，校准结果只写入实际命中的服务器；主源样本充足时不混用备用源
+- 悬浮窗毫秒刷新改用 `Choreographer` 对齐 vsync，替代固定 `postDelayed(16ms)`，高刷屏更连贯且不空转耗电
+- 时间格式化由全局同步 LRU 改为 `ThreadLocal` 实例，逐帧刷新不再争锁
+- NTP 单轮 5 次采样复用同一 socket 与轻量 `Random`，省去反复建链和 `SecureRandom` 首次阻塞
+- 自定义源正则编译结果缓存，不再每次采样重新编译
+
+### 变更
+- 应用包名变更为 `com.preciseclock.lh`（applicationId / namespace / package / FileProvider authority / ProGuard 规则同步）；按新应用安装，旧数据需备份导出后导入
+- Miuix 升级到 `0.9.5-rc06`，7 个构件共用同一版本
+- ProGuard 规则清理旧包名遗留，避免序列化类被误裁剪
+
 ## 1.72 · 2026-12-10
 
 ### 新增

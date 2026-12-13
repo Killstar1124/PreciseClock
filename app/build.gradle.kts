@@ -41,7 +41,7 @@ aboutLibraries {
 }
 
 android {
-    namespace = "com.eta.preciseclock"
+    namespace = "com.preciseclock.lh"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -49,11 +49,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.eta.preciseclock"
+        applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 172
-        versionName = "1.72"
+        versionCode = 180
+        versionName = "1.80"
     }
 
     signingConfigs {
@@ -118,6 +118,9 @@ android {
         disable += setOf("ObsoleteSdkInt")
         // 图标是满幅设计稿，老式裁切提示不适用
         disable += setOf("IconLauncherShape")
+        // 刻意不提供 monochrome 图层：系统主题蒙版会把前景压成黑色块，
+        // 主题化图标改用「底色跟随壁纸取色 + 固定深色前景」的方案实现
+        disable += setOf("MonochromeLauncherIcon")
         warningsAsErrors = true
         abortOnError = true
     }
