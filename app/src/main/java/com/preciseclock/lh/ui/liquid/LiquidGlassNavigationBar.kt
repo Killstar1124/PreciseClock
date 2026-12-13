@@ -47,7 +47,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterHorizontally
@@ -96,14 +95,12 @@ import top.yukonga.miuix.kmp.material.EdgeLightSource
 import top.yukonga.miuix.kmp.material.EdgePeak
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.material.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.Platform
 import top.yukonga.miuix.kmp.utils.platform
 
 import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -130,22 +127,18 @@ private val iosIndicatorSpecular: EdgeStroke = EdgeStroke(
         color = Color.White,
         intensity = 0.4f,
     ),
-    // 顶光与底光双峰同时亮，玻璃轮廓更立体，对齐 iOS / KSU 的观感
-    peak = EdgePeak.Dual,
+    // The gravity-rotated lights sweep horizontally, so follow each light's own XY direction.
+    peak = EdgePeak.Axial,
 )
 
 // Mirrors the edge-stroke shader's LIGHT_REF — keep in sync.
 private const val LIGHT_REF_X = 0.5f
 private const val LIGHT_REF_Y = 0.7f
 
-/** |g_xy| > 0.1（约 6° 倾斜）才算有有效重力方向，否则回落到默认角。 */
-private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f
-/** 重力方向量化步进：每跨 3° 才让高光重绘一次，避免逐帧回调造成掉帧。 */
-private const val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat()
-
 /**
- * 固定方向的镜像光，用作省电档（关闭液态玻璃 / intensity = 0）的回退。
- * 完整档位用 [rememberGravityRotatedHighlight]，让高光跟随重力扫动。
+ * 固定方向的镜像光。上游用 [rememberDeviceTilt] 让高光跟着重力扫动，代价是
+ * 约 50Hz 的传感器回调 + 每跨 3° 一次重绘；手机上这会让按压/点击明显掉帧，
+ * 这里改成一次性算好的静态描边，观感几乎无差别。
  */
 private fun EdgeStroke.rotated(degrees: Float): EdgeStroke {
     val rad = (degrees * PI / 180.0).toFloat()
@@ -162,48 +155,8 @@ private fun EdgeStroke.rotated(degrees: Float): EdgeStroke {
     )
 }
 
-/**
- * 把设备重力方向量化成 3° 步进的角度。
- *
- * 上游用 [rememberDeviceTilt] 让高光跟着重力实时扫动；这里量化后只在跨 3° 时
- * 触发一次重组重绘，既保留「转动手机高光跟着走」的液态观感，又不会每帧回调掉帧。
- */
-@Composable
-private fun rememberQuantizedGravityAngle(): State<Float> {
-    val tiltState = rememberDeviceTilt()
-    return remember(tiltState) {
-        computedStateOf {
-            val tilt = tiltState.value
-            val magnitudeSquared = tilt.gravityX * tilt.gravityX + tilt.gravityY * tilt.gravityY
-            if (magnitudeSquared > GRAVITY_DIR_THRESHOLD_SQ) {
-                (atan2(tilt.gravityY, tilt.gravityX) / GRAVITY_ANGLE_STEP_RAD)
-                    .roundToInt() * GRAVITY_ANGLE_STEP_RAD
-            } else {
-                (-PI / 2).toFloat()
-            }
-        }
-    }
-}
-
-/** 在基准描边上叠加随重力旋转的额外角度，得到跟随设备的高光。 */
-@Composable
-private fun rememberGravityRotatedHighlight(
-    base: EdgeStroke,
-    extraDegrees: Float,
-): State<EdgeStroke> {
-    val angle = rememberQuantizedGravityAngle()
-    return remember(angle, base, extraDegrees) {
-        computedStateOf {
-            val rad = angle.value + (extraDegrees * PI / 180.0).toFloat()
-            base.copy(
-                primary = base.primary.copy(
-                    x = LIGHT_REF_X + cos(rad),
-                    y = LIGHT_REF_Y + sin(rad),
-                ),
-            )
-        }
-    }
-}
+private val baseStrokeSpec: EdgeStroke = iosIndicatorSpecular.rotated(-45f)
+private val pillStrokeSpec: EdgeStroke = iosIndicatorSpecular.rotated(90f)
 
 @Composable
 internal fun IosLiquidGlassNavigationBar(
@@ -336,19 +289,8 @@ internal fun IosLiquidGlassNavigationBar(
     }
 
     // 静态描边，不再订阅传感器状态。
-    // 液态玻璃档：高光跟随设备重力扫动；省电档（关闭液态 / intensity=0）：退回固定方向，
-    // 不注册传感器，避免省电档还空跑重力回调
-    val gravityHighlight = isBlurActive && intensity > 0f
-    val baseStroke = if (gravityHighlight) {
-        rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = -45f)
-    } else {
-        remember(-45f) { computedStateOf { iosIndicatorSpecular.rotated(-45f) } }
-    }
-    val pillStroke = if (gravityHighlight) {
-        rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = 90f)
-    } else {
-        remember(90f) { computedStateOf { iosIndicatorSpecular.rotated(90f) } }
-    }
+    val baseStroke = baseStrokeSpec
+    val pillStroke = pillStrokeSpec
 
     // 折射强度为 0（流畅优先）时：不做 lens 多 pass，也不做 tabs 第二层采样，
     // 只保留一次「页面捕获 + 模糊 + 振动感」。这两项是每帧最贵的两笔开销。
@@ -477,7 +419,7 @@ internal fun IosLiquidGlassNavigationBar(
                                     onDrawFront = {
                                         drawEdgeStroke(
                                             shape = pillShape,
-                                            stroke = baseStroke.value,
+                                            stroke = baseStroke,
                                             alpha = 0.75f,
                                         )
                                     },
@@ -574,10 +516,8 @@ internal fun IosLiquidGlassNavigationBar(
                                 onDrawFront = {
                                     drawEdgeStroke(
                                         shape = pillShape,
-                                        stroke = pillStroke.value,
-                                        // 默认态高光几乎不亮，按压时从 0 亮到 1：对比强烈，按压的「亮起来」才明显。
-                                        // 之前给默认态加了 0.55 基础亮度，把按压的增强幅度压成了 0.45，反馈就弱了。
-                                        alpha = dampedDrag.pressProgress,
+                                        stroke = pillStroke,
+                                        alpha = (0.55f + 0.45f * dampedDrag.pressProgress).coerceAtMost(1f),
                                     )
                                 },
                                 layerBlock = {
@@ -592,7 +532,7 @@ internal fun IosLiquidGlassNavigationBar(
                                     // 默认态：一层很淡的灰，落在白底栏上就是 KSU 那种浅灰胶囊；
                                     // 按压时灰层让位给折射气泡。
                                     drawRect(
-                                        color = if (!isDark) Color.Black.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.1f),
+                                        color = if (!isDark) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.14f),
                                         alpha = 1f - progress,
                                     )
                                     drawRect(Color.Black.copy(alpha = 0.03f * progress))

@@ -118,16 +118,6 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
-            SwitchPreference(
-                title = stringResource(R.string.appearance_auto_theme_title),
-                summary = stringResource(R.string.appearance_auto_theme_summary),
-                checked = prefs.overlayAutoTheme,
-                startAction = { LeadingIcon(AppIcons.sun) },
-                onCheckedChange = { on ->
-                    prefs.overlayAutoTheme = on
-                    if (prefs.overlayOn) OverlayController.apply(ctx)
-                }
-            )
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_bg_title),
                 summary = stringResource(R.string.appearance_bg_summary),

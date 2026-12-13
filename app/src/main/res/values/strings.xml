@@ -68,8 +68,6 @@
     <string name="event_lead_label">提前提醒</string>
     <string name="event_lead_none">准时</string>
     <string name="event_lead_minutes">提前 %1$d 分钟</string>
-    <string name="event_lead_custom">自定义</string>
-    <string name="event_lead_custom_hint">滚动选择 1–720 分钟</string>
     <string name="event_permission_title">提醒可能不会响</string>
     <string name="event_permission_alarm_short">去授予「闹钟与提醒」</string>
     <string name="event_permission_battery_short">去关闭电池优化</string>
@@ -270,12 +268,6 @@
     <string name="overlay_show_rtt_summary">在时间下方标出本次往返延迟</string>
     <string name="overlay_keep_on_title">保持常亮</string>
     <string name="overlay_keep_on_summary">显示期间不让屏幕自动熄灭</string>
-    <string name="overlay_long_press_sync_title">长按立即校时</string>
-    <string name="overlay_long_press_sync_summary">在悬浮窗上长按约半秒即可重新校准，不用回到应用</string>
-    <string name="overlay_reset_pos_title">重置悬浮窗位置</string>
-    <string name="overlay_reset_pos_summary">把悬浮窗移回默认位置</string>
-    <string name="overlay_action_sync">立即同步</string>
-    <string name="overlay_action_move">移动位置</string>
     <string name="fmt_summary">用 SimpleDateFormat 语法，例如 HH:mm:ss.SSS。超级岛会自动省略毫秒。</string>
 
     <!-- 超级岛页 -->
@@ -328,8 +320,6 @@
     <string name="appearance_style_pill_summary">透明穿透胶囊：不挡点击，只有时间和一圈淡边</string>
     <string name="appearance_style_dot_summary">点阵数字：5×7 点阵，毫秒单独缩排</string>
     <string name="appearance_style_glass_summary">深色玻璃胶囊：白字胶囊，可拖动</string>
-    <string name="appearance_auto_theme_title">明暗自适应</string>
-    <string name="appearance_auto_theme_summary">按系统明暗模式自动切换悬浮窗配色，任何壁纸下都清晰</string>
     <string name="appearance_bg_title">背景颜色</string>
     <string name="appearance_bg_summary">三种样式共用：胶囊底色与透明度</string>
     <string name="appearance_fg_title">文字颜色</string>

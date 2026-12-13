@@ -59,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -395,18 +394,27 @@ private fun OnboardingStep(
 }
 
 /**
- * 应用 logo。与关于页首图同源（R.drawable.app_icon），保证引导页与关于页显示一致；
- * 直接显示位图、不加底框，跟随主题色着色，避免与关于页出现两个不同的图标。
+ * 应用图标。
+ * 启动器前景是矢量 drawable（@drawable/ic_launcher_foreground），Compose 可直接用
+ * painterResource 加载；不要再解码 @mipmap/ic_launcher（API 26+ 是 adaptive-icon XML，会闪退）。
+ * 底下垫一层深灰底，观感与桌面图标一致。
  */
 @Composable
 private fun WelcomeLogo(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.app_icon),
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-        modifier = modifier.size(116.dp)
-    )
+    Box(
+        modifier = modifier
+            .size(116.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF202124)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 }
 
 /** 首末两页：居中的图标 / 应用图标 + 大标题。 */

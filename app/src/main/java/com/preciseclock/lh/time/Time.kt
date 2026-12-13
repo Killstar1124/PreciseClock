@@ -724,28 +724,18 @@ object Clock {
     private var anchor: Anchor? = null
 
     val now: Long
-        get() = nowAt(SystemClock.elapsedRealtime())
-
-    /**
-     * 以指定的单调时刻为基准计算当前校正时间。
-     *
-     * [now] 是回调执行那一刻读的 elapsedRealtime，比帧的呈现时刻晚几毫秒。悬浮窗帧回调
-     * 拿到的是 vsync 的 frameTimeNanos，用它换算成 elapsed 传入这里，显示时间就对齐到
-     * 帧呈现时刻，消除「回调执行 → 帧上屏」之间的渲染滞后——抢购时盯着毫秒对抢，这几毫秒
-     * 累积起来就是按早了/按晚了。
-     */
-    fun nowAt(elapsedMs: Long): Long {
-        val a = anchor
-        if (a == null) {
-            // 还没锚定（进程刚起、或选的是系统时间源）：按系统时钟 + 偏移算
-            return System.currentTimeMillis() + offsetMs + extraMs
+        get() {
+            val a = anchor
+            if (a == null) {
+                // 还没锚定（进程刚起、或选的是系统时间源）：按系统时钟 + 偏移算
+                return System.currentTimeMillis() + offsetMs + extraMs
+            }
+            return SyncSupport.anchoredNow(
+                anchorCorrectedMs = a.correctedMs,
+                anchorElapsedMs = a.elapsedMs,
+                elapsedNowMs = SystemClock.elapsedRealtime()
+            )
         }
-        return SyncSupport.anchoredNow(
-            anchorCorrectedMs = a.correctedMs,
-            anchorElapsedMs = a.elapsedMs,
-            elapsedNowMs = elapsedMs
-        )
-    }
 
     /**
      * 用「当前系统时钟 + 偏移」重建锚点。
@@ -858,40 +848,42 @@ object Clock {
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
         }
 
-        // NTP 源：UDP 直接对表。主源 + 备份源同时采样，所有样本按 RTT 升序取中位数，
-        // 抗单源抖动、单次丢包与异常样本，比单源取最小 RTT 更稳。
+        // NTP 源：UDP 直接对表，采 5 次以降低偶发排队/无线抖动的影响；
+        // 最低 RTT 样本作为本轮时差，全部成功样本用于显示稳定度。
         if (endpoint.ntpHost != null) {
-            data class NtpSample(val offset: Long, val rtt: Long, val host: String)
-            val samples = ArrayList<NtpSample>(sampleCount * 3)
-            // 主源采样：queryBatch 内部串行复用 socket，省掉反复建链。
+            // 样本带来源标记：主源与备用源分开记账。备用样本只是"救急"，
+            // 不能让它凭更小的 RTT 抢走结果却把校准写进主源名下——下次 select 主源
+            // 时拿到的会是备用服务器的时间，语义错位。
+            data class NtpSample(val offset: Long, val rtt: Long, val fromFallback: Boolean)
+            val samples = ArrayList<NtpSample>(sampleCount)
+            // 主源 5 次采样共用一个 socket（queryBatch 内部串行复用），省掉反复建链。
             Sntp.queryBatch(
                 List(sampleCount) { endpoint.ntpHost }, gapMs = SYNC_SAMPLE_GAP_MS
             ).forEach { (_, pair) ->
-                samples += NtpSample(pair.first, pair.second, endpoint.ntpHost)
+                samples += NtpSample(pair.first, pair.second, false)
             }
-            // 备份源采样：主源样本不足时补采；主源够时也各采少量备份，多源合并提升稳定性。
-            val backups = listOf("ntp.aliyun.com", "ntp.tencent.com", "ntp.ntsc.ac.cn")
-                .filter { it != endpoint.ntpHost }
-            val primaryCount = samples.count { it.host == endpoint.ntpHost }
-            if (primaryCount < MIN_QUALITY_SAMPLES) {
+            var fallbackHost: String? = null
+            if (samples.count { !it.fromFallback } < MIN_QUALITY_SAMPLES) {
+                val backups = listOf("ntp.aliyun.com", "ntp.tencent.com", "ntp.ntsc.ac.cn")
+                    .filter { it != endpoint.ntpHost }
                 for (h in backups) {
-                    val missing = (MIN_QUALITY_SAMPLES - primaryCount).coerceAtMost(2)
-                    Sntp.queryBatch(List(missing) { h }, gapMs = SYNC_SAMPLE_GAP_MS)
-                        .forEach { (_, pair) ->
-                            samples += NtpSample(pair.first, pair.second, h)
-                        }
-                    if (samples.count { it.host == endpoint.ntpHost } >= MIN_QUALITY_SAMPLES) break
-                }
-            } else {
-                // 主源样本充足，仍各采 2 次备份参与中位数，提升抗抖动能力
-                for (h in backups.take(2)) {
-                    Sntp.queryBatch(List(2) { h }, gapMs = SYNC_SAMPLE_GAP_MS)
-                        .forEach { (_, pair) ->
-                            samples += NtpSample(pair.first, pair.second, h)
-                        }
+                    // 最多从一个备用源补样本，避免一次同步变成多秒的长等待
+                    val missing = (MIN_QUALITY_SAMPLES - samples.count { !it.fromFallback })
+                        .coerceAtMost(2)
+                    Sntp.queryBatch(
+                        List(missing) { h }, gapMs = SYNC_SAMPLE_GAP_MS
+                    ).forEach { (_, pair) ->
+                        samples += NtpSample(pair.first, pair.second, true)
+                        fallbackHost = h
+                    }
+                    if (samples.count { !it.fromFallback } >= MIN_QUALITY_SAMPLES) break
                 }
             }
-            if (samples.isEmpty()) {
+            // 只用主源样本选最优；主源一个都没通才退而用备用样本。
+            val primarySamples = samples.filter { !it.fromFallback }
+            val pool = primarySamples.ifEmpty { samples }
+            val best = pool.minByOrNull { it.rtt }
+            if (best == null) {
                 if (endpoint.id == currentId) {
                     lastError = "NTP no response"
                     lastFailure = SyncFailure.NtpNoResponse
@@ -905,27 +897,23 @@ object Clock {
                     false, offsetMs, rttMs, endpoint.label, "NTP no response", SyncFailure.NtpNoResponse
                 )
             }
-            // 多源加权中位数：按 RTT 升序排序取中间样本，比取最小 RTT 更抗异常。
-            val sorted = samples.sortedBy { it.rtt }
-            val median = sorted[sorted.size / 2]
-            // 主源完全没通（0 个主源样本）时，退到备用源并切显示源，避免显示主源却用备用时间。
-            val primarySamples = samples.filter { it.host == endpoint.ntpHost }
-            val hitEndpoint = if (primarySamples.isEmpty()) {
-                Sources.byNtpHost(median.host) ?: endpoint
+            // 校准记到实际命中的源：用备用结果时就不写主源的校准表。
+            val hitEndpoint = if (best.fromFallback && fallbackHost != null) {
+                Sources.byNtpHost(fallbackHost) ?: endpoint
             } else endpoint
-            // median / hitEndpoint 已在采样段算好，直接用多源中位数结果。
             val stability = SyncSupport.stabilityOrEmpty(
-                samples.map { it.offset to it.rtt }
+                pool.map { it.offset to it.rtt }
             )
             val at = System.currentTimeMillis()
-            offsets[hitEndpoint.id] = median.offset
-            rtts[hitEndpoint.id] = median.rtt
+            offsets[hitEndpoint.id] = best.offset
+            rtts[hitEndpoint.id] = best.rtt
             syncedAt[hitEndpoint.id] = at
             if (endpoint.id == currentId) {
-                // 主源完全没通时切到实际命中的备用源，避免界面把备用时间说成主源的。
+                // 当前显示源是主源但结果来自备用源：把显示切到真实命中的源，
+                // 并如实标注"来自备用源"，避免界面继续把备用时间说成主源的。
                 if (hitEndpoint.id != endpoint.id) select(hitEndpoint.id)
-                offsetMs = median.offset
-                rttMs = median.rtt
+                offsetMs = best.offset
+                rttMs = best.rtt
                 syncOffsetRangeMs = stability.offsetRangeMs
                 syncRttRangeMs = stability.rttRangeMs
                 syncSampleCount = stability.count
@@ -939,8 +927,8 @@ object Clock {
             }
             save()
             bump()
-            val note = if (hitEndpoint.id != endpoint.id) "Fallback ${median.host}" else ""
-            return@withContext SyncResult(true, median.offset, median.rtt, hitEndpoint.label, note)
+            val note = if (best.fromFallback && fallbackHost != null) "Fallback $fallbackHost" else ""
+            return@withContext SyncResult(true, best.offset, best.rtt, hitEndpoint.label, note)
         }
 
         // 明文 HTTP 自 1.33 起被网络安全策略全局禁止（只有内置拼多多接口例外）。

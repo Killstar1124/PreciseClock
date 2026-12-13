@@ -308,10 +308,7 @@ class IslandService : Service() {
 
     /** 岛右侧：有倒计时事件显示剩余时长；普通时间用「超级岛右自定义格式」或当前时间。 */
     private fun islandText(): String {
-        // 倒计时用真实 Clock.now，不加 ISLAND_LEAD_MS：lead 是给「推送时机」和「当前时间显示」
-        // 补偿 SystemUI 通知管线延迟用的，叠到倒计时上会让岛上比悬浮窗提前 260ms 归零，
-        // 两者到点不一致。倒计时是「目标时刻 − 现在时刻」，必须和悬浮窗同源计算。
-        activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now) }
+        activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now + ISLAND_LEAD_MS) }
         if (prefs.islandContentOn) {
             val pattern = stripMillis(prefs.islandRightPattern)
             if (pattern.isNotBlank()) return TimeFmt.format(Clock.now, pattern)

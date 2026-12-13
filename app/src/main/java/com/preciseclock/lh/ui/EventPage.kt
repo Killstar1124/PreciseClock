@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -639,7 +638,7 @@ private fun EventEditDialog(
 ) {
     val state = rememberTextFieldState(initial?.title ?: "")
     val ctx = LocalContext.current
-    val res = LocalResources.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     // key 必须跟 initial 走：这个弹窗常驻组合树，进页面时 initial 还是 null，
     // 无 key 的 remember 会把 baseCal 冻在「进页面那一刻」，之后再编辑远期事件，
     // 年份滚轮的 range 仍然只有 今年-1..今年+10，值越界被钳掉。
@@ -683,9 +682,6 @@ private fun EventEditDialog(
         stringResource(R.string.event_lead_minutes, 30),
         stringResource(R.string.event_lead_minutes, 60)
     )
-    // 当前提前量不在四个预设里 → 说明是自定义值，自定义按钮要处于选中态并显示具体分钟数
-    val customLead = lead !in leadValues
-    var showLeadCustom by remember { mutableStateOf(false) }
 
     // 重新打开时按本次条目重置标题、周期与时刻。
     LaunchedEffect(show) {
@@ -872,49 +868,13 @@ private fun EventEditDialog(
                     ) {
                         leadValues.forEachIndexed { i, value ->
                             Button(
-                                onClick = { lead = value; showLeadCustom = false },
+                                onClick = { lead = value },
                                 colors = if (lead == value) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(leadLabels[i])
                             }
                         }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    // 预设只有 4 档，实际场景常要「提前 5 分钟」这种；展开一个滚轮就能任意调。
-                    // 按钮本身显示当前分钟数，收起后也一眼看得到设了多少。
-                    Button(
-                        onClick = {
-                            // 首次展开时若当前值是「准时」(0)，先落成 5 分钟，
-                            // 避免滚轮显示值和实际保存值对不上
-                            if (!showLeadCustom && lead !in 1..720) lead = 5
-                            showLeadCustom = !showLeadCustom
-                        },
-                        colors = if (customLead) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (customLead) stringResource(R.string.event_lead_minutes, lead)
-                            else stringResource(R.string.event_lead_custom)
-                        )
-                    }
-                    if (showLeadCustom) {
-                        Spacer(Modifier.height(6.dp))
-                        WheelColumn(
-                            value = lead.coerceIn(1, 720),
-                            range = 1..720,
-                            label = { res.getString(R.string.event_lead_minutes, it) },
-                            wrapAround = false,
-                            onValueChange = { lead = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.event_lead_custom_hint),
-                            style = androidx.compose.ui.text.TextStyle(
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
-                        )
                     }
                 }
             }
