@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
+import com.preciseclock.lh.overlay.OverlayService
 import com.preciseclock.lh.time.ReminderAlarms
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -105,6 +106,13 @@ fun OverlayPage(
                 startAction = { LeadingIcon(AppIcons.gauge) },
                 onCheckedChange = { prefs.showRtt = it }
             )
+            SwitchPreference(
+                title = stringResource(R.string.overlay_long_press_sync_title),
+                summary = stringResource(R.string.overlay_long_press_sync_summary),
+                checked = prefs.longPressSync,
+                startAction = { LeadingIcon(AppIcons.refresh) },
+                onCheckedChange = { prefs.longPressSync = it }
+            )
         }
 
         groupTitle(tScreen)
@@ -115,6 +123,19 @@ fun OverlayPage(
                 checked = prefs.keepScreenOn,
                 startAction = { LeadingIcon(AppIcons.brightness) },
                 onCheckedChange = { prefs.keepScreenOn = it }
+            )
+            ArrowPreference(
+                title = stringResource(R.string.overlay_reset_pos_title),
+                summary = stringResource(R.string.overlay_reset_pos_summary),
+                startAction = { LeadingIcon(AppIcons.move) },
+                onClick = {
+                    // 清掉记忆坐标再让已挂载的窗口按 prefs 重摆：拖到别扭的位置后能一键回来
+                    prefs.posX = -1
+                    prefs.posY = -1
+                    runCatching {
+                        OverlayService.start(ctx, reposition = true)
+                    }
+                }
             )
         }
 

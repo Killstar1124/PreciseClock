@@ -31,6 +31,85 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "1.81", "2026-12-13", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗长按即时校时：长按约 0.5 秒触发重新校时，提供振动反馈与状态点提示，可在设置中关闭；单击启动应用与拖动调整位置不受影响",
+                "Long-press the floating clock for about half a second to re-calibrate on the spot, with haptic feedback and a status dot; it can be disabled in settings, and single tap or drag to move stays unaffected",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "通知栏操作扩展：新增「立即同步」；新增「移动位置」，临时解锁拖动，无需进入应用即可调整悬浮窗位置",
+                "Expanded notification actions: a new Sync now action, plus a Move action that temporarily unlocks dragging so the overlay can be repositioned without opening the app",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "事件提醒提前量自定义：预设档位之外支持 1–720 分钟滚轮调节，按钮实时显示当前分钟数",
+                "Custom event lead time: beyond the presets, a wheel covers 1 to 720 minutes and the button shows the selected minutes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗明暗自适应：跟随系统深浅色切换配色，pill、点阵、穿透三种样式在各类壁纸与明暗环境下均保持足够对比度",
+                "Adaptive overlay contrast: colors follow the system light or dark mode, keeping the pill, dot-matrix and transparent styles legible on any wallpaper and in either theme",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "引导页首屏图标与关于页不一致：统一使用同一应用 logo",
+                "The onboarding first page used a different icon from the About page; both now share the same app logo",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "悬浮窗时间显示滞后：改为按帧 vsync 时刻计算显示时间，消除回调执行至帧上屏之间的数毫秒延迟",
+                "The overlay clock lagged behind: displayed time is now computed from the frame's vsync timestamp, removing the few milliseconds between callback execution and the frame reaching the screen",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "超级岛倒计时提前归零：弃用为推送时机与当前时间显示预留的固定提前量，改用真实校正时间计算，与悬浮窗同源归零",
+                "The Super Island countdown hit zero early: the fixed lead time reserved for push timing and the current-time readout is gone, and it now counts down from the real calibrated time so both surfaces land together",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "按压背景折射失效：补传缺失的 refractionHeight 着色器参数，修正折射带计算异常，按压时背景折射与位移恢复正常",
+                "The press refraction barely showed: the missing refractionHeight shader uniform caused a division by zero in the refraction band; the parameter is passed again and background refraction displaces as expected",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "按压反馈偏弱：选中指示器边缘高光由常亮 0.55 改为默认接近熄灭、按压时由 0 增至 1；暗色模式灰层同步对齐",
+                "Weak press feedback: the selected indicator rim no longer stays at 0.55 brightness and instead ramps from 0 to 1 on press, with the dark-mode scrim aligned to match",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "液态玻璃底栏高光方向固定：边缘高光改为跟随设备重力方向，按 3° 步进量化重绘；峰值调整为顶光、底光双峰，强化选中胶囊的轮廓立体感",
+                "Fixed-direction rim light on the liquid glass bar: the highlight now follows device gravity in 3-degree steps, and the peak became a top plus bottom pair, giving the selected capsule a more solid outline",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "省电模式传感器空转：关闭液态玻璃或折射强度为 0 时沿用固定方向高光，不注册重力传感器",
+                "Sensor idling in power-save mode: with liquid glass off or refraction at zero the highlight stays fixed and no gravity sensor listener is registered",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "多时间源加权校时：主源与备份源并行采样，按往返延迟升序取中位数，抑制单源抖动、单次丢包与异常样本的影响",
+                "Weighted multi-source sync: primary and backup servers are sampled together and the median by ascending round-trip delay is used, damping single-source jitter, one-off packet loss and outliers",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "倒计时到点自动精简：归零后收起副行、压暗边框流光，避免遮挡结果页，30 秒后恢复完整显示",
+                "The countdown now slims down when it hits zero: the secondary line collapses and the border flow dims so the result page stays readable, restoring the full layout after 30 seconds",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗位置重置：设置页新增「重置悬浮窗位置」，一键恢复默认位置",
+                "Overlay position reset: a Reset position entry on the settings page restores the default placement in one tap",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "手势判定互斥：长按、拖动、单击三者互斥，拖动开始时即取消长按，长按触发后抬手不再误触启动应用",
+                "Gesture arbitration: long press, drag and tap are mutually exclusive, a drag cancels a pending long press, and releasing after a long press no longer launches the app",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.80", "2026-12-13", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -471,65 +550,6 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 ChangelogCategory.Improved,
                 "引导页支持左右滑动翻页，中间页淡入；按钮按下微缩、可用状态渐亮，结束时整体上浮淡出",
                 "The tour supports swipe navigation, middle pages fade in; buttons press down slightly and brighten when enabled, and the whole tour lifts and fades out at the end",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.41", "2026-12-04", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "悬浮窗外圈动态流光边：沿胶囊圆角轮廓连续跑动的光带，支持单色与多色环绕渐变，可在「外观与样式」页开关",
-                "An animated light border that runs continuously along the capsule's rounded outline, supporting a single color or a multi-color sweeping gradient; toggle it on the Appearance page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "外圈柔光晕：流光轮廓外贴边一圈同色高斯柔光，扩散范围由「光晕范围」滑杆控制，0 为只留描边无光晕",
-                "A soft halo hugs the outside of the light border in the same color with a Gaussian blur; the spread is controlled by the Halo range slider, and 0 leaves only the stroke",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "光效颜色取色器：单色取色与多色混色分段选择，自定义颜色可加入混色，混色随流光绕边渐变",
-                "A color picker for the light effect: single-color and multi-color mix modes, custom colors can be added to the mix, and the mix sweeps around the border with the flow",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "流光速度滑杆：调节亮点绕胶囊边缘跑动的快慢",
-                "A flow-speed slider that adjusts how fast the highlight travels around the capsule edge",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "崩溃记录弹窗新增「发送」按钮，可直接通过系统分享把崩溃栈发给他人",
-                "The crash dialog now has a Share button to hand the crash stack off through the system share sheet",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复流光与柔晕在圆角端部被窗口表面裁成平口的问题：窗口测量与布局纳入外圈预留边距，端处跟随圆弧不被裁切",
-                "Fixed the flow and halo being clipped into a flat edge at the rounded ends: window measurement and layout now reserve outer padding, so ends follow the arc instead of being cut off",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复柔晕在圆角角部堆出矩形直边雾、上下偏淡、端处堆厚与层叠台阶的问题：柔晕路径随本体圆角外扩，四周等厚",
-                "Fixed rectangular haze piled at the rounded corners, uneven top/bottom glow, thick ends and layered steps: the halo path expands with the body radius and stays even on all sides",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复光效开启时本体背景与流光层重复描边导致边框偏厚的问题：光效开启时本体不再单独描边，描边统一交给流光层",
-                "Fixed a doubled stroke (body background plus flow layer) making the border too thick: with the light effect on, the body no longer strokes separately, and the stroke is owned by the flow layer",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复取色器指示点位移、胶囊遮挡取色弹窗等交互问题",
-                "Fixed color-picker indicator offset and the capsule covering the picker dialog",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "柔晕改为在离屏位图上做软件高斯模糊后贴回硬件画布，绕开悬浮窗软件层合成的兼容问题；位图创建失败自动回退多层描边兜底，光效不消失",
-                "The halo is blurred in software on an offscreen bitmap and composited back to the hardware canvas, avoiding the overlay software-layer compatibility issue; if the bitmap cannot be created, a multi-stroke fallback keeps the glow visible",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "亮色光效按相对亮度自动压暗，避免在浅背景上过于抢眼；锁定或半透明胶囊时光效同步压暗",
-                "Bright colors are dimmed by relative luminance so they do not overpower a light background; the glow also dims together with a locked or semi-transparent capsule",
             ),
         )
     ),

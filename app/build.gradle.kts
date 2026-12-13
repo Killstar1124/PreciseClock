@@ -52,8 +52,8 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 180
-        versionName = "1.80"
+        versionCode = 181
+        versionName = "1.81"
     }
 
     signingConfigs {
@@ -118,8 +118,8 @@ android {
         disable += setOf("ObsoleteSdkInt")
         // 图标是满幅设计稿，老式裁切提示不适用
         disable += setOf("IconLauncherShape")
-        // 刻意不提供 monochrome 图层：系统主题蒙版会把前景压成黑色块，
-        // 主题化图标改用「底色跟随壁纸取色 + 固定深色前景」的方案实现
+        // 图标前景为独立位图，刻意不设 monochrome 图层：
+        // 设了之后系统主题蒙版会把前景压成纯黑块，反而失去辨识度
         disable += setOf("MonochromeLauncherIcon")
         warningsAsErrors = true
         abortOnError = true

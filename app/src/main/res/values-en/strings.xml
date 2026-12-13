@@ -68,6 +68,8 @@
     <string name="event_lead_label">Remind ahead</string>
     <string name="event_lead_none">On time</string>
     <string name="event_lead_minutes">%1$d min early</string>
+    <string name="event_lead_custom">Custom</string>
+    <string name="event_lead_custom_hint">Scroll to pick 1–720 minutes</string>
     <string name="event_permission_title">Reminders may not fire</string>
     <string name="event_permission_alarm_short">Grant alarm permission</string>
     <string name="event_permission_battery_short">Disable battery limits</string>
@@ -269,6 +271,12 @@
     <string name="overlay_show_rtt_summary">Show this round-trip delay below the time</string>
     <string name="overlay_keep_on_title">Keep Screen On</string>
     <string name="overlay_keep_on_summary">Prevent the screen from dimming while visible</string>
+    <string name="overlay_long_press_sync_title">Sync on Long Press</string>
+    <string name="overlay_long_press_sync_summary">Long-press the floating clock for about half a second to recalibrate without opening the app</string>
+    <string name="overlay_reset_pos_title">Reset Floating Position</string>
+    <string name="overlay_reset_pos_summary">Move the floating clock back to its default spot</string>
+    <string name="overlay_action_sync">Sync now</string>
+    <string name="overlay_action_move">Move position</string>
     <string name="fmt_summary">SimpleDateFormat pattern, e.g. HH:mm:ss.SSS. Milliseconds are dropped on the island.</string>
 
     <!-- Island page -->
@@ -321,6 +329,8 @@
     <string name="appearance_style_pill_summary">Transparent capsule: click-through, only the time and a faint outline</string>
     <string name="appearance_style_dot_summary">Dot matrix: 5×7 dots, milliseconds spaced separately</string>
     <string name="appearance_style_glass_summary">Dark glass capsule: white text, draggable</string>
+    <string name="appearance_auto_theme_title">Adaptive theme</string>
+    <string name="appearance_auto_theme_summary">Switch overlay colors with the system light or dark mode, staying legible on any wallpaper</string>
     <string name="appearance_bg_title">Background Color</string>
     <string name="appearance_bg_summary">Shared by all styles: capsule color and opacity</string>
     <string name="appearance_fg_title">Text Color</string>

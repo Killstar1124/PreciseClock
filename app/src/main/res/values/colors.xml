@@ -4,6 +4,5 @@
     <!-- 图标底色：浅灰，与深色描边形成对比 -->
     <color name="ic_launcher_background">#FFF2F3F6</color>
     <!-- 前景描边色：深灰蓝 -->
-    <color name="ic_launcher_foreground">#FF2B3346</color>
     <color name="splash_background">#FFF2F3F6</color>
 </resources>
