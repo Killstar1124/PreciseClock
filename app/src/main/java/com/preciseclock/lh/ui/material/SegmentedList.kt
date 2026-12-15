@@ -382,13 +382,13 @@ fun SegmentedListItem(
 
 @Composable
 fun SegmentedSwitchItem(
+    modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     title: String,
     summary: String? = null,
     colors: ListItemColors = defaultSegmentedColors(),
     checked: Boolean,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     // 允许调用方传自定义 leading（如 LeadingIcon(painter)），优先于 icon。
     leading: (@Composable () -> Unit)? = null,
     // 调用方可提供自定义行尾动作；提供时替代默认开关（Miuix 调用方不传，行为不变）。

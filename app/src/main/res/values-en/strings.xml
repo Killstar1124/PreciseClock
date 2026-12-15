@@ -5,7 +5,6 @@
     <string name="channel_desc">Keep the floating clock running</string>
     <string name="channel_island_name">Super Island Clock</string>
     <string name="channel_island_desc">Show the time on the Super Island via notification</string>
-    <string name="overlay_notify_title">Floating clock is running</string>
     <string name="overlay_notify_title_window">Floating window clock running (tap to return)</string>
     <string name="overlay_notify_text">Tap to return to the app</string>
     <string name="overlay_action_close">Close floating window</string>
@@ -162,7 +161,6 @@
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
     <string name="about_version">V%1$s</string>
-    <string name="about_current_version">V%1$s</string>
     <string name="about_update_available">New version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
@@ -231,8 +229,6 @@
     <string name="settings_wallpaper_color_summary">Generate colors from the wallpaper (formerly Mount Theme)</string>
     <string name="settings_wallpaper_style_title">Wallpaper Style</string>
     <string name="settings_wallpaper_style_summary">Only changes the in-app page background, not the floating clock</string>
-    <string name="settings_theme_title">Theme</string>
-    <string name="settings_theme_summary">Light / Dark / System</string>
     <string name="settings_ui_style_title">Interface style</string>
     <string name="settings_ui_style_summary">Choose the app interface style</string>
     <string name="settings_ui_style_miuix">Miuix</string>
@@ -257,10 +253,6 @@
     <string name="settings_palette_expressive">Expressive</string>
     <string name="settings_palette_neutral">Neutral</string>
     <string name="settings_palette_monochrome">Monochrome</string>
-    <string name="settings_mount_title">Mount Theme</string>
-    <string name="settings_mount_summary">Derive the color scheme from the wallpaper</string>
-    <string name="settings_wallpaper_title">Page Background</string>
-    <string name="settings_wallpaper_summary">App page background only; doesn\'t affect the floating window</string>
     <string name="settings_scale_title">UI Scale</string>
     <string name="settings_scale_summary">Shrink if too large; each step is 5%</string>
     <string name="settings_floating_bar_title">Floating Bottom Bar</string>
@@ -291,13 +283,6 @@
     <string name="time_sync_failed">Sync failed: %1$s</string>
     <string name="home_auto_sync_on">On · recalibrates every %1$d s</string>
     <string name="home_auto_sync_off">Off · no network calibration</string>
-    <string name="time_quality_label">Quality: %1$s</string>
-    <string name="time_quality_stable">Stable</string>
-    <string name="time_quality_fair">Fair</string>
-    <string name="time_quality_unstable">Unstable</string>
-    <string name="time_quality_few">Few samples</string>
-    <string name="time_quality_unknown">Unknown</string>
-    <string name="time_fallback_badge">Fallback source</string>
     <string name="sync_fail_ntp">NTP server did not respond</string>
     <string name="sync_fail_cleartext">This source uses plain http, which the system blocks. Please switch it to https</string>
     <string name="sync_fail_parse">Could not parse the time from the response</string>
@@ -390,8 +375,6 @@
     <string name="window_lock_off">Unlocked; free to drag</string>
     <string name="window_remember_title">Remember Position</string>
     <string name="window_remember_summary">Restore the last position next time</string>
-    <string name="window_reset_title">Reset Position</string>
-    <string name="window_reset_summary">Return to the default point at the top-left</string>
 
     <!-- Appearance page -->
     <string name="appearance_style_title">Window Style</string>
@@ -551,12 +534,6 @@
     <string name="overlay_style_dot">Dot Matrix</string>
 
     <!-- Option labels: colors -->
-    <string name="color_dark_gray">Dark Gray</string>
-    <string name="color_black">Black</string>
-    <string name="color_white">White</string>
-    <string name="color_blue">Blue</string>
-    <string name="color_green">Green</string>
-    <string name="color_orange">Orange</string>
 
     <!-- Option labels: font & weight -->
     <string name="font_system">System Default</string>

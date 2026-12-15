@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,9 +68,14 @@ fun SettingsPage(
         initialFirstVisibleItemScrollOffset = savedMiuixOffset
     )
     // 离开（重组到 Material 分支）前把最后位置写回保存状态，回来时据此重建 LazyListState。
-    LaunchedEffect(miuixListState.firstVisibleItemIndex, miuixListState.firstVisibleItemScrollOffset) {
-        savedMiuixIndex = miuixListState.firstVisibleItemIndex
-        savedMiuixOffset = miuixListState.firstVisibleItemScrollOffset
+    // 用 snapshotFlow 观察，避免在组合中直读 @FrequentlyChangingValue（lint FrequentlyChangingValue）。
+    LaunchedEffect(miuixListState) {
+        snapshotFlow { miuixListState.firstVisibleItemIndex to miuixListState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .collect { (index, offset) ->
+                savedMiuixIndex = index
+                savedMiuixOffset = offset
+            }
     }
     val ctx = LocalContext.current
     val scheme = appColors()

@@ -52,7 +52,7 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2100
+        versionCode = 210
         versionName = "2.1"
     }
 

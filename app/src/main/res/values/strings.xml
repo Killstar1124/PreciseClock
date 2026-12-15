@@ -5,7 +5,6 @@
     <string name="channel_desc">保持悬浮时钟运行</string>
     <string name="channel_island_name">超级岛时钟</string>
     <string name="channel_island_desc">通过通知在超级岛显示时间</string>
-    <string name="overlay_notify_title">悬浮时钟运行中</string>
     <string name="overlay_notify_title_window">悬浮窗时钟运行中（点此回到应用）</string>
     <string name="overlay_notify_text">点击回到应用</string>
     <string name="overlay_action_close">关闭悬浮窗</string>
@@ -162,7 +161,6 @@
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>
     <string name="about_version">V%1$s</string>
-    <string name="about_current_version">V%1$s</string>
     <string name="about_update_available">有新版本 %1$s</string>
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
@@ -231,8 +229,6 @@
     <string name="settings_wallpaper_color_summary">用壁纸颜色生成界面配色（原 Mount 主题）</string>
     <string name="settings_wallpaper_style_title">壁纸样式</string>
     <string name="settings_wallpaper_style_summary">只改应用内页面背景，不影响悬浮窗</string>
-    <string name="settings_theme_title">主题</string>
-    <string name="settings_theme_summary">浅色 / 深色 / 跟随系统</string>
     <string name="settings_ui_style_title">界面风格</string>
     <string name="settings_ui_style_summary">选择应用的界面风格</string>
     <string name="settings_ui_style_miuix">Miuix</string>
@@ -257,10 +253,6 @@
     <string name="settings_palette_expressive">表现</string>
     <string name="settings_palette_neutral">中性</string>
     <string name="settings_palette_monochrome">单色</string>
-    <string name="settings_mount_title">Mount 主题</string>
-    <string name="settings_mount_summary">用壁纸里的颜色生成界面配色</string>
-    <string name="settings_wallpaper_title">页面背景样式</string>
-    <string name="settings_wallpaper_summary">只改应用里的页面底色，不影响悬浮窗</string>
     <string name="settings_scale_title">界面缩放</string>
     <string name="settings_scale_summary">觉得太大可以调小，1 格 5%</string>
     <string name="settings_floating_bar_title">悬浮底栏</string>
@@ -291,13 +283,6 @@
     <string name="time_sync_failed">同步失败：%1$s</string>
     <string name="home_auto_sync_on">已开启 · 每 %1$d 秒自动校准</string>
     <string name="home_auto_sync_off">已关闭 · 不会联网校时</string>
-    <string name="time_quality_label">校时质量：%1$s</string>
-    <string name="time_quality_stable">稳定</string>
-    <string name="time_quality_fair">一般</string>
-    <string name="time_quality_unstable">波动</string>
-    <string name="time_quality_few">样本少</string>
-    <string name="time_quality_unknown">未知</string>
-    <string name="time_fallback_badge">备用源</string>
     <string name="sync_fail_ntp">NTP 服务器无响应</string>
     <string name="sync_fail_cleartext">该地址是 http 明文连接，系统已禁止。请把它改成 https 地址</string>
     <string name="sync_fail_parse">响应内容无法解析时间</string>
@@ -390,8 +375,6 @@
     <string name="window_lock_off">未锁定，可自由拖动</string>
     <string name="window_remember_title">记住位置</string>
     <string name="window_remember_summary">下次显示时回到上次的位置</string>
-    <string name="window_reset_title">重置位置</string>
-    <string name="window_reset_summary">回到屏幕左上方的默认点</string>
 
     <!-- 外观与样式页 -->
     <string name="appearance_style_title">悬浮窗样式</string>
@@ -553,12 +536,6 @@
     <string name="overlay_style_dot">点阵数字</string>
 
     <!-- 选项预设名：颜色 -->
-    <string name="color_dark_gray">深灰</string>
-    <string name="color_black">纯黑</string>
-    <string name="color_white">白色</string>
-    <string name="color_blue">蓝色</string>
-    <string name="color_green">绿色</string>
-    <string name="color_orange">橙色</string>
 
     <!-- 选项预设名：字体与字重 -->
     <string name="font_system">系统默认</string>

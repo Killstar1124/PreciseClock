@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -151,7 +152,9 @@ private fun LogSummary(ctx: android.content.Context) {
     val version = BuildConfig.VERSION_NAME
     val device = Build.MODEL
     val crashCount = runCatching { CrashReporter.crashCount(ctx) }.getOrDefault(0)
-    val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+    // 用可观察的 locale 读取，避免 lint NonObservableLocale（语言切换时摘要时间格式也跟着更新）。
+    val locale = LocalConfiguration.current.locales[0]
+    val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", locale).format(Date())
 
     Column(Modifier.padding(horizontal = 4.dp)) {
         Text(
