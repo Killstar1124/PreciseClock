@@ -3,7 +3,6 @@ package com.preciseclock.lh.ui
 // 轻量 MD3 组件代理：只覆盖页面里最显眼、参数最简单的几类。
 // Miuix 风格透传原组件；Material 风格用 Material 3 渲染。页面只改 import。
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -30,8 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,11 +106,15 @@ fun MSwitchPreference(
         // 与设置页完全同一套 SegmentedSwitchItem：行尾是带对勾/叉号的 ExpressiveSwitch，
         // 不再是 SelectableListItem 渲染出来的 Checkbox。
         com.preciseclock.lh.ui.material.SegmentedSwitchItem(
+            modifier = modifier,
             title = title,
             summary = summary,
             checked = checked,
             enabled = enabled,
             leading = startAction,
+            // 调用方给的是 RowScope lambda，SegmentedSwitchItem 收的是无参 lambda，
+            // 包一层 Row 把 RowScope 提供出来。
+            endActions = endActions?.let { ends -> { Row { ends() } } },
             onCheckedChange = onCheckedChange,
         )
     } else {
@@ -189,14 +191,14 @@ fun MDropdownPreference(
         val safeIndex = if (items.isNotEmpty()) selectedIndex.coerceIn(0, items.lastIndex) else -1
         com.preciseclock.lh.ui.material.AnchoredDropdown(
             items = items,
-            selectedIndex = selectedIndex,
+            selectedIndex = safeIndex,
             onSelect = onSelectedIndexChange,
-            enabled = enabled,
+            enabled = enabled && items.isNotEmpty(),
             trigger = { open ->
                 SegmentedListItem(
                     onClick = open,
                     modifier = modifier,
-                    enabled = enabled,
+                    enabled = enabled && items.isNotEmpty(),
                     headlineContent = {
                         Text(
                             text = title,
@@ -204,37 +206,29 @@ fun MDropdownPreference(
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         )
                     },
-                    supportingContent = {
-                        Column(modifier = Modifier.animateContentSize()) {
-                            if (summary != null) {
-                                Text(
-                                    text = summary,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (safeIndex >= 0) {
-                                Text(
-                                    text = items[safeIndex],
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
+                    supportingContent = summary?.let {
+                        {
+                            Text(
+                                text = it,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     },
                     leadingContent = startAction,
+                    // 与 SegmentedDropdownItem 统一：选中值显示在行尾 trailing，
+                    // summary 仍作摘要，不再另起一行。
+                    trailingContent = {
+                        Text(
+                            text = if (safeIndex >= 0) items[safeIndex] else "",
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            modifier = Modifier.fillMaxWidth(0.3f),
+                            color = if (enabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                 )
             },
-        ) { index, label, selected, onClick ->
-            SelectableDropdownMenuItem(
-                text = { Text(label) },
-                selected = selected,
-                onClick = onClick,
-                shapes = MenuDefaults.itemShape(index = index, count = items.size),
-                selectedLeadingIcon = {
-                    Icon(Icons.Filled.Check, contentDescription = null)
-                },
-            )
-        }
+        )
     } else {
         top.yukonga.miuix.kmp.preference.OverlayDropdownPreference(
             items = items, selectedIndex = selectedIndex, title = title,
@@ -261,28 +255,40 @@ fun MSliderPreference(
     enabled: Boolean = true,
 ) {
     if (isMd3) {
-        var visualValue by remember(value) { mutableStateOf(value) }
+        val sliderState = remember(valueRange, steps) {
+            SliderState(
+                value.coerceIn(valueRange.start, valueRange.endInclusive),
+                steps,
+                valueRange,
+            )
+        }
         var pendingValue by remember { mutableStateOf<Float?>(null) }
         val latestOnValueChange by rememberUpdatedState(onValueChange)
         val latestPending by rememberUpdatedState(pendingValue)
-        LaunchedEffect(pendingValue) {
-            val pending = pendingValue ?: return@LaunchedEffect
-            delay(120)
-            // 只有这一次延时对应的值还没被写回、且仍是最新值时才写，避免重复写回。
-            if (latestPending == pending) {
-                latestOnValueChange(pending)
-                pendingValue = null
+        LaunchedEffect(value, valueRange, steps) {
+            // 接收外部重置/恢复设置；用户拖动期间以本地滑块值为准。
+            if (pendingValue == null) {
+                sliderState.value = value.coerceIn(valueRange.start, valueRange.endInclusive)
             }
         }
-        // 拖动后 120ms 内切页会取消上面的 LaunchedEffect，最后那次值就会丢。
-        // 离开组合时把仍未落盘的 pending 补写一次。
+        // 手指抬起时立即提交最终值；离开组合时补写未完成的手势值。
         DisposableEffect(Unit) {
             onDispose {
                 latestPending?.let { latestOnValueChange(it) }
             }
         }
-        // 与 ListItem 行同一套内缩与字重，滑块行不会比上下行更窄或更粗
-        Column(modifier.cardRow().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        // 与上下相邻的 SegmentedListItem 同一套底色与分段圆角：
+        // 之前这里只有 clip 没有 background，滑块行透出页面底色（surfaceContainer），
+        // 比上下行的 surfaceBright 深/浅一截，看起来「滑轨那一栏背景不对」。
+        val rowShapes = com.preciseclock.lh.ui.material.LocalListItemShapes.current
+            ?: androidx.compose.material3.ListItemDefaults.segmentedShapes(0, 1)
+        androidx.compose.material3.Surface(
+            modifier = modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceBright,
+            shape = rowShapes.shape,
+        ) {
+        val contentAlpha = if (enabled) 1f else 0.5f
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (startAction != null) Box { startAction() }
                 Column(Modifier.weight(1f).padding(start = if (startAction != null) 16.dp else 0.dp)) {
@@ -290,19 +296,31 @@ fun MSliderPreference(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        modifier = Modifier.alpha(contentAlpha),
                     )
-                    if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (summary != null) Text(
+                        summary, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alpha(contentAlpha),
+                    )
                 }
-                if (valueText != null) Text(valueText, style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                if (valueText != null) Text(
+                    valueText, style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.alpha(contentAlpha),
+                )
             }
             androidx.compose.material3.Slider(
-                value = visualValue,
-                onValueChange = { visualValue = it; pendingValue = it },
-                valueRange = valueRange, steps = steps, enabled = enabled,
-                modifier = Modifier.fillMaxWidth()
+                state = sliderState,
+                onValueChange = { pendingValue = it },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+                onValueChangeFinished = {
+                    pendingValue?.let(latestOnValueChange)
+                    pendingValue = null
+                },
             )
+        }
         }
     } else {
         top.yukonga.miuix.kmp.preference.SliderPreference(
@@ -330,7 +348,7 @@ fun MBasicComponent(
         // 行自带 surfaceBright 底色 + 分段 shape，放在 groupCardRows 里不再透出页面底色
         // （此前 GitHub / 问题反馈两行用透明 Row，整卡里只有它们背景不对）。
         com.preciseclock.lh.ui.material.SegmentedListItem(
-            onClick = onClick ?: {},
+            onClick = onClick,
             modifier = modifier,
             headlineContent = {
                 Text(
@@ -418,14 +436,22 @@ fun MTextField(
         val placeholderComposable: (@Composable () -> Unit)? =
             if (useLabelAsPlaceholder && label != null) ({ Text(label) })
             else if (placeholder != null) ({ Text(placeholder) }) else null
-        androidx.compose.material3.TextField(
-            state = state,
-            modifier = modifier,
-            enabled = enabled,
-            label = labelComposable,
-            placeholder = placeholderComposable,
-            lineLimits = lineLimits,
-        )
+        // 与 MButton / MCardRaw 同一套：把 M3 算好的内容色同步给 Miuix 的
+        // LocalContentColor，输入框里若混用 Miuix 的 Text（读 Miuix 的
+        // LocalContentColor）才不会串色，深浅色 / 强调色切换时保持一致。
+        androidx.compose.runtime.CompositionLocalProvider(
+            top.yukonga.miuix.kmp.theme.LocalContentColor provides
+                androidx.compose.material3.LocalContentColor.current
+        ) {
+            androidx.compose.material3.TextField(
+                state = state,
+                modifier = modifier,
+                enabled = enabled,
+                label = labelComposable,
+                placeholder = placeholderComposable,
+                lineLimits = lineLimits,
+            )
+        }
     } else {
         top.yukonga.miuix.kmp.basic.TextField(
             state = state,

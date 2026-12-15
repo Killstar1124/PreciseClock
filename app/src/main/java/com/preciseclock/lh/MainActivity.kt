@@ -84,6 +84,7 @@ import com.preciseclock.lh.ui.LiquidGlassBottomBar
 import com.preciseclock.lh.ui.AppIcons
 import com.preciseclock.lh.ui.LaunchFab
 import com.preciseclock.lh.ui.toggleOverlayFromApp
+import com.preciseclock.lh.ui.isOverlayEffectivelyRunning
 import com.preciseclock.lh.ui.MainNav
 import com.preciseclock.lh.ui.OnboardingOverlay
 import com.preciseclock.lh.ui.OverlayAppearancePage
@@ -312,6 +313,9 @@ class MainActivity : ComponentActivity() {
         com.preciseclock.lh.overlay.RuntimeState.appVisible = true
         // 直接同步一次，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）
         com.preciseclock.lh.overlay.OverlayService.syncGateNow()
+        // 用户在系统设置里撤销/重新授予悬浮窗权限后返回，Compose 的 remember 不会重算；
+        // 这里把最新权限回写进 Prefs 的 present 状态，浮钮与开关随即重组刷新。
+        Prefs.get(this).overlayPermittedPresent.value = Settings.canDrawOverlays(this)
         OverlayController.apply(this)
         com.preciseclock.lh.overlay.IslandService.refreshGate()
     }
@@ -330,7 +334,11 @@ class MainActivity : ComponentActivity() {
         window.decorView.postDelayed({
             com.preciseclock.lh.overlay.IslandService.refreshGate()
         }, 600L)
-        if (Prefs.get(this).hideFromRecents) finishAndRemoveTask()
+        // 「隐藏最近任务」只在悬浮窗/岛确实在运行时才销毁任务：
+        // 否则用户还没开始用悬浮窗，普通切后台也会被销毁、点回来变冷启动、状态全丢。
+        val p = Prefs.get(this)
+        val overlayActive = p.overlayOn && Settings.canDrawOverlays(this)
+        if (p.hideFromRecents && overlayActive) finishAndRemoveTask()
     }
 }
 
@@ -404,18 +412,36 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     val backStack: NavBackStack = rememberNavBackStack<AppRoute>(AppRoute.Shell)
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
     val open: (AppRoute) -> Unit = { destination ->
-        if (backStack.last() != destination && destination != AppRoute.Shell) backStack.add(destination)
+        if (destination in backStack) {
+            // 已在栈中：退回到该页（移除它之上的页），不再重复压栈。
+            // Shell 在栈底（idx=0）时命中这里，只移除其上所有子页，保留唯一的 Shell 实例，
+            // pager / 页签 / 滚动位置都不会丢；也不会出现 [Shell,A,Shell] 的重复 entry。
+            val idx = backStack.indexOf(destination)
+            while (backStack.size > idx + 1) backStack.removeLastOrNull()
+        } else {
+            backStack.add(destination)
+        }
     }
     // 通知 / 岛要求打开事件页：消费一次就置空，避免反复跳转
     val openEventId by com.preciseclock.lh.data.OpenRequest.eventId.collectAsState()
+    var focusedEventId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openEventId) {
         if (!openEventId.isNullOrBlank()) {
+            focusedEventId = openEventId
             open(AppRoute.Event)
             com.preciseclock.lh.data.OpenRequest.eventId.value = null
         }
     }
 
-    var overlayPermitted by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    // 与 Prefs 里 Activity 可写的权限状态绑定：onStart 回写后自动重组，
+    // 系统设置里撤销权限再返回，浮钮立刻翻成"未运行"。
+    val overlayPermitted by prefs.overlayPermittedPresent
+    // 授权设置页是独立 Activity：它在前台时本页暂停，setContent 不重组。
+    // 回到本页时根据最新权限状态强制重组一次，浮钮/开关才会翻状态。
+    androidx.compose.runtime.LaunchedEffect(overlayPermitted) { /* 订阅即触发重组 */ }
+    // 本轮「点开启但无权限」的请求标记：授权回调据此决定是否真正开悬浮窗，
+    // 避免拒绝授权后开关仍被写成 true（假开启）。
+    var overlayStartPending by remember { mutableStateOf(false) }
     var fontMessage by remember { mutableStateOf<FontResult?>(null) }
     val pickFont = rememberFontPicker(Prefs.get(ctx)) { message ->
         fontMessage = message
@@ -424,8 +450,18 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     val overlayLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        overlayPermitted = Settings.canDrawOverlays(ctx)
-        if (overlayPermitted && prefs.overlayOn) OverlayController.show(ctx)
+        prefs.overlayPermittedPresent.value = Settings.canDrawOverlays(ctx)
+        if (overlayStartPending) {
+            overlayStartPending = false
+            if (overlayPermitted) {
+                com.preciseclock.lh.ui.openOverlayNow(ctx, prefs)
+            } else {
+                // 拒绝授权：确保开关不被假开启。
+                prefs.overlayOn = false
+            }
+        } else if (overlayPermitted && prefs.overlayOn) {
+            OverlayController.show(ctx)
+        }
     }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -460,6 +496,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     }
 
     val requestOverlay: () -> Unit = {
+        overlayStartPending = true
         try {
             overlayLauncher.launch(
                 Intent(
@@ -494,7 +531,13 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     ) {
         entry<AppRoute> { route ->
             val page: @Composable (AppRoute, androidx.compose.ui.unit.Dp) -> Unit = { entryRoute, bottomSpace ->
-                ClockPageFrame(prefs, stringResource(entryRoute.titleRes), bottomSpace, if (entryRoute in rootRoutes) null else pop) {
+                ClockPageFrame(
+                    prefs = prefs,
+                    title = stringResource(entryRoute.titleRes),
+                    bottomSpace = bottomSpace,
+                    onBack = if (entryRoute in rootRoutes) null else pop,
+                    onHome = if (entryRoute in rootRoutes) null else { { open(AppRoute.Shell) } },
+                ) {
                     pagePadding, entryScrollBehavior, glassBackdrop ->
                             when (entryRoute) {
                                 AppRoute.Shell -> error("Shell is rendered by the pager")
@@ -545,6 +588,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     scrollBehavior = entryScrollBehavior
                                 )
                                 AppRoute.Event -> EventPage(
+                                    focusEventId = focusedEventId,
+                                    onFocusConsumed = { focusedEventId = null },
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -567,7 +612,9 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                 AppRoute.Fab -> FabPage(
                                     prefs = prefs,
                                     contentPadding = pagePadding,
-                                    scrollBehavior = entryScrollBehavior
+                                    scrollBehavior = entryScrollBehavior,
+                                    overlayPermitted = overlayPermitted,
+                                    onRequestOverlay = requestOverlay
                                 )
                                 AppRoute.Island -> IslandPage(
                                     prefs = prefs,
@@ -601,6 +648,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     onOpenCredits = { open(AppRoute.Credits) },
                                     onNewRelease = { knownRelease = it; dialogRelease = it },
                                     pendingRelease = knownRelease,
+                                    onAutoCheckChange = { prefs.autoCheckUpdate = it },
+                                    autoCheckUpdate = prefs.autoCheckUpdate,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -647,8 +696,11 @@ private fun ClockShell(
     val activityCtx = LocalContext.current
     // 订阅 prefs 变更：浮钮要在「已开 / 已关」之间实时换状态，不能等下次重组
     val prefsRev by prefs.revision.collectAsState()
+    // 浮钮"运行中"必须与真实显示状态一致：✕ 关窗只置 overlayWindow=false、
+    // 岛的 ACTION_STOP 只置 islandOn=false，总开关 overlayOn 仍是 true。
+    // 共用 OverlayToggle 的判定，避免两处状态再跑偏。
     val overlayRunning = remember(prefsRev, overlayPermitted) {
-        prefs.overlayOn && overlayPermitted
+        isOverlayEffectivelyRunning(prefs, overlayPermitted)
     }
     val pager = rememberPagerState(pageCount = { rootRoutes.size })
     val selection = rememberShellSelection(pager)
@@ -783,6 +835,7 @@ private fun ClockPageFrame(
     title: String,
     bottomSpace: androidx.compose.ui.unit.Dp,
     onBack: (() -> Unit)?,
+    onHome: (() -> Unit)? = null,
     content: @Composable (PaddingValues, top.yukonga.miuix.kmp.basic.ScrollBehavior, top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit
 ) {
     val scheme = MiuixTheme.colorScheme
@@ -825,6 +878,16 @@ private fun ClockPageFrame(
             }
         }
     }
+    // 子页顶栏右侧的「回首页」：深层链不用逐层返回，一键回到四个平级页。
+    val homeAction: @Composable () -> Unit = {
+        if (onHome != null) {
+            if (glassBackdrop != null) GlassIconButton(onClick = onHome) {
+                Icon(imageVector = AppIcons.layout, contentDescription = stringResource(R.string.nav_home))
+            } else IconButton(onClick = onHome) {
+                Icon(imageVector = AppIcons.layout, contentDescription = stringResource(R.string.nav_home))
+            }
+        }
+    }
     if (materialStyle) {
         // ── Material（Mount）：纯 AndroidX M3 Scaffold，与 KSU 完全同一套壳层 ──
         // 不再经过 Miuix Scaffold / layerBackdrop / backgroundBrush。
@@ -842,7 +905,7 @@ private fun ClockPageFrame(
                     title = title,
                     onBack = onBack,
                     scrollBehavior = materialScrollBehavior,
-                    actions = { topBarActions.content?.invoke(this) }
+                    actions = { homeAction(); topBarActions.content?.invoke(this) }
                 )
             },
         ) { inner ->
@@ -875,16 +938,16 @@ private fun ClockPageFrame(
                         backdrop = glassBackdrop,
                         scrollBehavior = behavior,
                         navigationIcon = backIcon,
-                        actions = { topBarActions.content?.invoke(this) }
+                        actions = { homeAction(); topBarActions.content?.invoke(this) }
                     )
                 } else {
                     TopAppBar(
                         title = title,
                         largeTitle = title,
                         expandable = !wide,
-                        scrollBehavior = behavior,
-                        navigationIcon = backIcon,
-                        actions = { topBarActions.content?.invoke(this) }
+                    scrollBehavior = behavior,
+                    navigationIcon = backIcon,
+                    actions = { homeAction(); topBarActions.content?.invoke(this) }
                     )
                 }
             }

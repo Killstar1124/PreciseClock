@@ -5,13 +5,17 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -79,7 +83,11 @@ fun SyncPage(
                     else stringResource(R.string.sync_seconds, it)
                 },
                 selectedIndex = syncOptions.indexOf(prefs.autoIntervalSec).coerceAtLeast(0),
-                onSelectedIndexChange = { prefs.autoIntervalSec = syncOptions[it] }
+                onSelectedIndexChange = {
+                    val seconds = syncOptions[it]
+                    prefs.autoIntervalSec = seconds
+                    if (seconds > 0) prefs.autoIntervalLastSec = seconds
+                }
             )
             },
             {
@@ -124,6 +132,9 @@ fun BackupPage(
     var showImportDialog by remember { mutableStateOf(false) }
     // 重置现在会连事件、校准与自定义源一起清（不可恢复），先弹一次确认
     var showResetDialog by remember { mutableStateOf(false) }
+    // 导入覆盖确认：两种来源共用，先把将覆盖的摘要解析出来给用户看，再决定是否写盘（痛点 24）。
+    var pendingImportMap by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
+    var pendingImportSource by remember { mutableStateOf("") } // "file" / "clipboard"
     // 弹窗常驻，剪贴板只在打开那一刻读一次，避免每次重组都读剪贴板。
     var importInitial by remember { mutableStateOf("") }
 
@@ -137,14 +148,16 @@ fun BackupPage(
                 ?.bufferedReader()?.use { it.readText() }
                 ?: return@rememberLauncherForActivityResult
             val obj = JSONObject(text)
+            if (obj.length() == 0) return@rememberLauncherForActivityResult
             val map = HashMap<String, Any?>()
             val keys = obj.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
                 map[k] = obj.opt(k)
             }
-            prefs.import(map)
-            toast(ctx, res.getString(R.string.backup_imported_file))
+            // 不直接覆盖：先弹确认，预览将覆盖的字段。
+            pendingImportMap = map
+            pendingImportSource = "file"
         }.onFailure { toast(ctx, res.getString(R.string.backup_parse_failed)) }
     }
 
@@ -272,7 +285,7 @@ fun BackupPage(
         errorText = res.getString(R.string.backup_parse_failed),
         onDismiss = { showImportDialog = false },
         onConfirm = { text ->
-            val ok = runCatching {
+            runCatching {
                 val obj = JSONObject(text)
                 // 空对象当坏备份处理：以前这种「合法 JSON、但没有一个字段」会静默成功
                 if (obj.length() == 0) return@runCatching false
@@ -282,14 +295,92 @@ fun BackupPage(
                     val k = keys.next()
                     map[k] = obj.opt(k)
                 }
-                prefs.import(map)
-                true
+                // 不直接覆盖：先弹确认，预览将覆盖的字段。
+                pendingImportMap = map
+                pendingImportSource = "clipboard"
+                true // 已转入确认弹窗，关闭输入弹窗
             }.getOrDefault(false)
-            // 成功也给一声回执，否则弹窗一关用户不知道到底导入了没有
-            if (ok) toast(ctx, res.getString(R.string.backup_imported_file))
-            ok
         }
     )
+
+    // 导入覆盖确认弹窗：文件导入与剪贴板导入共用，预览将覆盖的内容后再写盘（参考恢复默认的确认）。
+    AppDialog(
+        show = pendingImportMap.isNotEmpty(),
+        title = stringResource(R.string.backup_import_confirm_title),
+        onDismissRequest = { pendingImportMap = emptyMap() }
+    ) {
+        val preview = importPreview(pendingImportMap)
+        Column(Modifier.padding(24.dp)) {
+            Text(
+                text = stringResource(R.string.backup_import_confirm_message),
+                style = styles.body2,
+                color = scheme.onSurface
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.backup_import_preview_label),
+                style = styles.body2,
+                color = scheme.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    text = preview.ifBlank { stringResource(R.string.backup_import_preview_none) },
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantActions
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { pendingImportMap = emptyMap() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                Button(
+                    onClick = {
+                        val map = pendingImportMap
+                        pendingImportMap = emptyMap()
+                        if (map.isNotEmpty()) {
+                            prefs.import(map)
+                            toast(ctx, res.getString(R.string.backup_imported_file))
+                            // 语言被导入改动时重建，避免 Activity 的 base context 仍是旧语言
+                            if (map["app_lang"] != null) (ctx as? android.app.Activity)?.recreate()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.backup_import_confirm_action))
+                }
+            }
+        }
+    }
+}
+
+/** 备份键 -> 中文可读名，用于导入前预览。只展示认识且非事件/二进制的键。 */
+private val IMPORT_LABELS = mapOf(
+    "theme_mode" to "外观模式", "ui_style" to "界面风格", "app_lang" to "语言",
+    "monet" to "壁纸取色", "ui_scale" to "界面缩放", "wallpaper" to "壁纸样式",
+    "floating_bar" to "悬浮底栏", "glass_bar" to "液态玻璃", "blur_enabled" to "模糊效果",
+    "source_id" to "时间源", "auto_interval" to "自动同步间隔", "compensate" to "延迟补偿",
+    "custom_offset" to "自定义偏移", "overlay_window" to "悬浮窗", "island_on" to "超级岛",
+    "auto_check_update" to "自动检查更新", "event_remind" to "到点提醒",
+    "time_format" to "时间格式", "font_size" to "字号", "clock_font" to "时钟字体"
+)
+
+/** 把待导入的键值拼成可读预览，值做了截断，避免一段 base64 把弹窗撑爆。 */
+private fun importPreview(map: Map<String, Any?>): String = buildString {
+    val recognized = IMPORT_LABELS.filterKeys { map.containsKey(it) }
+    recognized.forEach { (key, label) ->
+        val raw = map[key]?.toString().orEmpty()
+        val value = if (raw.length > 48) raw.take(48) + "…" else raw
+        appendLine("$label：$value")
+    }
+    val count = map.keys.count { it !in IMPORT_LABELS && it != "events" && !it.endsWith("_b64") && it != "source_state" && it != "calib" }
+    if (count > 0) appendLine("其他设置 $count 项")
+    if (map.containsKey("events")) appendLine("事件列表")
 }
 
 /** 读取剪贴板首段文本，用于给导入弹窗预填。 */

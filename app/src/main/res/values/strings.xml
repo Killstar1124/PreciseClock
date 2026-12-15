@@ -6,6 +6,7 @@
     <string name="channel_island_name">超级岛时钟</string>
     <string name="channel_island_desc">通过通知在超级岛显示时间</string>
     <string name="overlay_notify_title">悬浮时钟运行中</string>
+    <string name="overlay_notify_title_window">悬浮窗时钟运行中（点此回到应用）</string>
     <string name="overlay_notify_text">点击回到应用</string>
     <string name="overlay_action_close">关闭悬浮窗</string>
 
@@ -14,6 +15,7 @@
     <string name="nav_display">显示</string>
     <string name="nav_settings">设置</string>
     <string name="nav_about">关于</string>
+    <string name="nav_home">回到首页</string>
     <string name="route_overlay_window">悬浮窗</string>
     <string name="route_island">超级岛</string>
     <string name="route_appearance">外观与样式</string>
@@ -147,6 +149,15 @@
     <string name="about_log_save_failed">日志保存失败，请换个位置再试</string>
     <string name="about_log_share_noapp">没有可用于发送日志的应用</string>
     <string name="about_log_empty">暂无日志记录</string>
+    <!-- 日志中文友好摘要（痛点 27） -->
+    <string name="about_log_summary_title">报告摘要</string>
+    <string name="about_log_summary_version">应用版本：%1$s</string>
+    <string name="about_log_summary_device">设备机型：%1$s</string>
+    <string name="about_log_summary_crashes">崩溃次数：%1$d 次</string>
+    <string name="about_log_summary_time">生成时间：%1$s</string>
+    <string name="about_log_details_expand">查看详细信息</string>
+    <string name="about_log_details_collapse">收起详细信息</string>
+    <string name="about_log_details_hint">下面是给开发者排查用的技术字段，普通用户无需阅读</string>
     <string name="about_footer">时间来源为各平台公开接口，仅用于校准本机时钟。</string>
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>
@@ -156,6 +167,7 @@
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
     <string name="about_latest">已是最新版本（%1$s）</string>
+    <string name="about_tap_to_check">已是最新 · 点击检查更新</string>
     <string name="about_check_error">检查更新出错：%1$s</string>
     <string name="settings_auto_update_title">启动时自动检查更新</string>
     <string name="settings_auto_update_summary">启动时检查一次新版本</string>
@@ -212,6 +224,13 @@
     <string name="group_dependencies">依赖 · 按组织合并（%1$d 个模块）</string>
 
     <!-- 设置页 -->
+    <!-- 四个容易混淆的「主题」概念：用明确标题区分（痛点 23）。旧键保留兼容备份/老代码。 -->
+    <string name="settings_appearance_mode_title">外观模式</string>
+    <string name="settings_appearance_mode_summary">浅色 / 深色 / 跟随系统外观</string>
+    <string name="settings_wallpaper_color_title">壁纸取色</string>
+    <string name="settings_wallpaper_color_summary">用壁纸颜色生成界面配色（原 Mount 主题）</string>
+    <string name="settings_wallpaper_style_title">壁纸样式</string>
+    <string name="settings_wallpaper_style_summary">只改应用内页面背景，不影响悬浮窗</string>
     <string name="settings_theme_title">主题</string>
     <string name="settings_theme_summary">浅色 / 深色 / 跟随系统</string>
     <string name="settings_ui_style_title">界面风格</string>
@@ -270,6 +289,15 @@
     <string name="time_syncing_simple">同步中…</string>
     <string name="time_synced">已同步 · %1$dms</string>
     <string name="time_sync_failed">同步失败：%1$s</string>
+    <string name="home_auto_sync_on">已开启 · 每 %1$d 秒自动校准</string>
+    <string name="home_auto_sync_off">已关闭 · 不会联网校时</string>
+    <string name="time_quality_label">校时质量：%1$s</string>
+    <string name="time_quality_stable">稳定</string>
+    <string name="time_quality_fair">一般</string>
+    <string name="time_quality_unstable">波动</string>
+    <string name="time_quality_few">样本少</string>
+    <string name="time_quality_unknown">未知</string>
+    <string name="time_fallback_badge">备用源</string>
     <string name="sync_fail_ntp">NTP 服务器无响应</string>
     <string name="sync_fail_cleartext">该地址是 http 明文连接，系统已禁止。请把它改成 https 地址</string>
     <string name="sync_fail_parse">响应内容无法解析时间</string>
@@ -281,7 +309,8 @@
     <string name="home_launch_title">开启悬浮窗</string>
     <string name="home_launch_running">悬浮窗运行中 · 点击退出</string>
     <string name="home_launch_closed">已关闭悬浮窗，可再点按钮重新开启</string>
-    <string name="home_launch_hint">打开后自动退出本应用</string>
+    <string name="home_launch_opened">悬浮窗已开启，可回桌面查看</string>
+    <string name="home_launch_hint">开启后悬浮窗显示在本应用之上</string>
     <string name="home_launch_perm">需要先授予悬浮窗权限</string>
 
     <!-- 显示总览页 -->
@@ -423,7 +452,7 @@
     <string name="backup_export_title">导出配置</string>
     <string name="backup_export_summary">把当前配置复制到剪贴板</string>
     <string name="backup_copied">配置已复制到剪贴板</string>
-    <string name="backup_share_title">导出为文件</string>
+    <string name="backup_share_title">保存到文件</string>
     <string name="backup_share_summary">选择保存位置，导出 .json 配置文件</string>
     <string name="backup_exported_file">配置文件已保存</string>
     <string name="backup_export_failed">导出文件失败</string>
@@ -438,6 +467,12 @@
     <string name="backup_reset_done">已恢复默认设置，事件与自定义源一并清除</string>
     <string name="backup_dialog_label">粘贴配置文本</string>
     <string name="backup_dialog_summary">粘贴此前导出的配置文本，导入会覆盖同名选项；老备份（没有 schema 字段）也能导入，缺的字段保持现状。</string>
+    <!-- 导入覆盖确认（痛点 24） -->
+    <string name="backup_import_confirm_title">确认导入并覆盖？</string>
+    <string name="backup_import_confirm_message">导入会覆盖以下同名设置，未包含的字段保持现状。覆盖后无法撤销，确认继续？</string>
+    <string name="backup_import_preview_label">将覆盖的内容预览：</string>
+    <string name="backup_import_preview_none">（无可识别的设置项）</string>
+    <string name="backup_import_confirm_action">确认覆盖导入</string>
 
     <!-- 时间源管理页 -->
     <string name="sources_all">全部时间源</string>
@@ -478,6 +513,10 @@
     <string name="custom_name_label">名称</string>
     <string name="custom_url_label">接口地址 https://…</string>
     <string name="custom_regex_label">正则（可留空）</string>
+    <string name="custom_regex_invalid">正则格式有误，请检查后重试（不会保存）</string>
+    <string name="custom_regex_preview">解析预览：%1$s</string>
+    <string name="custom_delete_title">删除这个时间源？</string>
+    <string name="custom_delete_message">自定义源「%1$s」将被删除，且无法恢复。</string>
 
     <!-- 引用页 -->
     <string name="credits_intro">PreciseClock 开发过程中参考或引用了以下项目的部分或全部内容，感谢这些项目提供的支持。</string>

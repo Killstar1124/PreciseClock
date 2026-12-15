@@ -50,6 +50,7 @@ import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.data.QuotesData
 import com.preciseclock.lh.data.PoetryRepo
 import java.time.LocalDate
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.ReminderAlarms
 import com.preciseclock.lh.time.Sources
@@ -267,10 +268,16 @@ fun TimePage(
                                     )
                                 }
                             } else {
+                                // 只认「当前源」的错误；换源后旧源的失败不应挂在新源名下（痛点 15）。
+                                // 定义在 Row 之外，状态点与下方红字共用同一份判断。
+                                val visibleError = Clock.lastError.takeIf {
+                                    it.isNotBlank() && (Clock.lastErrorSourceId == null ||
+                                        Clock.lastErrorSourceId == Clock.currentId)
+                                }.orEmpty()
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
                                     val statusColor = when {
-                                        Clock.lastError.isNotBlank() -> Color(0xFFE53935)
+                                        visibleError.isNotBlank() -> Color(0xFFE53935)
                                         Clock.calibrationIsStale(nowState) -> Color(0xFFFF9F0A)
                                         Clock.lastSyncAt > 0L -> Color(0xFF34C759)
                                         else -> if (isMaterial) MaterialTheme.colorScheme.outline else scheme.outline
@@ -308,12 +315,12 @@ fun TimePage(
                                         else scheme.outline
                                     )
                                 }
-                                if (Clock.lastError.isNotBlank()) {
+                                if (visibleError.isNotBlank()) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         text = stringResource(
                                             R.string.time_sync_failed,
-                                            Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
+                                            Clock.lastFailure?.let { stringResource(it.labelRes) } ?: visibleError
                                         ),
                                         style = if (isMaterial) MaterialTheme.typography.bodySmall
                                         else styles.footnote2,
@@ -371,6 +378,7 @@ fun TimePage(
             },
         )
 
+        // 自动同步不在首页展示：时间页这行是手动「立即同步」；开关入口已上移到「时间源」页顶部。
         groupTitle(tActions)
         // 操作行做成一张分段卡：无浮钮时「时间源 / 启动悬浮窗 / 立即同步」三行各占一段，
         // 段间 2dp 细缝就是两道分隔线；有浮钮时少一行，只剩一道缝。

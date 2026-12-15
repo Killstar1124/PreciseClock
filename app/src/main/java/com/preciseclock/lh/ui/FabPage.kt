@@ -2,6 +2,7 @@ package com.preciseclock.lh.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
@@ -30,8 +31,11 @@ private const val FAB_ICON_SCALE_MAX = 70
 fun FabPage(
     prefs: Prefs,
     contentPadding: PaddingValues,
-    scrollBehavior: ScrollBehavior
+    scrollBehavior: ScrollBehavior,
+    overlayPermitted: Boolean,
+    onRequestOverlay: () -> Unit
 ) {
+    val ctx = LocalContext.current
     // 页面标题已经是「启动浮钮」，分组标题不再重复它，改用与内容对应的「按钮外观」「位置」
     val tAppearance = stringResource(R.string.group_fab_appearance)
     val tPosition = stringResource(R.string.group_fab_pos)
@@ -45,7 +49,17 @@ fun FabPage(
                 prefs = prefs,
                 backdrop = null,
                 blurEnabled = false,
-                onClick = {},
+                // 预览按钮也真能开关悬浮窗，避免「点了没反应」的死控件。
+                onClick = {
+                    // 与首页浮钮、操作组那一行共用同一份开关逻辑：
+                    // 有权限开/关，没权限引导授权，授权回来再决定是否开启。
+                    toggleOverlayFromApp(
+                        ctx = ctx,
+                        prefs = prefs,
+                        overlayPermitted = overlayPermitted,
+                        onRequestOverlay = onRequestOverlay,
+                    )
+                },
             )
         }
         groupTitle(tAppearance)

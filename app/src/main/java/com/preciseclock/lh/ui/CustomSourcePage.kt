@@ -1,5 +1,6 @@
 package com.preciseclock.lh.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
+import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.Sources
 import com.preciseclock.lh.time.TimeEndpoint
 import com.preciseclock.lh.ui.MButton as Button
@@ -62,6 +64,9 @@ fun CustomSourcePage(
 
     var names by remember { mutableStateOf(Sources.custom.map { it.label }) }
     var editing by remember { mutableStateOf<String?>(null) }
+    // 痛点 20：删除是不可撤销操作，单独入口 + 确认弹窗；编辑态第二个按钮统一改为「取消」。
+    // 定义在此处以覆盖列表行与后面的确认弹窗（Kotlin 局部变量必须先声明后使用）。
+    val pendingDelete = remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun reload() {
@@ -98,6 +103,14 @@ fun CustomSourcePage(
                                 style = styles.body2,
                                 color = scheme.primary,
                                 modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.common_delete),
+                                style = styles.body2,
+                                color = scheme.error,
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .clickable { pendingDelete.value = src.id }
                             )
                         },
                         onClick = { editing = src.id }
@@ -154,6 +167,23 @@ fun CustomSourcePage(
 
     val existing = Sources.custom.firstOrNull { it.id == targetId }
 
+    // 痛点 19：正则保存前校验，失败给红字且不落盘；同时给一个「捕获组预览」。
+    val patternText = regexState.text.toString()
+    val compiledRegex = remember(patternText) {
+        if (patternText.isBlank()) null else runCatching { Regex(patternText) }.getOrNull()
+    }
+    val regexInvalid = patternText.isNotBlank() && compiledRegex == null
+    // 预览只匹配一段固定样例，纯本地计算，不发任何网络请求。
+    val regexPreview = remember(patternText) {
+        if (patternText.isBlank()) null else {
+            val regex = runCatching { Regex(patternText) }.getOrNull()
+            val sample = "{\"t\":\"1770000000123\"}"
+            val m = regex?.find(sample)
+            val captured = m?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() } ?: m?.value
+            captured?.let { "1770000000123 / Date → ${it}" }
+        }
+    }
+
     GlassDialog(
         onDismissRequest = { editing = null },
         show = editing != null,
@@ -196,6 +226,21 @@ fun CustomSourcePage(
                             lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (regexInvalid) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.custom_regex_invalid),
+                                style = styles.footnote2,
+                                color = androidx.compose.ui.graphics.Color(0xFFE53935)
+                            )
+                        } else if (regexPreview != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.custom_regex_preview, regexPreview),
+                                style = styles.footnote2,
+                                color = scheme.onSurfaceVariantSummary
+                            )
+                        }
                     }
                 }
 
@@ -205,20 +250,13 @@ fun CustomSourcePage(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     GlassDialogButton(
-                        onClick = {
-                            if (existing != null) {
-                                Sources.saveCustom(
-                                    ctx,
-                                    Sources.custom.filter { it.id != existing.id }
-                                )
-                                reload()
-                            }
-                            editing = null
-                        },
+                        onClick = { editing = null },
                         modifier = Modifier.weight(1f)
-                    ) { Text(if (existing == null) stringResource(R.string.common_cancel) else stringResource(R.string.common_delete)) }
+                    ) { Text(stringResource(R.string.common_cancel)) }
                     GlassDialogButton(
                         onClick = {
+                            // 正则非法时不落盘，先把红字提示给用户（痛点 19）
+                            if (regexInvalid) return@GlassDialogButton
                             val rawUrl = urlState.text.toString().trim()
                             // 空地址先拦下，免得存进去之后同步失败却看不出原因
                             if (rawUrl.isBlank()) {
@@ -275,4 +313,48 @@ fun CustomSourcePage(
             }
         }
     )
+
+    // 删除确认（参考 EventPage.kt）：常驻组合树、由状态驱动进出场；
+    // 即使编辑弹窗还在，确认弹窗作为另一个 dialog 叠在上面。
+    AppDialog(
+        show = pendingDelete.value != null,
+        title = stringResource(R.string.custom_delete_title),
+        onDismissRequest = { pendingDelete.value = null }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(
+                    R.string.custom_delete_message,
+                    Sources.custom.firstOrNull { it.id == pendingDelete.value }?.label.orEmpty()
+                ),
+                style = styles.footnote1,
+                color = scheme.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { pendingDelete.value = null }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                Button(
+                    onClick = {
+                        pendingDelete.value?.let { id ->
+                            Sources.saveCustom(ctx, Sources.custom.filterNot { it.id == id })
+                            // 清掉该源残留校准，避免跟着备份走；若删的是当前源，
+                            // 必须同时 Clock.select 切到系统时间，否则时钟仍指向已删源。
+                            Clock.forget(id)
+                            if (prefs.sourceId == id) {
+                                prefs.sourceId = Sources.SYSTEM.id
+                                Clock.select(Sources.SYSTEM.id)
+                            }
+                            reload()
+                        }
+                        pendingDelete.value = null
+                        editing = null
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.common_delete)) }
+            }
+        }
+    }
 }

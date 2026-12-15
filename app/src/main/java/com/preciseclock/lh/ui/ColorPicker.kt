@@ -348,3 +348,136 @@ private fun PresetChip(color: Color, selected: Boolean, onClick: () -> Unit) {
         if (selected) Text("✓", color = Color.White)
     }
 }
+
+/**
+ * 通用单色 SV 取色弹窗：外观页的背景色 / 文字色 / 毫秒色 / 副行色共用同一套取色交互，
+ * 和光效取色器保持一致的色相条 + 饱和度/明度面板。只负责选一个颜色并回填，不碰光效混色逻辑。
+ *
+ * [initialArgb] 为 0 时额外提供「跟随文字颜色」快捷项（副行色用），点它回传 0。
+ */
+@Composable
+internal fun SimpleColorPickerDialog(
+    show: Boolean,
+    title: String,
+    initialArgb: Int,
+    allowFollow: Boolean = false,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit
+) {
+    var hue by remember { mutableFloatStateOf(200f) }
+    var sat by remember { mutableFloatStateOf(0.75f) }
+    var valLight by remember { mutableFloatStateOf(1f) }
+    var follow by remember(show) { mutableStateOf(false) }
+
+    LaunchedEffect(show) {
+        follow = allowFollow && initialArgb == 0
+        if (initialArgb != 0) {
+            val tmp = FloatArray(3)
+            AndroidColor.colorToHSV(initialArgb, tmp)
+            hue = tmp[0]; sat = tmp[1]; valLight = tmp[2]
+        }
+    }
+
+    val currentArgb = AndroidColor.HSVToColor(255, floatArrayOf(hue, sat, valLight))
+    val indPx = with(LocalDensity.current) { IndicatorDp.toPx() }
+
+    AppDialog(show = show, title = title, onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
+            if (allowFollow) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { follow = true }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(stringResource(R.string.color_follow))
+                    Spacer(Modifier.weight(1f))
+                    if (follow) Text("✓", color = Color(0xFF3B7DF5))
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            Spacer(Modifier.height(if (allowFollow) 0.dp else 4.dp))
+            Text(stringResource(R.string.color_picker_hue))
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Brush.horizontalGradient(Rainbow))
+                    .pointerInput(Unit) {
+                        detectTapGestures { p ->
+                            follow = false
+                            hue = ((p.x - indPx) / (size.width - 2 * indPx)).coerceIn(0f, 1f) * 360f
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, _ ->
+                            follow = false
+                            hue = ((change.position.x - indPx) / (size.width - 2 * indPx)).coerceIn(0f, 1f) * 360f
+                        }
+                    }
+            ) {
+                Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+                    val tx = indPx + hue / 360f * (size.width - 2 * indPx)
+                    val ty = size.height / 2
+                    drawCircle(Color.White, indPx, Offset(tx, ty))
+                    drawCircle(Color.Black, indPx, Offset(tx, ty), style = Stroke(width = 3f))
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .pointerInput(Unit) {
+                        detectTapGestures { p ->
+                            follow = false
+                            sat = ((p.x - indPx) / (size.width - 2 * indPx)).coerceIn(0f, 1f)
+                            valLight = 1f - ((p.y - indPx) / (size.height - 2 * indPx)).coerceIn(0f, 1f)
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, _ ->
+                            follow = false
+                            sat = ((change.position.x - indPx) / (size.width - 2 * indPx)).coerceIn(0f, 1f)
+                            valLight = 1f - ((change.position.y - indPx) / (size.height - 2 * indPx)).coerceIn(0f, 1f)
+                        }
+                    }
+            ) {
+                Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+                    val base = AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f))
+                    drawRect(Color(base))
+                    drawRect(Brush.horizontalGradient(listOf(Color.White, Color.Transparent)))
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                    val sx = indPx + sat * (size.width - 2 * indPx)
+                    val sy = indPx + (1f - valLight) * (size.height - 2 * indPx)
+                    drawCircle(Color.White, indPx, Offset(sx, sy))
+                    drawCircle(Color.Black, indPx, Offset(sx, sy), style = Stroke(width = 3f))
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                Button(
+                    onClick = {
+                        onPick(if (follow) 0 else currentArgb)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.common_save))
+                }
+            }
+        }
+    }
+}

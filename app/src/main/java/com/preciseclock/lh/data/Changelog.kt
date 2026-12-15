@@ -31,6 +31,80 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.1", "2026-12-15", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "子页顶栏加入「回首页」，深层页面一键返回",
+                "New: a Back-to-home action in subpage top bars for one-tap return",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "通知／超级岛跳转事件时自动定位并高亮目标",
+                "New: notifications and the island open and highlight the target event",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首次引导授权返回后自动重测权限；备份导入前二次确认并预览覆盖内容",
+                "New: onboarding rechecks permissions on return, and backup import confirms and previews before overwriting",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "MD3 下拉菜单锚定按压点、靠边翻转、长列表限高滚动；滑块行底色对齐并改为松手提交",
+                "Improved: MD3 menus anchor to taps, flip near edges and scroll when long; slider rows match cards and commit on release",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗 ✕ 与超级岛通知各自独立关闭；首页浮钮启动后停留应用内",
+                "Improved: the overlay ✕ and island notification close independently; the home button no longer backgrounds the app",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "主题选项重命名归类；自动检查更新并入关于页；日志摘要优先、细节折叠",
+                "Improved: clearer theme names, auto-update check merged into About, and a concise log with collapsible details",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "隐私协议语言跟随应用内设置；胶囊样式尊重自定义字体",
+                "Improved: the privacy policy follows the in-app language and the pill style honors custom fonts",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "权限拒绝后开关假开启、撤销后状态不刷新",
+                "Fix: no fake-on toggle after denial, and status refreshes when permission is revoked",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "稍后提醒被后台重排取消；倒计时与闹钟时间基准错位",
+                "Fix: snooze survives rescheduling, and countdown and alarms share one time base",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "切换时间源残留旧错误；系统改时后闹钟判定偏差",
+                "Fix: stale errors no longer linger after source switches, and alarms stay consistent after clock changes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "备份遗漏主题／配色／诗词字段、导入后悬浮窗未拉起；流光速度与默认坐标换算错误",
+                "Fix: backups include theme, colors and poetry, restore starts the overlay, and glow speed / default coordinates convert correctly",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "回首页重复入栈丢页签；事件 tab 被弹回；自定义源删除未切时钟、正则错误静默降级",
+                "Fix: back-to-home keeps its tab, event tabs stay put, and custom-source deletion and regex validation behave correctly",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "MD3 开关叉号隐形、信息行误可点、禁用态与标题字号不齐",
+                "Fix: MD3 switch off-icon visible, info rows not clickable, and consistent disabled / title styling",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "自动同步由首页移至时间源页统一控制",
+                "Changed: auto-sync is controlled from the Time Sources page instead of the home page",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "2.0", "2026-12-15", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

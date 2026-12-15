@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.style.ForegroundColorSpan
@@ -267,7 +266,7 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_HIDE) {
-            closeAll()
+            closeWindowOnly()
             return START_NOT_STICKY
         }
         startForeground(NOTIFY_ID, buildNotification())
@@ -296,12 +295,19 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /**
-     * 整体退出（方案甲）：关掉总开关，悬浮窗与超级岛一起收，和首页总开关关闭行为一致。
-     * 之前悬浮窗上的 ✕ 只停自己、漏停岛，导致岛在后台继续跑。
-     */
-    private fun closeAll() {
+    /** 悬浮窗自身的关闭：只摘掉悬浮窗视图，超级岛不受影响。 */
+    private fun closeWindowOnly() {
+        // 持久化关闭：把「悬浮窗窗口」开关置否，避免下次前后台切换时
+        // OverlayController.apply 见 wantOverlay 仍为 true 又把 ✕ 掉的窗重建回来。
+        // 只动 overlayWindow，不动 master/overlayOn 与 islandOn，岛照常显示。
+        com.preciseclock.lh.data.Prefs.get(applicationContext).overlayWindow = false
         detachViews()
+        stopSelf()
+    }
+
+    /** 总开关关闭：悬浮窗与超级岛一起收，和首页总开关行为一致（只走 Controller）。 */
+    private fun closeAll() {
+        closeWindowOnly()
         OverlayController.hide(this)
     }
 
@@ -401,7 +407,6 @@ class OverlayService : Service() {
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun showOverlay() {
         if (!Settings.canDrawOverlays(this)) {
-            prefs.overlayOn = false
             stopSelf()
             return
         }
@@ -416,7 +421,7 @@ class OverlayService : Service() {
         }
 
         val mainText = TextView(this).apply {
-            typeface = Typeface.MONOSPACE
+            typeface = clockAndroidTypeface(prefs.clockFont, prefs.clockWeight, prefs, this@OverlayService)
             setTextColor(Color.WHITE)
             setShadowLayer(1.5f, 0f, 0f, Color.argb(120, 0, 0, 0))
             includeFontPadding = false
@@ -454,7 +459,8 @@ class OverlayService : Service() {
             setPadding((10 * dp).toInt(), 0, (2 * dp).toInt(), 0)
         }
         close.setOnClickListener {
-            closeAll()
+            // 悬浮窗上的 ✕ 只关悬浮窗，不动超级岛开关与服务。
+            closeWindowOnly()
         }
 
         val inner = LinearLayout(this).apply {
@@ -503,7 +509,6 @@ class OverlayService : Service() {
         try {
             wm.addView(frame, p)
         } catch (e: Exception) {
-            prefs.overlayOn = false
             stopSelf()
             return
         }
@@ -604,8 +609,8 @@ class OverlayService : Service() {
 
         timeText?.apply {
             textSize = prefs.fontSize.toFloat()
-            typeface = if (prefs.overlayStyle == "pill") Typeface.MONOSPACE
-            else clockAndroidTypeface(prefs.clockFont, prefs.clockWeight, prefs, this@OverlayService)
+            // pill 不再强制等宽：跟随用户在外观页选的 clock_font（选「等宽」时仍是等宽）。
+            typeface = clockAndroidTypeface(prefs.clockFont, prefs.clockWeight, prefs, this@OverlayService)
             setTextColor(resolvedText)
         }
         subRowEnabled = style != "dot" && (prefs.showSourceName || prefs.showRtt)
@@ -733,7 +738,8 @@ class OverlayService : Service() {
                 visibility = View.INVISIBLE
                 // 不画底、不描边：看起来就是胶囊里原有的那个 ✕
                 setOnClickListener {
-                    closeAll()
+                    // 穿透样式的独立 ✕ 小窗同样只关悬浮窗，不动超级岛。
+                    closeWindowOnly()
                 }
             }
         }
@@ -1092,7 +1098,7 @@ class OverlayService : Service() {
 
     private fun buildNotification(): Notification =
         Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(ui().getString(R.string.overlay_notify_title))
+            .setContentTitle(ui().getString(R.string.overlay_notify_title_window))
             .setContentText(ui().getString(R.string.overlay_notify_text))
             .setSmallIcon(R.drawable.ic_stat_clock)
             .setOngoing(true)

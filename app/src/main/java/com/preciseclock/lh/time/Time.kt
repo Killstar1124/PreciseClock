@@ -468,6 +468,19 @@ object Clock {
     var lastFailure: SyncFailure? = null
         private set
 
+    /**
+     * 最近一次失败属于哪个源。UI 只在它等于当前源时显示红字：
+     * 换源后旧源的错误不能挂在新源名下（痛点 15）。
+     */
+    @Volatile
+    var lastErrorSourceId: String? = null
+        private set
+
+    /** 最近一次成功是否用到了备用源（NTP 主源无样本时），供 UI 标注。 */
+    @Volatile
+    var usedFallback: Boolean = false
+        private set
+
     /** 当前选中源连续失败次数；用于列表显示健康度提示。 */
     @Volatile
     var currentFailureCount: Int = 0
@@ -557,6 +570,10 @@ object Clock {
         syncRttRangeMs = 0L
         syncSampleCount = 0
         syncQuality = SyncQuality.Unknown
+        usedFallback = false
+        // 痛点 15/17：换源那一刻旧源的错误与失败归类一起清掉，
+        // 即使自动同步已关闭、不会立刻联网刷新，也不会留下过期红字。
+        clearCurrentError()
         lastSyncAt = syncedAt[real.id] ?: 0L
         currentIsNtp = real.ntpHost != null
         currentPrecision = real.precision
@@ -565,6 +582,22 @@ object Clock {
         // 只做差值平移会把旧源的锚点带过去，新源时间会跳到旧源偏移上。
         reanchorFromSystem()
         bump()
+    }
+
+    /** 清掉当前显示的错误状态（换源 / 当前源同步成功时调用）。 */
+    private fun clearCurrentError() {
+        lastError = ""
+        lastFailure = null
+        lastErrorSourceId = null
+    }
+
+    /** 记录一次失败，并标记它属于哪个源；UI 按 sourceId 决定是否显示。 */
+    private fun recordFailure(id: String, message: String, failure: SyncFailure) {
+        if (id == currentId) {
+            lastError = message
+            lastFailure = failure
+            lastErrorSourceId = id
+        }
     }
 
     /**
@@ -761,6 +794,39 @@ object Clock {
         get() = nowAt(SystemClock.elapsedRealtime())
 
     /**
+     * 当前总校准量 = 原始偏移 + 额外补偿/手动修正。
+     * 这是"静态基准"值：系统时间被改动后，它不再等于 now 与系统墙钟的真实差值。
+     * correctedToSystem/systemToCorrected 会优先用锚点动态推算当前偏差，
+     * 这里只作为无锚点时的回退值，以及外部读取基准偏移用（痛点 21）。
+     */
+    val totalOffsetMs: Long
+        get() = offsetMs + extraMs
+
+    /**
+     * 当前"校准域 - 系统墙钟"的实际偏差，与 [now] 同源。
+     *
+     * 有锚点时：用 now（锚点 + 单调钟）减去同一刻的系统墙钟，得到的就是显示/判定正在用的
+     * 偏差——系统时间被 NTP/用户改动后它会跟着变，闹钟折算因此不会和 Clock.now 错位。
+     * 无锚点（系统时间源 / 尚未校准）时回退静态 [totalOffsetMs]，此时 now 本身也是按静态偏移算的，
+     * 两条路径天然一致。
+     */
+    private fun currentTotalOffsetMs(): Long {
+        if (anchor == null) return totalOffsetMs
+        // now() 与这里的偏差用同一次单调采样，避免两次 elapsedRealtime 之间又跳变
+        val elapsed = SystemClock.elapsedRealtime()
+        return nowAt(elapsed) - System.currentTimeMillis()
+    }
+
+    /**
+     * 校准时刻 -> 系统墙钟时刻（AlarmManager 用 RTC_WAKEUP，必须以 System.currentTimeMillis 为基准）。
+     * 逆运算：system = corrected - 当前实际偏差；源的 offset 在两次同步之间不变，折算误差在毫秒级。
+     */
+    fun correctedToSystem(correctedMs: Long): Long = correctedMs - currentTotalOffsetMs()
+
+    /** 系统墙钟时刻 -> 校准时刻（闹钟触发后判定「是否到点」用同一把尺子）。 */
+    fun systemToCorrected(systemMs: Long): Long = systemMs + currentTotalOffsetMs()
+
+    /**
      * 以指定的单调时刻为基准计算当前校正时间。
      *
      * [now] 是回调执行那一刻读的 elapsedRealtime，比帧的呈现时刻晚几毫秒。悬浮窗帧回调
@@ -880,10 +946,9 @@ object Clock {
             if (endpoint.id == currentId) {
                 offsetMs = 0L
                 rttMs = 0L
-                lastSyncAt = at
-                lastError = ""
-                lastFailure = null
-                recomputeExtra()
+                 lastSyncAt = at
+                 clearCurrentError()
+                 recomputeExtra()
                 // 刚测完：偏移与当前系统时钟同一基准，重算锚点才是对的
                 reanchorFromSystem()
             }
@@ -919,8 +984,7 @@ object Clock {
             if (samples.isEmpty()) {
                 markSourceFailure(endpoint.id)
                 if (endpoint.id == currentId) {
-                    lastError = "NTP no response"
-                    lastFailure = SyncFailure.NtpNoResponse
+                    recordFailure(endpoint.id, "NTP no response", SyncFailure.NtpNoResponse)
                     syncOffsetRangeMs = 0L
                     syncRttRangeMs = 0L
                     syncSampleCount = 0
@@ -953,9 +1017,9 @@ object Clock {
                 syncRttRangeMs = stability.rttRangeMs
                 syncSampleCount = stability.count
                 syncQuality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
+                usedFallback = hitEndpoint.id != endpoint.id || (!primaryUsable && primary.isNotEmpty())
                 lastSyncAt = at
-                lastError = ""
-                lastFailure = null
+                clearCurrentError()
                 recomputeExtra()
                 reanchorFromSystem()
             }
@@ -966,6 +1030,7 @@ object Clock {
             } else if (hitEndpoint.id != endpoint.id) {
                 "Fallback ${median.host}"
             } else ""
+            if (endpoint.id != currentId) usedFallback = false
             return@withContext SyncResult(true, median.offset, medianRtt, hitEndpoint.label, note)
         }
 
@@ -974,10 +1039,7 @@ object Clock {
         // 而不是让它在几秒超时后报一句含糊的「连接失败」。
         if (endpoint.url.startsWith("http://", ignoreCase = true) && endpoint.id != "pdd") {
             markSourceFailure(endpoint.id)
-            if (endpoint.id == currentId) {
-                lastError = "cleartext blocked"
-                lastFailure = SyncFailure.CleartextBlocked
-            }
+            recordFailure(endpoint.id, "cleartext blocked", SyncFailure.CleartextBlocked)
             bump()
             return@withContext SyncResult(
                 false, offsetMs, rttMs, endpoint.label, "cleartext blocked", SyncFailure.CleartextBlocked
@@ -1080,8 +1142,7 @@ object Clock {
             markSourceFailure(endpoint.id)
             val reason = parseFailure ?: netFailure ?: SyncFailure.ConnectFailed
             if (endpoint.id == currentId) {
-                lastError = error.ifBlank { "sync failed" }
-                lastFailure = reason
+                recordFailure(endpoint.id, error.ifBlank { "sync failed" }, reason)
                 syncOffsetRangeMs = 0L
                 syncRttRangeMs = 0L
                 syncSampleCount = 0
@@ -1107,9 +1168,9 @@ object Clock {
             syncRttRangeMs = stability.rttRangeMs
             syncSampleCount = stability.count
             syncQuality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
+            usedFallback = false
             lastSyncAt = at
-            lastError = ""
-            lastFailure = null
+            clearCurrentError()
             recomputeExtra()
             reanchorFromSystem()
         }

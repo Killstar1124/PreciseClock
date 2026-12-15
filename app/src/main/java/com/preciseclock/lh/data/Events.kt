@@ -2,6 +2,7 @@ package com.preciseclock.lh.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.ReminderAlarms
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,8 +58,16 @@ object Events {
 
     private var cache: List<ClockEvent> = emptyList()
 
-    /** 进程启动 / 进页面时读回；解析失败回退空列表，不崩。过期事件的激活标志一并清掉并落库。 */
-    fun load(ctx: Context) {
+    /**
+     * 进程启动 / 进页面时读回；解析失败回退空列表，不崩。
+     *
+     * [normalize] 表示读回后是否立即做过期归一化：
+     * - Application 首启时 Events.load 先于 Clock.init，此刻 offset 还没读回，不能归一化
+     *   （事件目标存的是校准域时刻，用系统墙钟比较会误清/误顺延），传 false，
+     *   等 Clock.init 之后由 [normalizeAfterClock] 用校准基准补做一次；
+     * - Activity  onCreate / 运行期调用时 Clock 已初始化，传 true（默认），直接用 Clock.now。
+     */
+    fun load(ctx: Context, normalize: Boolean = true) {
         val raw = sp(ctx).getString(KEY, null) ?: return
         val parsed = runCatching {
             val arr = JSONArray(raw)
@@ -77,10 +86,23 @@ object Events {
                 )
             }
         }.getOrDefault(emptyList())
-        val now = System.currentTimeMillis()
-        val normalized = normalizeOnLoad(parsed, now)
+        if (!normalize) {
+            cache = parsed
+            return
+        }
+        // Clock 已初始化：事件目标是校准域时刻，用同样校准域的 Clock.now 比较。
+        val normalized = normalizeOnLoad(parsed, Clock.now)
         cache = normalized
         if (normalized != parsed) persist(ctx, cache)
+    }
+
+    /** Clock.init 之后调用：用校准域基准对首启读入的事件补做一次过期归一化。 */
+    fun normalizeAfterClock(ctx: Context) {
+        val normalized = normalizeOnLoad(cache, Clock.now)
+        if (normalized != cache) {
+            cache = normalized
+            persist(ctx, cache)
+        }
     }
 
     /**
@@ -148,7 +170,7 @@ object Events {
         repeat: String = REPEAT_NONE,
         leadMinutes: Int = 0
     ) {
-        val future = targetMillis > System.currentTimeMillis()
+        val future = targetMillis > Clock.systemToCorrected(System.currentTimeMillis())
         save(ctx, cache.map { e ->
             if (e.id != id) e
             // 改到过去时刻就不再保持激活；改回未来才保留原激活态
@@ -183,7 +205,8 @@ object Events {
     fun onDue(ctx: Context, id: String, fromMillis: Long = -1L): Boolean {
         val event = cache.firstOrNull { it.id == id } ?: return false
         val repeating = event.repeat != REPEAT_NONE
-        val now = System.currentTimeMillis()
+        // 与闹钟排程/倒计时统一基准（痛点 21）：运行期顺延判断用校准后的现在。
+        val now = Clock.systemToCorrected(System.currentTimeMillis())
         // fromMillis 是"这次闹钟为哪一次到点排的"：冷启动时 load() 可能已经把目标顺延到下一周期，
         // 按原始时刻顺延才不会一次跳过两个周期；已经是未来时刻就直接沿用（防重复调用再跳一格）。
         val base = if (fromMillis > 0L) fromMillis else event.targetMillis
@@ -325,8 +348,8 @@ object Events {
 
         // 归一化与 load 共用一套规则：一次性过期取消激活，重复事件过期顺延到下一周期并保留激活。
         // 之前这里自己写了一份「过期一律清激活」，从备份恢复一条已过期的重复事件后提醒链会永久断掉。
-        val now = System.currentTimeMillis()
-        val normalized = normalizeOnLoad(merged, now)
+        // 归一化基准必须是校准域（事件目标存的是校准域时刻），与倒计时/闹钟同源。
+        val normalized = normalizeOnLoad(merged, Clock.systemToCorrected(System.currentTimeMillis()))
 
         // 全局只保留一条激活项：多条 active 时取最先到点的那条。
         val keepId = normalized.filter { it.active }.minByOrNull { it.targetMillis }?.id

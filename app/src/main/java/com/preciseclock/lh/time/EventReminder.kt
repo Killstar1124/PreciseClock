@@ -50,7 +50,8 @@ object EventReminder {
             ReminderAlarms.cancel(app)
             return
         }
-        val now = System.currentTimeMillis()
+        // 与闹钟排程、倒计时统一：用校准后的同一把尺子判断是否到点（痛点 21）。
+        val now = Clock.systemToCorrected(System.currentTimeMillis())
         val event = if (eventId != null) {
             Events.all().firstOrNull { it.id == eventId }
         } else {

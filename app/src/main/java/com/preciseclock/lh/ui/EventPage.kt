@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -84,6 +85,8 @@ import java.util.Locale
 
 @Composable
 fun EventPage(
+    focusEventId: String? = null,
+    onFocusConsumed: () -> Unit = {},
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -91,6 +94,16 @@ fun EventPage(
     val prefs = Prefs.get(ctx)
     val scheme = appColors()
     val styles = appTextStyles()
+
+    // 高亮只在本次进入事件页生效：把通知带来的 focusEventId 记到本地，
+    // 之后即便上游清掉 focusedEventId，本次高亮仍稳定；下次手动进来（focus 为 null）不再高亮。
+    var highlightId by remember { mutableStateOf(focusEventId) }
+    LaunchedEffect(focusEventId) {
+        if (!focusEventId.isNullOrBlank()) {
+            highlightId = focusEventId
+            onFocusConsumed() // 已存到本地高亮，通知上游清掉一次性 focus，避免下次进来仍高亮
+        }
+    }
 
     var rev by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) } // 0 待开始 / 1 已结束
@@ -110,6 +123,19 @@ fun EventPage(
 
     val upcoming = Events.upcoming(now)
     val ended = Events.ended(now)
+
+    // 通知/岛点进来的事件：只在 focusEventId 变化时切一次到对应分段。
+    // 不能把 upcoming/ended/tab 放进依赖——它们每秒/每次切换都会变，会把用户手动切到的 tab 弹回去。
+    var lastFocusHandled by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(focusEventId) {
+        val id = focusEventId ?: return@LaunchedEffect
+        if (lastFocusHandled == id) return@LaunchedEffect
+        lastFocusHandled = id
+        // 此刻的事件列表按当前 now 判定一次即可。
+        val nowMs = Clock.now
+        if (Events.upcoming(nowMs).any { it.id == id }) tab = 0
+        else if (Events.ended(nowMs).any { it.id == id }) tab = 1
+    }
 
     // 提醒开着但系统还在限制：精确闹钟被拒 / 电池优化未豁免时给一条可点的横幅，
     // 否则用户只会看到「提醒迟了」却查不出原因。
@@ -313,6 +339,14 @@ fun EventPage(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .then(
+                                        if (event.id == highlightId) {
+                                            Modifier.background(
+                                                scheme.primary.copy(alpha = 0.12f),
+                                                RoundedCornerShape(16.dp)
+                                            )
+                                        } else Modifier
+                                    )
                                     .padding(horizontal = 12.dp)
                                     .padding(bottom = 12.dp)
                             ) {

@@ -7,6 +7,7 @@ package com.preciseclock.lh.ui
 // 走完（或右上角关闭）后把 prefs.onboardingShown 置真；该标记只存本机，不进备份。
 
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -45,6 +46,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -84,6 +86,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
  * 由翻页位移直接驱动的揭示：visibility 是这一页在视口中的可见度（居中为 1，离开一页为 0）。
@@ -168,8 +173,6 @@ fun OnboardingOverlay(
         if (!closing) closing = true
     }
 
-    BackHandler { dismiss() }
-
     // 允许横滑，但隐私页没勾选时不能滑过去：松手落到后面任意一页就自动弹回去
     LaunchedEffect(pager, privacyAccepted) {
         snapshotFlow { pager.settledPage to pager.isScrollInProgress }
@@ -182,6 +185,12 @@ fun OnboardingOverlay(
 
     fun goTo(page: Int) {
         scope.launch { pager.animateScrollToPage(page.coerceIn(0, STEP_COUNT - 1)) }
+    }
+
+    // 系统返回键按「上一步」逐页回退，只有第一页才等同关闭/跳过引导。
+    BackHandler {
+        val current = pager.currentPage
+        if (current > WELCOME_STEP) goTo(current - 1) else dismiss()
     }
 
     Box(
@@ -559,8 +568,18 @@ private fun PrivacyPanel(
 @Composable
 private fun EnvironmentPanel() {
     val ctx = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var tick by remember { mutableIntStateOf(0) }
-    // 授权是在系统设置里完成的，回到应用时页面可能没有重组，靠翻页/勾选这类交互触发重测
+    // 授权在系统设置里完成，从设置返回时页面可能还没重组；监听 ON_RESUME 自增 tick，
+    // 让下面四项权限状态随重组自动重测，手动「重新检查」按钮仍保留。
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) tick++
+        }
+        val lifecycle = lifecycleOwner.lifecycle
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(tick) { /* 读状态本身在下方组合里完成 */ }
 
     val notifyOk = remember(tick) { ReminderAlarms.canNotify(ctx) }
@@ -676,6 +695,12 @@ private fun DisplayPanel(prefs: Prefs) {
     }
 
     fun select(index: Int) {
+        // 悬浮窗需要系统权限：无权限就只提示、不写 master 开关，
+        // 避免引导页绕过授权把 overlayOn 写成 true。只用岛时不依赖悬浮窗权限。
+        if (index != 1 && !Settings.canDrawOverlays(ctx)) {
+            Toast.makeText(ctx, R.string.home_launch_perm, Toast.LENGTH_SHORT).show()
+            return
+        }
         prefs.overlayOn = true
         prefs.overlayWindow = index == 0 || index == 2
         prefs.islandOn = index == 1 || index == 2

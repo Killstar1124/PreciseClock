@@ -48,14 +48,17 @@ fun ExpressiveSwitch(
 @Composable
 fun expressiveSwitchColors(
     checkedIconColor: Color = MaterialTheme.colorScheme.primary,
-    uncheckedIconColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    // 关闭态的叉号要与拇指拉开明度差：surfaceContainerHighest 与未选拇指同色会隐形，
+    // 用比拇指深一档的 surfaceContainer（M3 默认语义）让 ✕ 清晰可见。
+    uncheckedIconColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     disabledCheckedThumbColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.38f),
     disabledCheckedTrackColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
     disabledCheckedIconColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
     disabledUncheckedThumbColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
     disabledUncheckedTrackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.12f),
     disabledUncheckedBorderColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-    disabledUncheckedIconColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    // 禁用态同理调深，避免叉号融进拇指背景。
+    disabledUncheckedIconColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ): SwitchColors = SwitchDefaults.colors(
     checkedIconColor = checkedIconColor,
     uncheckedIconColor = uncheckedIconColor,

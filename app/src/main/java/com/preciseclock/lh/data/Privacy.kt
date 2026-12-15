@@ -14,7 +14,10 @@ object Privacy {
     private const val DIR = "privacy"
 
     fun paragraphs(ctx: Context): List<String> {
-        val lang = ctx.resources.configuration.locales[0].language
+        // 用应用内所选语言而非系统 locale（痛点 28）：appLang 为空才跟随系统配置。
+        val appLang = runCatching { Prefs.get(ctx).appLang }.getOrDefault("")
+        val lang = if (appLang.isNotBlank()) appLang
+                   else ctx.resources.configuration.locales[0].language
         val name = if (lang == "zh") "privacy-zh.txt" else "privacy-en.txt"
         val raw = runCatching {
             ctx.assets.open("$DIR/$name").bufferedReader().use { it.readText() }

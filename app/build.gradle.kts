@@ -52,8 +52,8 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 200
-        versionName = "2.0"
+        versionCode = 2100
+        versionName = "2.1"
     }
 
     signingConfigs {

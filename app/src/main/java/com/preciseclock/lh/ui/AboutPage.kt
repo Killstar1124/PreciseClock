@@ -56,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
 
@@ -75,6 +76,9 @@ fun AboutPage(
     onOpenPrivacy: () -> Unit,
     onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit,
     pendingRelease: com.preciseclock.lh.data.Updater.Release?,
+    /** 自动检查开关与手动检查合并到关于页（痛点 26）：默认值在调用处给，避免破坏其它调用方。 */
+    onAutoCheckChange: (Boolean) -> Unit = {},
+    autoCheckUpdate: Boolean = true,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -233,6 +237,15 @@ fun AboutPage(
             groupTitle(projectTitle)
             groupCardRows(
                 {
+                // 隐私入口提前到项目组第一项，不必再往下翻（痛点 28）。
+                ArrowPreference(
+                    title = stringResource(R.string.route_privacy),
+                    summary = stringResource(R.string.about_privacy_summary),
+                    startAction = { LeadingIcon(AppIcons.shieldCheck) },
+                    onClick = onOpenPrivacy
+                )
+                },
+                {
                 BasicComponent(
                     title = "GitHub",
                     summary = "Killstar1124/PreciseClock",
@@ -259,7 +272,12 @@ fun AboutPage(
                 )
                 },
                 {
-                CheckUpdateRow(knownRelease = pendingRelease, onNewRelease = onNewRelease)
+                CheckUpdateRow(
+                    knownRelease = pendingRelease,
+                    onNewRelease = onNewRelease,
+                    autoCheckUpdate = autoCheckUpdate,
+                    onAutoCheckChange = onAutoCheckChange
+                )
                 },
                 {
                 ArrowPreference(
@@ -275,14 +293,6 @@ fun AboutPage(
                     summary = stringResource(R.string.about_credits_summary),
                     startAction = { LeadingIcon(AppIcons.notes) },
                     onClick = onOpenCredits
-                )
-                },
-                {
-                ArrowPreference(
-                    title = stringResource(R.string.route_privacy),
-                    summary = stringResource(R.string.about_privacy_summary),
-                    startAction = { LeadingIcon(AppIcons.shieldCheck) },
-                    onClick = onOpenPrivacy
                 )
                 },
             )
@@ -364,7 +374,9 @@ fun AboutPage(
 @Composable
 private fun CheckUpdateRow(
     knownRelease: com.preciseclock.lh.data.Updater.Release?,
-    onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit
+    onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit,
+    autoCheckUpdate: Boolean,
+    onAutoCheckChange: (Boolean) -> Unit
 ) {
     val ctx = LocalContext.current
     val strRes = LocalResources.current
@@ -374,8 +386,16 @@ private fun CheckUpdateRow(
     val summary = when {
         checking -> stringResource(R.string.about_checking)
         knownRelease != null -> stringResource(R.string.about_update_available, knownRelease.tag)
-        else -> stringResource(R.string.about_current_version, BuildConfig.VERSION_NAME)
+        else -> stringResource(R.string.about_tap_to_check) // 「已是最新」时明确提示可点（痛点 26）
     }
+    // 开关与手动检查相邻：都放在关于页这一张卡片里。
+    SwitchPreference(
+        title = stringResource(R.string.settings_auto_update_title),
+        summary = stringResource(R.string.settings_auto_update_summary),
+        checked = autoCheckUpdate,
+        startAction = { LeadingIcon(AppIcons.refresh) },
+        onCheckedChange = onAutoCheckChange
+    )
     ArrowPreference(
         title = stringResource(R.string.about_check_update),
         summary = summary,

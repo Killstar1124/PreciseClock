@@ -56,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -134,6 +135,30 @@ fun TimeSourcePage(
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         item { Spacer(Modifier.height(8.dp)) }
+        // 自动同步入口上移到时间源页顶部：一层开关直接开/关，间隔明细仍在「同步设置」里。
+        // 用 autoIntervalSec > 0 作为开关状态，关时记住原间隔，开时原样恢复，不重置成默认。
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 8.dp)
+            ) {
+                SwitchPreference(
+                    title = stringResource(R.string.sync_auto_title),
+                    summary = if (prefs.autoIntervalSec > 0) {
+                        stringResource(R.string.home_auto_sync_on, prefs.autoIntervalLastSec)
+                    } else {
+                        stringResource(R.string.home_auto_sync_off)
+                    },
+                    startAction = { LeadingIcon(AppIcons.refresh) },
+                    checked = prefs.autoIntervalSec > 0,
+                    onCheckedChange = { enabled ->
+                        prefs.autoIntervalSec = if (enabled) prefs.autoIntervalLastSec else 0
+                    }
+                )
+            }
+        }
         item { SmallTitle(stringResource(R.string.sources_all)) }
 
         // 每一行都在页面级 LazyColumn 里，视觉上靠「首尾圆角 + 相同底色」拼成一张卡片

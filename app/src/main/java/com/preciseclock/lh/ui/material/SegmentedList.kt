@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -296,6 +297,7 @@ fun SegmentedListItem(
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     SegmentedListItem(
+        // 底层 M3 SegmentedListItem 的 onClick 非空，无法直接透传 null。
         onClick = onClick ?: {},
         onLongClick = onLongClick,
         enabled = enabled,
@@ -386,8 +388,11 @@ fun SegmentedSwitchItem(
     colors: ListItemColors = defaultSegmentedColors(),
     checked: Boolean,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     // 允许调用方传自定义 leading（如 LeadingIcon(painter)），优先于 icon。
     leading: (@Composable () -> Unit)? = null,
+    // 调用方可提供自定义行尾动作；提供时替代默认开关（Miuix 调用方不传，行为不变）。
+    endActions: (@Composable () -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -395,6 +400,7 @@ fun SegmentedSwitchItem(
     val stateAlpha by animateFloatAsState(if (enabled) 1f else 0.5f, label = "SwitchEnabledAlpha")
 
     SegmentedListItem(
+        modifier = modifier,
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
             onCheckedChange(!checked)
@@ -407,8 +413,11 @@ fun SegmentedSwitchItem(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         },
-        leadingContent = leading ?: icon?.let { { Icon(it, title) } },
-        trailingContent = {
+        // 禁用态图标随标题/摘要一起淡化，避免只有文字变灰而图标仍旧鲜亮。
+        leadingContent = (leading ?: icon?.let { { Icon(it, title) } })?.let { content ->
+            { Box(modifier = Modifier.alpha(stateAlpha)) { content() } }
+        },
+        trailingContent = endActions?.let { ends -> { Row { ends() } } } ?: {
             ExpressiveSwitch(
                 checked = checked,
                 enabled = enabled,
@@ -447,17 +456,17 @@ fun SegmentedDropdownItem(
         items = items,
         selectedIndex = safeIndex,
         onSelect = onItemSelected,
-        enabled = enabled,
+        enabled = enabled && hasItems,
         trigger = { open ->
             SegmentedListItem(
-                onClick = if (enabled) {
+                onClick = if (enabled && hasItems) {
                     {
                         onClick?.invoke()
                         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
                         open()
                     }
                 } else null,
-                enabled = enabled,
+                enabled = enabled && hasItems,
                 colors = colors,
                 leadingContent = icon?.let { { Icon(it, title) } },
                 headlineContent = { Text(text = title) },
@@ -472,24 +481,7 @@ fun SegmentedDropdownItem(
                 }
             )
         },
-    ) { index, label, selected, onPick ->
-        SelectableDropdownMenuItem(
-            text = { Text(label) },
-            selected = selected,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                onPick()
-            },
-            shapes = MenuDefaults.itemShape(index = index, count = items.size),
-            selectedLeadingIcon = {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                )
-            },
-        )
-    }
+    )
 }
 
 @Composable

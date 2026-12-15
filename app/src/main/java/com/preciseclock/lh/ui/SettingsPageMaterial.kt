@@ -12,9 +12,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,8 +42,22 @@ fun SettingsPageMaterial(
     onOpenPoetry: () -> Unit,
     onLanguageChanged: () -> Unit,
     contentPadding: PaddingValues,
+    /** 切风格前的滚动偏移，回来时原位恢复（痛点 22）。默认 0 保持其它调用方不变。 */
+    initialScroll: Float = 0f,
+    onScrollChanged: (Float) -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    val scrollState = rememberScrollState()
+    // 离开（重组到 Miuix 分支 / 销毁）时把最后偏移写回外部保存状态。
+    DisposableEffect(Unit) {
+        onDispose { onScrollChanged(scrollState.value.toFloat()) }
+    }
+    // 首帧布局完成、拿到真实 maxValue 后再滚回保存位置；避免 initial 超出范围被夹掉。
+    LaunchedEffect(scrollState.maxValue) {
+        if (scrollState.maxValue > 0 && initialScroll > 0f && scrollState.value == 0) {
+            scrollState.scrollTo(initialScroll.toInt().coerceAtMost(scrollState.maxValue))
+        }
+    }
     val themeLabels = listOf(
         stringResource(R.string.theme_system),
         stringResource(R.string.theme_light),
@@ -88,7 +106,8 @@ fun SettingsPageMaterial(
     Column(
         modifier = Modifier
             .then(if (scrollBehavior != null) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
-            .verticalScroll(rememberScrollState())
+            // 用外部保存的 ScrollState，切回 Material 时原位恢复（痛点 22）。
+            .verticalScroll(scrollState)
             .padding(top = contentPadding.calculateTopPadding())
             .padding(bottom = contentPadding.calculateBottomPadding()),
     ) {
@@ -99,8 +118,8 @@ fun SettingsPageMaterial(
                 add {
                     SegmentedDropdownItem(
                         icon = AppIcons.sun,
-                        title = stringResource(R.string.settings_theme_title),
-                        summary = stringResource(R.string.settings_theme_summary),
+                        title = stringResource(R.string.settings_appearance_mode_title),
+                        summary = stringResource(R.string.settings_appearance_mode_summary),
                         items = themeLabels,
                         selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
                         onItemSelected = { prefs.themeMode = THEME_KEYS[it] },
@@ -119,8 +138,8 @@ fun SettingsPageMaterial(
                 add {
                     SegmentedSwitchItem(
                         icon = AppIcons.palette,
-                        title = stringResource(R.string.settings_mount_title),
-                        summary = stringResource(R.string.settings_mount_summary),
+                        title = stringResource(R.string.settings_wallpaper_color_title),
+                        summary = stringResource(R.string.settings_wallpaper_color_summary),
                         checked = prefs.monet,
                         onCheckedChange = { prefs.monet = it },
                     )
@@ -169,8 +188,8 @@ fun SettingsPageMaterial(
                 add {
                     SegmentedDropdownItem(
                         icon = AppIcons.image,
-                        title = stringResource(R.string.settings_wallpaper_title),
-                        summary = stringResource(R.string.settings_wallpaper_summary),
+                        title = stringResource(R.string.settings_wallpaper_style_title),
+                        summary = stringResource(R.string.settings_wallpaper_style_summary),
                         items = wallpaperLabels,
                         selectedIndex = WALLPAPER_KEYS.indexOf(prefs.wallpaper).coerceAtLeast(0),
                         onItemSelected = { prefs.wallpaper = WALLPAPER_KEYS[it] },
@@ -208,20 +227,18 @@ fun SettingsPageMaterial(
         // 数据与更新
         SegmentedColumn(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+            // 自动更新开关已合并到关于页的检查更新处（痛点 26），这里不再重复。
             content = listOf(
-                {
-                    SegmentedSwitchItem(
-                        icon = AppIcons.refresh,
-                        title = stringResource(R.string.settings_auto_update_title),
-                        summary = stringResource(R.string.settings_auto_update_summary),
-                        checked = prefs.autoCheckUpdate,
-                        onCheckedChange = { prefs.autoCheckUpdate = it },
-                    )
-                },
                 {
                     SegmentedListItem(
                         onClick = onOpenPoetry,
-                        headlineContent = { Text(stringResource(R.string.home_poetry_title)) },
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.home_poetry_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                         supportingContent = { Text(stringResource(R.string.home_poetry_summary)) },
                         leadingContent = { Icon(AppIcons.notes, null) },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
@@ -230,7 +247,13 @@ fun SettingsPageMaterial(
                 {
                     SegmentedListItem(
                         onClick = onOpenBackup,
-                        headlineContent = { Text(stringResource(R.string.route_backup)) },
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.route_backup),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                         supportingContent = { Text(stringResource(R.string.settings_backup_summary)) },
                         leadingContent = { Icon(AppIcons.database, null) },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },

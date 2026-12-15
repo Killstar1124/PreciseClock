@@ -146,9 +146,9 @@ fun OverlayPage(
                 summary = stringResource(R.string.overlay_reset_pos_summary),
                 startAction = { LeadingIcon(AppIcons.move) },
                 onClick = {
-                    // 清掉记忆坐标再让已挂载的窗口按 prefs 重摆：拖到别扭的位置后能一键回来
-                    prefs.posX = -1
-                    prefs.posY = -1
+                    // 与「悬浮窗 → 重置位置」共用同一个默认坐标，避免两处默认值漂移。
+                    prefs.posX = Prefs.DEFAULT_POS_X
+                    prefs.posY = Prefs.DEFAULT_POS_Y
                     runCatching {
                         OverlayService.start(ctx, reposition = true)
                     }

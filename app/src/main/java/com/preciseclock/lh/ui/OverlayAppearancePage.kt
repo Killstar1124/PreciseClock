@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -29,23 +28,10 @@ import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
 import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
 import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 
-internal val BG_PRESETS = listOf(
-    Color(0xCC1F1F1F),
-    Color(0xCC000000),
-    Color(0xE6FFFFFF),
-    Color(0xCC3B7DF5),
-    Color(0xCC32D74B)
-)
-
-internal val FG_PRESETS = listOf(
-    Color(0xFFFFFFFF),
-    Color(0xFF000000),
-    Color(0xFF3B7DF5),
-    Color(0xFFFF9F0A),
-    Color(0xFF32D74B)
-)
-
 private val STYLE_KEYS = listOf("pill", "glass", "dot")
+
+/** 外观页里走通用 SV 取色器的目标；0 表示当前没有打开的取色弹窗。 */
+private enum class AppearanceColorTarget { BG, FG, MILLIS, SUB }
 
 @Composable
 fun OverlayAppearancePage(
@@ -59,26 +45,13 @@ fun OverlayAppearancePage(
     var showFontSheet by remember { mutableStateOf(false) }
     var fontSheetMessage by remember { mutableStateOf<FontResult?>(null) }
     var showColorPicker by remember { mutableStateOf(false) }
+    var colorTarget by remember { mutableStateOf<AppearanceColorTarget?>(null) }
     val tStyle = stringResource(R.string.group_style)
     val tFont = stringResource(R.string.group_font)
     val styleLabels = listOf(
         stringResource(R.string.overlay_style_pill),
         stringResource(R.string.overlay_style_glass),
         stringResource(R.string.overlay_style_dot)
-    )
-    val bgLabels = listOf(
-        stringResource(R.string.color_dark_gray),
-        stringResource(R.string.color_black),
-        stringResource(R.string.color_white),
-        stringResource(R.string.color_blue),
-        stringResource(R.string.color_green)
-    )
-    val fgLabels = listOf(
-        stringResource(R.string.color_white),
-        stringResource(R.string.color_black),
-        stringResource(R.string.color_blue),
-        stringResource(R.string.color_orange),
-        stringResource(R.string.color_green)
     )
     val fontLabelsAll = listOf(
         stringResource(R.string.font_system),
@@ -133,63 +106,33 @@ fun OverlayAppearancePage(
             )
             },
             {
-            OverlayDropdownPreference(
+            ColorArrow(
                 title = stringResource(R.string.appearance_bg_title),
                 summary = stringResource(R.string.appearance_bg_summary),
-                startAction = { LeadingIcon(AppIcons.paintBucket) },
-                items = bgLabels,
-                selectedIndex = BG_PRESETS.indexOfFirst { it.toArgb() == prefs.bgColor }
-                    .coerceAtLeast(0),
-                onSelectedIndexChange = {
-                    prefs.bgColor = BG_PRESETS[it].toArgb()
-                    if (prefs.overlayOn) OverlayController.apply(ctx)
-                }
-            )
+                argb = prefs.bgColor
+            ) { colorTarget = AppearanceColorTarget.BG }
             },
             {
-            OverlayDropdownPreference(
+            ColorArrow(
                 title = stringResource(R.string.appearance_fg_title),
                 summary = stringResource(R.string.appearance_fg_summary),
-                startAction = { LeadingIcon(AppIcons.type) },
-                items = fgLabels,
-                selectedIndex = FG_PRESETS.indexOfFirst { it.toArgb() == prefs.textColor }
-                    .coerceAtLeast(0),
-                onSelectedIndexChange = {
-                    prefs.textColor = FG_PRESETS[it].toArgb()
-                    if (prefs.overlayOn) OverlayController.apply(ctx)
-                }
-            )
+                argb = prefs.textColor
+            ) { colorTarget = AppearanceColorTarget.FG }
             },
             {
-            OverlayDropdownPreference(
+            ColorArrow(
                 title = stringResource(R.string.appearance_millis_title),
                 summary = stringResource(R.string.appearance_millis_summary),
-                startAction = { LeadingIcon(AppIcons.type) },
-                items = fgLabels,
-                selectedIndex = FG_PRESETS.indexOfFirst { it.toArgb() == prefs.millisColor }
-                    .coerceAtLeast(0),
-                onSelectedIndexChange = {
-                    prefs.millisColor = FG_PRESETS[it].toArgb()
-                    if (prefs.overlayOn) OverlayController.apply(ctx)
-                }
-            )
+                argb = prefs.millisColor
+            ) { colorTarget = AppearanceColorTarget.MILLIS }
             },
             {
-            val subLabels = listOf(stringResource(R.string.color_follow)) + fgLabels
-            val subPresets = listOf(0) + FG_PRESETS.map { it.toArgb() }
-            OverlayDropdownPreference(
+            ColorArrow(
                 title = stringResource(R.string.appearance_sub_title),
                 summary = stringResource(R.string.appearance_sub_summary),
-                startAction = { LeadingIcon(AppIcons.type) },
-                items = subLabels,
-                selectedIndex = if (prefs.subColor == 0) 0 else
-                    (FG_PRESETS.indexOfFirst { it.toArgb() == prefs.subColor }
-                        .takeIf { it >= 0 }?.plus(1) ?: 0),
-                onSelectedIndexChange = {
-                    prefs.subColor = subPresets[it]
-                    if (prefs.overlayOn) OverlayController.apply(ctx)
-                }
-            )
+                argb = prefs.subColor,
+                follow = prefs.subColor == 0
+            ) { colorTarget = AppearanceColorTarget.SUB }
             },
         )
 
@@ -335,4 +278,67 @@ fun OverlayAppearancePage(
             if (prefs.overlayOn) OverlayController.apply(ctx)
         }
     )
+
+    val target = colorTarget
+    SimpleColorPickerDialog(
+        show = target != null,
+        title = when (target) {
+            AppearanceColorTarget.BG -> stringResource(R.string.appearance_bg_title)
+            AppearanceColorTarget.FG -> stringResource(R.string.appearance_fg_title)
+            AppearanceColorTarget.MILLIS -> stringResource(R.string.appearance_millis_title)
+            AppearanceColorTarget.SUB -> stringResource(R.string.appearance_sub_title)
+            null -> ""
+        },
+        initialArgb = when (target) {
+            AppearanceColorTarget.BG -> prefs.bgColor
+            AppearanceColorTarget.FG -> prefs.textColor
+            AppearanceColorTarget.MILLIS -> prefs.millisColor
+            AppearanceColorTarget.SUB -> prefs.subColor
+            null -> 0
+        },
+        allowFollow = target == AppearanceColorTarget.SUB,
+        onDismiss = { colorTarget = null },
+        onPick = { argb ->
+            when (target) {
+                AppearanceColorTarget.BG -> prefs.bgColor = argb
+                AppearanceColorTarget.FG -> prefs.textColor = argb
+                AppearanceColorTarget.MILLIS -> prefs.millisColor = argb
+                AppearanceColorTarget.SUB -> prefs.subColor = argb
+                null -> Unit
+            }
+            if (prefs.overlayOn) OverlayController.apply(ctx)
+        }
+    )
 }
+
+/** 颜色项统一入口：右侧色块直观显示当前颜色，点击进入 SV 取色器。 */
+@Composable
+private fun ColorArrow(
+    title: String,
+    summary: String,
+    argb: Int,
+    follow: Boolean = false,
+    onClick: () -> Unit
+) {
+    ArrowPreference(
+        title = title,
+        summary = summary,
+        startAction = { LeadingIcon(AppIcons.paintBucket) },
+        endActions = {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .then(
+                        if (follow || argb == 0) Modifier.background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF00E5FF), Color(0xFF3B7DF5), Color(0xFF9D4EDD))
+                            ), CircleShape
+                        )
+                        else Modifier.background(Color(argb), CircleShape)
+                    )
+            )
+        },
+        onClick = onClick
+    )
+}
+

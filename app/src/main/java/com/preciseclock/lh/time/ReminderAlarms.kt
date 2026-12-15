@@ -80,16 +80,21 @@ object ReminderAlarms {
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
 
-        // 先无条件清掉所有已排的：下面无论排不排，旧的那些都不能留着
-        cancelScheduled(app, am)
+        // 只清主提醒，保留已排的 snooze：延后闹钟是按「稍后提醒」那一刻绝对时刻排的，
+        // 不随事件重排而移动；重启/增删事件后仍应按原时刻响一次，不能被无声取消。
+        // snooze 响过由 forgetSnooze 从清单摘除，不会重复响。
+        cancelScheduled(app, am, cancelSnooze = false)
         if (!Prefs.get(app).eventRemind) return
 
-        val now = System.currentTimeMillis()
+        // 痛点 21：闹钟的系统触发时刻 = 事件目标校准时刻 - 当前 offset，
+        // 让 AlarmManager（系统墙钟）与倒计时/Clock.now（校准后）使用同一时间基准。
+        val now = Clock.systemToCorrected(System.currentTimeMillis())
         // 每条未结束的事件都排：不再只跟"当前倒计时"那一条走，其余事件到点同样要提醒
         val scheduled = LinkedHashSet<String>()
         Events.upcoming(now).forEach { event ->
             val at = nextTrigger(event, now) ?: return@forEach
-            val fireAt = if (at <= now) now + SOON_MS else at
+            val fireAtCorrected = if (at <= now) now + SOON_MS else at
+            val fireAt = Clock.correctedToSystem(fireAtCorrected)
             // 只记真的排成功的：排失败（权限被撤、系统拒绝）的 id 留在清单里，
             // 下次重排会去 cancel 一颗并不存在的闹钟，清单也会越攒越脏
             if (schedule(app, am, event.id, fireAt, event.targetMillis)) scheduled += event.id
@@ -101,7 +106,7 @@ object ReminderAlarms {
     fun cancel(ctx: Context) {
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
-        cancelScheduled(app, am)
+        cancelScheduled(app, am, cancelSnooze = true)
     }
 
     /** 通知上的「稍后提醒」：minutes 分钟后为同一条事件再响一次，不动事件本身。 */
@@ -109,7 +114,11 @@ object ReminderAlarms {
         if (eventId.isNullOrBlank()) return
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
-        val at = System.currentTimeMillis() + minutes.coerceIn(1, 24 * 60) * 60_000L
+        // 稍后提醒也是相对「校准后的现在」推 N 分钟，得到校准域时刻，
+        // 再折算回系统墙钟——AlarmManager 只认系统时刻，不能直接喂校准域值。
+        val atCorrected = Clock.systemToCorrected(System.currentTimeMillis()) +
+            minutes.coerceIn(1, 24 * 60) * 60_000L
+        val at = Clock.correctedToSystem(atCorrected)
         val pi = snoozePending(app, eventId)
         runCatching { am.cancel(pi) }
         val ok = runCatching {
@@ -178,18 +187,23 @@ object ReminderAlarms {
      *
      * 只按 [Events.all] 遍历是老版本的写法，事件删掉后它就不在列表里了，
      * 那颗闹钟再也取消不到，只能等它到点自己触发；清单补上了这一块。
+     *
+     * [cancelSnooze] = false 时只清主提醒、保留 snooze 闹钟与清单：
+     * 重排主提醒不应该顺手取消用户点过的「稍后提醒」。
      */
-    private fun cancelScheduled(app: Context, am: AlarmManager) {
+    private fun cancelScheduled(app: Context, am: AlarmManager, cancelSnooze: Boolean = true) {
         runCatching { am.cancel(legacyPending(app)) }
         val live = Events.all().map { it.id }
         (storedScheduled(app) + live).forEach { id ->
             runCatching { am.cancel(remindPending(app, id, 0L)) }
         }
-        (storedSnooze(app) + live).forEach { id ->
-            runCatching { am.cancel(snoozePending(app, id)) }
-        }
         saveScheduled(app, emptySet())
-        saveSnooze(app, emptySet())
+        if (cancelSnooze) {
+            (storedSnooze(app) + live).forEach { id ->
+                runCatching { am.cancel(snoozePending(app, id)) }
+            }
+            saveSnooze(app, emptySet())
+        }
     }
 
     // ---------------- 已排清单的读写 ----------------

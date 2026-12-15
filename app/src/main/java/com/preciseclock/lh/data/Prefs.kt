@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.core.content.edit
 
@@ -27,6 +28,9 @@ class Prefs private constructor(ctx: Context) {
     private val cache = HashMap<String, Any?>()
 
     private val tick = mutableIntStateOf(0)
+
+    /** 悬浮窗权限状态：Compose 浮钮用 present 状态订阅，Activity 的 onStart 可跨生命周期更新。 */
+    val overlayPermittedPresent = mutableStateOf(false)
 
     private val _revision = MutableStateFlow(0L)
     val revision: MutableStateFlow<Long> = _revision
@@ -77,6 +81,7 @@ class Prefs private constructor(ctx: Context) {
 
     init {
         migrateSplitToggles()
+        overlayPermittedPresent.value = android.provider.Settings.canDrawOverlays(appCtx)
     }
 
     /**
@@ -344,6 +349,15 @@ class Prefs private constructor(ctx: Context) {
         get() = i("auto_interval", 60)
         set(v) = put("auto_interval", v)
 
+    /**
+     * 首页「自动同步」开关关闭前的最后一个非零间隔。
+     * 开关是布尔量而设置页的间隔是档位（含 0=关闭），关掉时把当前间隔存这里，
+     * 再打开时原样恢复，避免一开一关就被重置成默认 60 秒（痛点 16）。
+     */
+    var autoIntervalLastSec: Int
+        get() = i("auto_interval_last", 60).coerceAtLeast(1)
+        set(v) = put("auto_interval_last", v.coerceAtLeast(1))
+
     // ---------- 悬浮窗外观 ----------
     var overlayOn: Boolean
         get() = b("overlay_on", false)
@@ -539,12 +553,22 @@ class Prefs private constructor(ctx: Context) {
         "schema" to SCHEMA,
         "app_version" to com.preciseclock.lh.BuildConfig.VERSION_NAME,
         "theme_mode" to themeMode,
+        // 外观主题：Miuix/Material 双风格及相关配色都要跟着备份走
+        "ui_style" to uiStyle,
+        "amoled" to amoled,
+        "accent_seed" to accentSeed,
+        "color_spec" to colorSpec,
+        "palette_style" to paletteStyle,
         "app_lang" to appLang,
         "monet" to monet,
         "ui_scale" to uiScale,
         "floating_bar" to floatingBar,
         "glass_bar" to glassBar,
         "fab_enabled" to fabEnabled,
+        "show_home_poetry" to showHomePoetry,
+        "poetry_source" to poetrySource,
+        "poetry_api" to poetryApi,
+        "poetry_show_origin" to poetryShowOrigin,
         "fab_size" to fabSize,
         "fab_margin_end" to fabMarginEnd,
         "fab_corner" to fabCorner,
@@ -566,6 +590,7 @@ class Prefs private constructor(ctx: Context) {
         "source_id" to sourceId,
         "remember_source" to rememberSource,
         "auto_interval" to autoIntervalSec,
+        "auto_interval_last" to autoIntervalLastSec,
         "font_size" to fontSize,
         "clock_font" to clockFont,
         "custom_font_file" to customFontFile,
@@ -612,13 +637,25 @@ class Prefs private constructor(ctx: Context) {
     )
 
     fun import(map: Map<String, Any?>) {
+        // 备份格式版本：无 schema 视为 1。用于按版本解释历史字段语义。
+        val backupSchema = (map["schema"] as? Number)?.toInt() ?: 1
         map["theme_mode"]?.let { themeMode = it.toString() }
+        // 外观主题（老备份缺这些键时保留现有默认值，不影响旧格式恢复）
+        map["ui_style"]?.let { uiStyle = it.toString() }
+        (map["amoled"] as? Boolean)?.let { amoled = it }
+        (map["accent_seed"] as? Number)?.let { accentSeed = it.toInt() }
+        map["color_spec"]?.let { colorSpec = it.toString() }
+        map["palette_style"]?.let { paletteStyle = it.toString() }
         map["app_lang"]?.let { appLang = it.toString() }
         (map["monet"] as? Boolean)?.let { monet = it }
         (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.75f, 1.1f) }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
         (map["glass_bar"] as? Boolean)?.let { glassBar = it }
         (map["fab_enabled"] as? Boolean)?.let { fabEnabled = it }
+        (map["show_home_poetry"] as? Boolean)?.let { showHomePoetry = it }
+        map["poetry_source"]?.let { poetrySource = it.toString() }
+        map["poetry_api"]?.let { poetryApi = it.toString() }
+        (map["poetry_show_origin"] as? Boolean)?.let { poetryShowOrigin = it }
         (map["fab_size"] as? Number)?.let { fabSize = it.toInt().coerceIn(44, 72) }
         (map["fab_margin_end"] as? Number)?.let { fabMarginEnd = it.toInt().coerceIn(12, 64) }
         (map["fab_corner"] as? Number)?.let { fabCorner = it.toInt().coerceIn(0, 50) }
@@ -655,6 +692,7 @@ class Prefs private constructor(ctx: Context) {
         map["source_id"]?.let { sourceId = it.toString() }
         (map["remember_source"] as? Boolean)?.let { rememberSource = it }
         (map["auto_interval"] as? Number)?.let { autoIntervalSec = it.toInt().coerceIn(0, 300) }
+        (map["auto_interval_last"] as? Number)?.let { autoIntervalLastSec = it.toInt() }
         (map["font_size"] as? Number)?.let { fontSize = it.toInt() }
         map["clock_font"]?.let { clockFont = it.toString() }
         // 文件名过一遍与 setter 同一把正则，挡住备份里夹带路径分隔符/非法字符的脏值
@@ -669,8 +707,11 @@ class Prefs private constructor(ctx: Context) {
         (map["border_flow_on"] as? Boolean)?.let { borderFlowOn = it }
         (map["border_flow_color"] as? Number)?.let { borderFlowColor = it.toInt() }
         (map["border_flow_speed"] as? Number)?.let { raw ->
-            // 老测试包存的是 0.5~2.0 倍率，换算成 0~100 百分比；新值直接钳到 0~100
-            borderFlowSpeed = if (raw.toFloat() <= 2f) (raw.toFloat() / 2f * 100f) else raw.toFloat()
+            // schema>=3 存的是 0~100 百分比，直接钳取；旧备份（<=2）才是 0.5~2.0 倍率。
+            // 之前不看版本、只要 <=2 就当倍率，导致新格式里用户设的 1%/2% 被放大成 50%/100%。
+            val v = raw.toFloat()
+            borderFlowSpeed = if (backupSchema >= 3) v.coerceIn(0f, 100f)
+                              else (v / 2f * 100f).coerceIn(0f, 100f)
         }
         (map["border_flow_anim_speed"] as? Number)?.let { borderFlowAnimSpeed = it.toFloat() }
         (map["border_flow_multi"] as? Boolean)?.let { borderFlowMulti = it }
@@ -702,8 +743,10 @@ class Prefs private constructor(ctx: Context) {
         map["events"]?.let { Events.restoreJson(appCtx, it.toString()) }
         map["source_state"]?.let { com.preciseclock.lh.time.Sources.importState(appCtx, it.toString()) }
         map["calib"]?.let { com.preciseclock.lh.time.Clock.importCalib(appCtx, it.toString()) }
-        (map["pos_x"] as? Number)?.let { posX = it.toInt().coerceIn(0, 10_000) }
-        (map["pos_y"] as? Number)?.let { posY = it.toInt().coerceIn(0, 10_000) }
+        // -1 是「未手动定位、跟随默认位置」的哨兵值，不能 coerce 成 0
+        //（否则导入备份后悬浮窗跑到屏幕左上角）。允许 -1 或 0~10000。
+        (map["pos_x"] as? Number)?.let { v -> posX = v.toInt().let { if (it == -1) -1 else it.coerceIn(0, 10_000) } }
+        (map["pos_y"] as? Number)?.let { v -> posY = v.toInt().let { if (it == -1) -1 else it.coerceIn(0, 10_000) } }
         (map["font_b64"] as? String)?.takeIf { it.isNotBlank() }?.let { b64 ->
             writeB64(java.io.File(appCtx.filesDir, "fonts"), customFontFile, b64)
         }
@@ -739,6 +782,9 @@ class Prefs private constructor(ctx: Context) {
             com.preciseclock.lh.time.Clock.applyPrefs(this)
             com.preciseclock.lh.time.Clock.select(sourceId)
         }
+        // 导入可能把 overlayOn/overlayWindow/islandOn 从关改成开；
+        // 只写偏好不够，得让悬浮窗/岛服务立刻按新开关拉起，否则要重启 App 才生效。
+        runCatching { com.preciseclock.lh.overlay.OverlayController.apply(appCtx) }
         bump()
     }
 
@@ -764,8 +810,15 @@ class Prefs private constructor(ctx: Context) {
     }
 
     companion object {
-        /** 备份格式版本：2 起带 schema 字段 */
-        const val SCHEMA = 2
+        /**
+         * 备份格式版本：2 起带 schema 字段；
+         * 3 起 border_flow_speed 存的是 0~100 百分比（2 及以前是 0.5~2.0 倍率）。
+         */
+        const val SCHEMA = 3
+
+        /** 悬浮窗默认坐标：总览页与悬浮窗页的「重置位置」共用，避免两处默认值漂移。 */
+        const val DEFAULT_POS_X = 40
+        const val DEFAULT_POS_Y = 300
 
         /** 混色默认五色：青、蓝、紫、粉、黄。 */
         val DEFAULT_FLOW_MIX = listOf(

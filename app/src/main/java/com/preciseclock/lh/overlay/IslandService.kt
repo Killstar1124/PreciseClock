@@ -172,6 +172,7 @@ class IslandService : Service() {
     override fun onCreate() {
         super.onCreate()
         alive = true
+        RuntimeState.islandServiceAlive = true
         instanceRef = java.lang.ref.WeakReference(this)
         // 顺序很关键：系统只给 startForegroundService 之后很短的时间窗口，
         // 逾时会异步抛 ForegroundServiceDidNotStartInTimeException 直接崩掉进程。
@@ -211,6 +212,10 @@ class IslandService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            // 通知里的「关闭」不只停服务，还要把设置开关同步关掉；
+            // 否则 prefs.islandOn 仍是 true，重启应用或下次刷新时岛会被重新拉起。
+            prefs.islandOn = false
+            RuntimeState.islandVisible = false
             // 没挂上前台通知就直接 stopSelf 会被系统当成「起了服务却没 startForeground」而崩进程
             if (foregroundStarted) stopSelf()
             return START_NOT_STICKY
@@ -328,6 +333,8 @@ class IslandService : Service() {
         val signature = (activeEvent()?.title ?: "") + "|" + islandLeft() + "|" + subtitle() + "|" + text
         if (signature == lastSub) return@synchronized
         lastSub = signature
+        // 岛通知实际推到 SystemUI 才算可见（进程被回收时通知也会一起消失）。
+        RuntimeState.islandVisible = true
         runCatching {
             getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, build())
         }.onFailure { com.preciseclock.lh.CrashReporter.note(this, "island/notify", it) }
@@ -637,6 +644,8 @@ class IslandService : Service() {
 
     override fun onDestroy() {
         alive = false
+        RuntimeState.islandServiceAlive = false
+        RuntimeState.islandVisible = false
         instanceRef = null
         stopTicker()
         updateThread?.quitSafely()

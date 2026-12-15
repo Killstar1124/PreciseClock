@@ -6,6 +6,7 @@
     <string name="channel_island_name">Super Island Clock</string>
     <string name="channel_island_desc">Show the time on the Super Island via notification</string>
     <string name="overlay_notify_title">Floating clock is running</string>
+    <string name="overlay_notify_title_window">Floating window clock running (tap to return)</string>
     <string name="overlay_notify_text">Tap to return to the app</string>
     <string name="overlay_action_close">Close floating window</string>
 
@@ -14,6 +15,7 @@
     <string name="nav_display">Display</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_about">About</string>
+    <string name="nav_home">Back to home</string>
     <string name="route_overlay_window">Floating Window</string>
     <string name="route_island">Super Island</string>
     <string name="route_appearance">Appearance</string>
@@ -147,6 +149,15 @@
     <string name="about_log_save_failed">Failed to save the log. Try another location.</string>
     <string name="about_log_share_noapp">No app available to share the log</string>
     <string name="about_log_empty">No log entries yet</string>
+    <!-- Friendly Chinese summary for log report (pain point 27) -->
+    <string name="about_log_summary_title">Report summary</string>
+    <string name="about_log_summary_version">App version: %1$s</string>
+    <string name="about_log_summary_device">Device: %1$s</string>
+    <string name="about_log_summary_crashes">Crashes: %1$d</string>
+    <string name="about_log_summary_time">Generated: %1$s</string>
+    <string name="about_log_details_expand">Show technical details</string>
+    <string name="about_log_details_collapse">Hide technical details</string>
+    <string name="about_log_details_hint">Technical fields for developers; ordinary users can skip these</string>
     <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
@@ -156,6 +167,7 @@
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
+    <string name="about_tap_to_check">Up to date · tap to check</string>
     <string name="about_check_error">Update check error: %1$s</string>
     <string name="settings_auto_update_title">Check for Updates on Launch</string>
     <string name="settings_auto_update_summary">Check for updates on launch</string>
@@ -212,6 +224,13 @@
     <string tools:ignore="PluralsCandidate" name="group_dependencies">Dependencies · by organization (%1$d modules)</string>
 
     <!-- Settings -->
+    <!-- Four easily confused "theme" concepts: distinct titles (pain point 23). -->
+    <string name="settings_appearance_mode_title">Appearance Mode</string>
+    <string name="settings_appearance_mode_summary">Light / Dark / Follow system appearance</string>
+    <string name="settings_wallpaper_color_title">Wallpaper Colors</string>
+    <string name="settings_wallpaper_color_summary">Generate colors from the wallpaper (formerly Mount Theme)</string>
+    <string name="settings_wallpaper_style_title">Wallpaper Style</string>
+    <string name="settings_wallpaper_style_summary">Only changes the in-app page background, not the floating clock</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_summary">Light / Dark / System</string>
     <string name="settings_ui_style_title">Interface style</string>
@@ -270,6 +289,15 @@
     <string name="time_syncing_simple">Syncing…</string>
     <string name="time_synced">Synced · %1$dms</string>
     <string name="time_sync_failed">Sync failed: %1$s</string>
+    <string name="home_auto_sync_on">On · recalibrates every %1$d s</string>
+    <string name="home_auto_sync_off">Off · no network calibration</string>
+    <string name="time_quality_label">Quality: %1$s</string>
+    <string name="time_quality_stable">Stable</string>
+    <string name="time_quality_fair">Fair</string>
+    <string name="time_quality_unstable">Unstable</string>
+    <string name="time_quality_few">Few samples</string>
+    <string name="time_quality_unknown">Unknown</string>
+    <string name="time_fallback_badge">Fallback source</string>
     <string name="sync_fail_ntp">NTP server did not respond</string>
     <string name="sync_fail_cleartext">This source uses plain http, which the system blocks. Please switch it to https</string>
     <string name="sync_fail_parse">Could not parse the time from the response</string>
@@ -281,7 +309,8 @@
     <string name="home_launch_title">Start Floating Clock</string>
     <string name="home_launch_running">Running · Tap to Leave</string>
     <string name="home_launch_closed">Floating clock closed</string>
-    <string name="home_launch_hint">Opens the window and leaves the app</string>
+    <string name="home_launch_opened">Floating clock on — go to the home screen to see it</string>
+    <string name="home_launch_hint">Shows the clock over this app</string>
     <string name="home_launch_perm">Grant the overlay permission first</string>
 
     <!-- Display overview -->
@@ -421,7 +450,7 @@
     <string name="backup_export_title">Export Settings</string>
     <string name="backup_export_summary">Copy current settings to the clipboard</string>
     <string name="backup_copied">Settings copied to clipboard</string>
-    <string name="backup_share_title">Export to File</string>
+    <string name="backup_share_title">Save to File</string>
     <string name="backup_share_summary">Choose a location to save the .json settings file</string>
     <string name="backup_exported_file">Settings file saved</string>
     <string name="backup_export_failed">Failed to export file</string>
@@ -436,6 +465,12 @@
     <string name="backup_reset_done">Defaults restored; events and custom sources cleared</string>
     <string name="backup_dialog_label">Paste settings text</string>
     <string name="backup_dialog_summary">Paste previously exported settings; import overwrites matching options. Older backups without the schema field are supported; missing fields stay as-is.</string>
+    <!-- Import overwrite confirmation (pain point 24) -->
+    <string name="backup_import_confirm_title">Import and overwrite?</string>
+    <string name="backup_import_confirm_message">Importing will overwrite the matching settings below; fields not included stay as-is. This cannot be undone. Continue?</string>
+    <string name="backup_import_preview_label">Settings to be overwritten:</string>
+    <string name="backup_import_preview_none">(no recognizable settings)</string>
+    <string name="backup_import_confirm_action">Overwrite &amp; import</string>
 
     <!-- Sources page -->
     <string name="sources_all">All Sources</string>
@@ -476,6 +511,10 @@
     <string name="custom_name_label">Name</string>
     <string name="custom_url_label">Endpoint https://…</string>
     <string name="custom_regex_label">Regex (optional)</string>
+    <string name="custom_regex_invalid">Invalid regex — fix it before saving (not saved)</string>
+    <string name="custom_regex_preview">Parse preview: %1$s</string>
+    <string name="custom_delete_title">Delete this source?</string>
+    <string name="custom_delete_message">Custom source “%1$s” will be deleted. This cannot be undone.</string>
 
     <!-- Credits page -->
     <string name="credits_intro">PreciseClock references or builds on the following projects; thanks for their support.</string>

@@ -140,12 +140,13 @@ fun OverlayWindowPage(
             },
             {
             ArrowPreference(
-                title = stringResource(R.string.window_reset_title),
-                summary = stringResource(R.string.window_reset_summary),
+                title = stringResource(R.string.overlay_reset_pos_title),
+                summary = stringResource(R.string.overlay_reset_pos_summary),
                 startAction = { LeadingIcon(AppIcons.move) },
                 onClick = {
-                    prefs.posX = 40
-                    prefs.posY = 300
+                    // 默认坐标与「显示总览 → 重置悬浮窗位置」共用同一处常量。
+                    prefs.posX = Prefs.DEFAULT_POS_X
+                    prefs.posY = Prefs.DEFAULT_POS_Y
                     // 已挂载的窗口不会因为改 prefs 自己挪位，这里明确要求按新坐标重摆
                     OverlayController.apply(ctx, reposition = true)
                 }

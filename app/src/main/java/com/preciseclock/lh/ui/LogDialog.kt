@@ -13,7 +13,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -35,6 +44,7 @@ import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.animation.AnimatedVisibility
 
 @Composable
 fun LogDialog(show: Boolean, onDismiss: () -> Unit) {
@@ -67,6 +77,9 @@ fun LogDialog(show: Boolean, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss
     ) {
         Column(Modifier.fillMaxWidth()) {
+            // 普通用户友好的中文摘要放最前，技术字段收进可展开区（痛点 27）。
+            LogSummary(ctx = ctx)
+            Spacer(Modifier.height(12.dp))
             ArrowPreference(
                 title = stringResource(R.string.crash_log_app_name),
                 startAction = { LeadingIcon(AppIcons.report) },
@@ -128,6 +141,74 @@ fun LogDialog(show: Boolean, onDismiss: () -> Unit) {
 /** 诊断报告是否为空（基本信息一定有内容，仅做兜底）。 */
 private fun logIsEmpty(ctx: android.content.Context): Boolean =
     collectLog(ctx).isBlank()
+
+/** 日志弹窗里的中文友好摘要 + 可展开的技术详情（痛点 27）。 */
+@Composable
+private fun LogSummary(ctx: android.content.Context) {
+    val scheme = appColors()
+    val styles = appTextStyles()
+    var expanded by remember { mutableStateOf(false) }
+    val version = BuildConfig.VERSION_NAME
+    val device = Build.MODEL
+    val crashCount = runCatching { CrashReporter.crashCount(ctx) }.getOrDefault(0)
+    val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+
+    Column(Modifier.padding(horizontal = 4.dp)) {
+        Text(
+            text = stringResource(R.string.about_log_summary_title),
+            style = styles.title3,
+            color = scheme.onSurface
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.about_log_summary_version, version),
+            style = styles.body2,
+            color = scheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.about_log_summary_device, device),
+            style = styles.body2,
+            color = scheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.about_log_summary_crashes, crashCount),
+            style = styles.body2,
+            color = scheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.about_log_summary_time, time),
+            style = styles.body2,
+            color = scheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(if (expanded) R.string.about_log_details_collapse else R.string.about_log_details_expand),
+            style = styles.body2,
+            color = scheme.primary,
+            modifier = Modifier.clickable { expanded = !expanded }
+        )
+        AnimatedVisibility(visible = expanded) {
+            Column {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.about_log_details_hint),
+                    style = styles.footnote1,
+                    color = scheme.onSurfaceVariantSummary
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = collectLog(ctx),
+                    style = styles.footnote2,
+                    color = scheme.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState())
+                )
+            }
+        }
+    }
+}
 
 /**
  * 汇总一份可直接发回的诊断报告：版本机型、当前时间源与同步状态、提醒相关权限、

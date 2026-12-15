@@ -3,7 +3,13 @@ package com.preciseclock.lh.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,11 +43,32 @@ fun SettingsPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
+    // 两套页面结构不同（LazyColumn vs Column+verticalScroll），无法共用滚动状态对象；
+    // 按风格各自把「滚动索引/偏移」记在 rememberSaveable（基元类型，重组和切风格都不丢），
+    // 切到另一套再切回来时按保存值原位恢复（痛点 22）。
+    // 这些 remember 必须放在 early return 之前，否则条件分支跨越调用会破坏 Compose 的 slot 结构。
+    var savedMiuixIndex by rememberSaveable { mutableStateOf(0) }
+    var savedMiuixOffset by rememberSaveable { mutableStateOf(0) }
+    var savedMaterialScroll by rememberSaveable { mutableStateOf(0f) }
+
     // Material（Mount）与 tiann/KernelSU 一样走独立的纯 M3 分段卡片页面；
     // Miuix 保持原来的实现，两套完全隔离互不影响。
     if (LocalUiStyle.current == "material") {
-        SettingsPageMaterial(prefs, onOpenBackup, onOpenPoetry, onLanguageChanged, contentPadding)
+        SettingsPageMaterial(
+            prefs, onOpenBackup, onOpenPoetry, onLanguageChanged, contentPadding,
+            initialScroll = savedMaterialScroll,
+            onScrollChanged = { savedMaterialScroll = it }
+        )
         return
+    }
+    val miuixListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = savedMiuixIndex,
+        initialFirstVisibleItemScrollOffset = savedMiuixOffset
+    )
+    // 离开（重组到 Material 分支）前把最后位置写回保存状态，回来时据此重建 LazyListState。
+    LaunchedEffect(miuixListState.firstVisibleItemIndex, miuixListState.firstVisibleItemScrollOffset) {
+        savedMiuixIndex = miuixListState.firstVisibleItemIndex
+        savedMiuixOffset = miuixListState.firstVisibleItemScrollOffset
     }
     val ctx = LocalContext.current
     val scheme = appColors()
@@ -92,12 +119,12 @@ fun SettingsPage(
     val tBar = stringResource(R.string.group_bar)
     val tData = stringResource(R.string.group_data)
 
-    PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
+    PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior, listState = miuixListState) {
         groupTitle(tAppearance)
         groupCard {
             OverlayDropdownPreference(
-                title = stringResource(R.string.settings_theme_title),
-                summary = stringResource(R.string.settings_theme_summary),
+                title = stringResource(R.string.settings_appearance_mode_title),
+                summary = stringResource(R.string.settings_appearance_mode_summary),
                 startAction = { LeadingIcon(AppIcons.sun) },
                 items = themeLabels,
                 selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
@@ -113,8 +140,8 @@ fun SettingsPage(
             )
             // KSU 的层级：Mount 主题开关下面展开四个主题选项
             SwitchPreference(
-                title = stringResource(R.string.settings_mount_title),
-                summary = stringResource(R.string.settings_mount_summary),
+                title = stringResource(R.string.settings_wallpaper_color_title),
+                summary = stringResource(R.string.settings_wallpaper_color_summary),
                 checked = prefs.monet,
                 startAction = { LeadingIcon(AppIcons.palette) },
                 onCheckedChange = { prefs.monet = it }
@@ -163,8 +190,8 @@ fun SettingsPage(
                 }
             }
             OverlayDropdownPreference(
-                title = stringResource(R.string.settings_wallpaper_title),
-                summary = stringResource(R.string.settings_wallpaper_summary),
+                title = stringResource(R.string.settings_wallpaper_style_title),
+                summary = stringResource(R.string.settings_wallpaper_style_summary),
                 startAction = { LeadingIcon(AppIcons.image) },
                 items = wallpaperLabels,
                 selectedIndex = WALLPAPER_KEYS.indexOf(prefs.wallpaper).coerceAtLeast(0),
@@ -253,13 +280,7 @@ fun SettingsPage(
 
         groupTitle(tData)
         groupCard {
-            SwitchPreference(
-                title = stringResource(R.string.settings_auto_update_title),
-                summary = stringResource(R.string.settings_auto_update_summary),
-                checked = prefs.autoCheckUpdate,
-                startAction = { LeadingIcon(AppIcons.refresh) },
-                onCheckedChange = { prefs.autoCheckUpdate = it }
-            )
+            // 自动更新开关已合并到关于页的检查更新处（痛点 26），这里不再重复。
             ArrowPreference(
                 title = stringResource(R.string.home_poetry_title),
                 summary = stringResource(R.string.home_poetry_summary),
