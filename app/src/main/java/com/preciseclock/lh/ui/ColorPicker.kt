@@ -38,10 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 /** 取色器快捷色板（与悬浮窗光效预设一致）；0 表示自动跟随，不在此列表里。 */
 internal val FLOW_COLOR_PRESETS = listOf(
@@ -109,7 +108,7 @@ internal fun ColorPickerDialog(
     val customMix = mix.filter { it !in PRESET_ARGB }
     val indPx = with(LocalDensity.current) { IndicatorDp.toPx() }
 
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(R.string.color_picker_title),
         onDismissRequest = onDismiss

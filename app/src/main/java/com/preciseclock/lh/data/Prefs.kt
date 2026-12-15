@@ -96,6 +96,34 @@ class Prefs private constructor(ctx: Context) {
     }
 
     // ---------- 外观 ----------
+    /**
+     * 界面风格：miuix（默认，HyperOS 风格）/ material（Material 3，Monet 动态色，与 KSU 一致）。
+     * 两套界面并存，设置里随时切换，不触碰任何业务配置。
+     */
+    var uiStyle: String
+        get() = s("ui_style", "miuix")
+        set(v) = put("ui_style", v)
+
+    /** AMOLED 纯黑背景；对齐 KSU 的「纯黑背景」。 */
+    var amoled: Boolean
+        get() = b("amoled", false)
+        set(v) = put("amoled", v)
+
+    /** 强调色种子（ARGB，0 = 跟随壁纸）；对齐 KSU Monet 的「强调色」。 */
+    var accentSeed: Int
+        get() = i("accent_seed", 0)
+        set(v) = put("accent_seed", v)
+
+    /** 色彩主题（色彩标准）：2021 / 2025；对齐 KSU 的「色彩主题」。 */
+    var colorSpec: String
+        get() = s("color_spec", "2025")
+        set(v) = put("color_spec", v)
+
+    /** 色彩风格：tonalSpot / vibrant / expressive / neutral 等；对齐 KSU 的「色彩风格」。 */
+    var paletteStyle: String
+        get() = s("palette_style", "tonalSpot")
+        set(v) = put("palette_style", v)
+
     /** system / light / dark */
     var themeMode: String
         get() = s("theme_mode", "system")
@@ -134,6 +162,26 @@ class Prefs private constructor(ctx: Context) {
     var fabEnabled: Boolean
         get() = b("fab_enabled", true)
         set(v) = put("fab_enabled", v)
+
+    /** 是否显示首页的古诗词卡片（开关在「设置 → 诗词」） */
+    var showHomePoetry: Boolean
+        get() = b("show_home_poetry", true)
+        set(v) = put("show_home_poetry", v)
+
+    /** 诗词来源：jinrishici（今日诗词 API）/ local（本地内置） */
+    var poetrySource: String
+        get() = s("poetry_source", "jinrishici")
+        set(v) = put("poetry_source", v)
+
+    /** 今日诗词 API 地址（可自定义） */
+    var poetryApi: String
+        get() = s("poetry_api", "https://v2.jinrishici.com/one.json")
+        set(v) = put("poetry_api", v)
+
+    /** 是否显示诗词出处（朝代 · 作者 · 标题） */
+    var poetryShowOrigin: Boolean
+        get() = b("poetry_show_origin", true)
+        set(v) = put("poetry_show_origin", v)
 
     /** 浮钮直径，44–72dp，默认 56dp */
     var fabSize: Int
@@ -386,9 +434,28 @@ class Prefs private constructor(ctx: Context) {
         get() = b("click_to_app", true)
         set(v) = put("click_to_app", v)
 
+    /**
+     * 长按悬浮窗立即校时。
+     *
+     * 默认开启：用户盯着悬浮窗看准不准时，最直接的动作就是「当场再校一次」，
+     * 不必切回应用点同步。与单击（打开应用）靠时长区分，不延迟单击手感。
+     */
+    var longPressSync: Boolean
+        get() = b("long_press_sync", true)
+        set(v) = put("long_press_sync", v)
+
     var lockPosition: Boolean
         get() = b("lock_position", false)
         set(v) = put("lock_position", v)
+
+    /**
+     * 悬浮窗明暗自适应：开启后按系统当前主题自动选一套预设配色（深底浅字 / 浅底深字），
+     * 覆盖手设的底色/文字色，保证 pill / 点阵 / 穿透三种样式在任何壁纸下都有足够对比度。
+     * 关闭时沿用用户手设的配色。
+     */
+    var overlayAutoTheme: Boolean
+        get() = b("overlay_auto_theme", false)
+        set(v) = put("overlay_auto_theme", v)
 
     var rememberPosition: Boolean
         get() = b("remember_position", true)
@@ -518,6 +585,7 @@ class Prefs private constructor(ctx: Context) {
         "show_rtt" to showRtt,
         "show_close" to showCloseButton,
         "click_to_app" to clickToApp,
+        "long_press_sync" to longPressSync,
         "lock_position" to lockPosition,
         "remember_position" to rememberPosition,
         "keep_screen_on" to keepScreenOn,
@@ -615,6 +683,7 @@ class Prefs private constructor(ctx: Context) {
         (map["show_rtt"] as? Boolean)?.let { showRtt = it }
         (map["show_close"] as? Boolean)?.let { showCloseButton = it }
         (map["click_to_app"] as? Boolean)?.let { clickToApp = it }
+        (map["long_press_sync"] as? Boolean)?.let { longPressSync = it }
         (map["lock_position"] as? Boolean)?.let { lockPosition = it }
         (map["remember_position"] as? Boolean)?.let { rememberPosition = it }
         (map["keep_screen_on"] as? Boolean)?.let { keepScreenOn = it }

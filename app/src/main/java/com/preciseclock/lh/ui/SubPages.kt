@@ -35,15 +35,14 @@ import com.preciseclock.lh.data.ChangelogCategory
 import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.time.TimeFmt
 import org.json.JSONObject
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // ---------------- 主题与颜色 ----------------
@@ -69,7 +68,8 @@ fun SyncPage(
     val syncOptions = listOf(0, 5, 10, 30, 60, 120, 300)
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupCard {
+        groupCardRows(
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.sync_auto_title),
                 summary = stringResource(R.string.sync_auto_summary),
@@ -81,6 +81,8 @@ fun SyncPage(
                 selectedIndex = syncOptions.indexOf(prefs.autoIntervalSec).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.autoIntervalSec = syncOptions[it] }
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.sync_compensate_title),
                 summary = stringResource(R.string.sync_compensate_summary),
@@ -88,6 +90,8 @@ fun SyncPage(
                 startAction = { LeadingIcon(AppIcons.gauge) },
                 onCheckedChange = { prefs.compensateDelay = it }
             )
+            },
+            {
             SliderPreference(
                 value = prefs.customOffsetMs.toFloat(),
                 onValueChange = { prefs.customOffsetMs = it.toInt() },
@@ -100,7 +104,8 @@ fun SyncPage(
                 showKeyPoints = true,
                 keyPoints = listOf(-5000f, -2500f, 0f, 2500f, 5000f)
             )
-        }
+            },
+        )
     }
 }
 
@@ -112,6 +117,8 @@ fun BackupPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
+    val scheme = appColors()
+    val styles = appTextStyles()
     val ctx = LocalContext.current
     val res = LocalResources.current
     var showImportDialog by remember { mutableStateOf(false) }
@@ -154,7 +161,8 @@ fun BackupPage(
     }
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
-        groupCard {
+        groupCardRows(
+            {
             ArrowPreference(
                 title = stringResource(R.string.backup_export_title),
                 summary = stringResource(R.string.backup_export_summary),
@@ -168,6 +176,8 @@ fun BackupPage(
                     toast(ctx, res.getString(R.string.backup_copied))
                 }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.backup_share_title),
                 summary = stringResource(R.string.backup_share_summary),
@@ -176,6 +186,8 @@ fun BackupPage(
                     exportToFile.launch("precise-clock-config.json")
                 }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.backup_import_title),
                 summary = stringResource(R.string.backup_import_summary),
@@ -185,6 +197,8 @@ fun BackupPage(
                     showImportDialog = true
                 }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.backup_import_file_title),
                 summary = stringResource(R.string.backup_import_file_summary),
@@ -193,17 +207,20 @@ fun BackupPage(
                     importFromFile.launch(arrayOf("application/json", "text/plain", "*/*"))
                 }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.backup_reset_title),
                 summary = stringResource(R.string.backup_reset_summary),
                 startAction = { LeadingIcon(AppIcons.refresh) },
                 onClick = { showResetDialog = true }
             )
-        }
+            },
+        )
     }
 
     // 恢复默认：清设置 + 事件 + 校准 + 自定义源，不可撤销，故先确认
-    OverlayDialog(
+    AppDialog(
         show = showResetDialog,
         title = stringResource(R.string.backup_reset_confirm_title),
         onDismissRequest = { showResetDialog = false }
@@ -211,8 +228,8 @@ fun BackupPage(
         Column(Modifier.padding(24.dp)) {
             Text(
                 text = stringResource(R.string.backup_reset_confirm_message),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface
+                style = styles.body2,
+                color = scheme.onSurface
             )
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -289,8 +306,8 @@ fun TextInfoPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupCard {
@@ -310,8 +327,8 @@ fun ChangelogPage(
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     // 更新日志条目是数据而非资源，按当前生效语言取中文或英文（appLang 为空时即系统语言）
     val english = LocalConfiguration.current.locales.let { if (it.size() > 0) it[0].language else "" } == "en"
 

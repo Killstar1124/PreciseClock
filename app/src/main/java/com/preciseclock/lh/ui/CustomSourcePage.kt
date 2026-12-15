@@ -30,7 +30,7 @@ import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.time.Sources
 import com.preciseclock.lh.time.TimeEndpoint
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -38,8 +38,8 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.preciseclock.lh.ui.MTextField as TextField
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -57,8 +57,8 @@ fun CustomSourcePage(
 ) {
     val ctx = LocalContext.current
     val res = LocalResources.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
 
     var names by remember { mutableStateOf(Sources.custom.map { it.label }) }
     var editing by remember { mutableStateOf<String?>(null) }

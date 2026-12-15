@@ -20,7 +20,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import com.preciseclock.lh.ui.AppSnackbar
@@ -34,6 +38,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -74,7 +82,7 @@ import com.preciseclock.lh.ui.EventPage
 import com.preciseclock.lh.ui.FabPage
 import com.preciseclock.lh.ui.LiquidGlassBottomBar
 import com.preciseclock.lh.ui.AppIcons
-import com.preciseclock.lh.ui.GlassLaunchButton
+import com.preciseclock.lh.ui.LaunchFab
 import com.preciseclock.lh.ui.toggleOverlayFromApp
 import com.preciseclock.lh.ui.MainNav
 import com.preciseclock.lh.ui.OnboardingOverlay
@@ -84,6 +92,7 @@ import com.preciseclock.lh.ui.ChangelogPage
 import com.preciseclock.lh.ui.OverlayWindowPage
 import com.preciseclock.lh.ui.IslandPage
 import com.preciseclock.lh.ui.SettingsPage
+import com.preciseclock.lh.ui.PoetryPage
 import com.preciseclock.lh.ui.SyncPage
 import com.preciseclock.lh.ui.TextInfoPage
 import com.preciseclock.lh.ui.TimePage
@@ -164,6 +173,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
+        // 与 KSU 一致：Q+ 关闭导航栏对比度强制，避免系统给底栏加一层灰底
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         showLastCrashIfAny()
         consumeOpenIntent(intent)
         val prefs = Prefs.get(this)
@@ -185,7 +198,16 @@ class MainActivity : ComponentActivity() {
             val mode = remember(rev) { prefs.themeMode }
             val monet = remember(rev) { prefs.monet }
             val scale = remember(rev) { prefs.uiScale }
-            AppTheme(mode = mode, monet = monet, uiScale = scale) {
+            val style = remember(rev) { prefs.uiStyle }
+            val amoled = remember(rev) { prefs.amoled }
+            val accentSeed = remember(rev) { prefs.accentSeed }
+            val colorSpec = remember(rev) { prefs.colorSpec }
+            val paletteStyle = remember(rev) { prefs.paletteStyle }
+            AppTheme(
+                mode = mode, monet = monet, uiScale = scale, uiStyle = style,
+                amoled = amoled, accentSeed = accentSeed, colorSpec = colorSpec,
+                paletteStyle = paletteStyle
+            ) {
                 AppRoot(
                     prefs,
                     onLanguageChanged = { activity.recreate() }
@@ -359,6 +381,7 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     CustomSource(R.string.route_custom_source),
     TimeSource(R.string.route_time_source),
     Backup(R.string.route_backup),
+    Poetry(R.string.route_poetry),
     Credits(R.string.route_credits),
     Changelog(R.string.route_changelog),
     Privacy(R.string.route_privacy),
@@ -558,9 +581,15 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
+                                AppRoute.Poetry -> PoetryPage(
+                                    prefs = prefs,
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
                                 AppRoute.Settings -> SettingsPage(
                                     prefs = prefs,
                                     onOpenBackup = { open(AppRoute.Backup) },
+                                    onOpenPoetry = { open(AppRoute.Poetry) },
                                     onLanguageChanged = onLanguageChanged,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
@@ -624,6 +653,7 @@ private fun ClockShell(
     val pager = rememberPagerState(pageCount = { rootRoutes.size })
     val selection = rememberShellSelection(pager)
     val glassOn = prefs.blurEnabled && Build.VERSION.SDK_INT >= 33
+    val materialStyle = com.preciseclock.lh.ui.LocalUiStyle.current == "material"
     // 只有「开 / 关」两态：开就是完整液态玻璃（模糊 + 折射），关就退回实色底栏。
     val glassIntensity = 1f
     // 每个页面自己记录一份捕获层（顶栏玻璃已经要用它），底栏直接复用当前选中页的那一份。
@@ -647,7 +677,13 @@ private fun ClockShell(
         bottomBar = {
             // Both presentations consume the exact same coordinator. LiquidGlass motion is unchanged.
             Box {
-            if (prefs.floatingBar) {
+            if (com.preciseclock.lh.ui.LocalUiStyle.current == "material") {
+                com.preciseclock.lh.ui.MaterialBottomBar(
+                    items = MainNav,
+                    selectedIndex = selection.selectedIndex,
+                    onSelect = selection::select
+                )
+            } else if (prefs.floatingBar) {
                 LiquidGlassBottomBar(
                     backdrop = barBackdrop,
                     selectedIndex = selection.selectedIndex,
@@ -668,7 +704,11 @@ private fun ClockShell(
             }
         }
     ) { inner ->
-        Box(Modifier.fillMaxSize().background(scheme.surface)) {
+        Box(Modifier.fillMaxSize().background(
+            if (com.preciseclock.lh.ui.LocalUiStyle.current == "material")
+                androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+            else scheme.surface
+        )) {
             HorizontalPager(
                 state = pager,
                 overscrollEffect = null,
@@ -681,7 +721,9 @@ private fun ClockShell(
                     { bd: LayerBackdrop -> if (pageBackdrops[index] !== bd) pageBackdrops[index] = bd }
                 }
                 CompositionLocalProvider(
-                    LocalPageBackdropSink provides backdropSink
+                    LocalPageBackdropSink provides backdropSink,
+                    com.preciseclock.lh.ui.LocalPageActive provides
+                        (index == selection.selectedIndex),
                 ) {
                     // Pass bottom clearance as scroll content padding, not a clipped opaque strip.
                     page(index, inner.calculateBottomPadding())
@@ -702,24 +744,16 @@ private fun ClockShell(
                     .align(Alignment.BottomEnd)
                     .padding(
                         end = prefs.fabMarginEnd.dp,
-                        bottom = inner.calculateBottomPadding() + 16.dp,
+                        // Material 的 ShortNavigationBar 较高，FAB 额外抬高避免与底栏重叠
+                        bottom = inner.calculateBottomPadding() +
+                            if (com.preciseclock.lh.ui.LocalUiStyle.current == "material") 20.dp else 16.dp,
                     )
             ) {
-                val fabSizeDp = prefs.fabSize.dp
-                // 横向拉伸：单侧内边距 ×2 加到宽度上，0 就是等宽方形
-                val fabWidthDp = (prefs.fabSize + prefs.fabPad * 2).dp
-                // 图标颜色/材质/不透明度都在「启动浮钮」页里可调，这里只负责取值
-                val fabIconColor = fabTintColor(prefs.fabTint, MiuixTheme.colorScheme.primary)
-                val fabIconScale = prefs.fabIconScale / 46f
-                GlassLaunchButton(
+                LaunchFab(
+                    prefs = prefs,
                     backdrop = barBackdrop,
                     blurEnabled = prefs.glassBar && glassOn,
                     intensity = glassIntensity,
-                    surfaceAlpha = prefs.fabOpacity / 100f,
-                    glass = prefs.fabGlass,
-                    buttonSize = fabSizeDp,
-                    buttonWidth = fabWidthDp,
-                    shape = fabShape(prefs.fabCorner),
                     active = overlayRunning,
                     onLongPress = onOpenAppearance,
                     // 与「操作」组那一行共用同一份开关逻辑，避免两处行为跑偏
@@ -730,19 +764,8 @@ private fun ClockShell(
                             overlayPermitted = overlayPermitted,
                             onRequestOverlay = onRequestOverlay,
                         )
-                    }
-                ) {
-                    FabButtonIcon(
-                        icon = prefs.fabIcon,
-                        tint = fabIconColor,
-                        heightDp = fabSizeDp,
-                        scale = fabIconScale,
-                        running = overlayRunning,
-                        runningDesc = stringResource(R.string.home_launch_running),
-                        idleDesc = stringResource(R.string.home_launch_title),
-                        clockDesc = stringResource(R.string.route_fab),
-                    )
-                }
+                    },
+                )
             }
         }
     }
@@ -763,13 +786,24 @@ private fun ClockPageFrame(
     content: @Composable (PaddingValues, top.yukonga.miuix.kmp.basic.ScrollBehavior, top.yukonga.miuix.kmp.blur.Backdrop?) -> Unit
 ) {
     val scheme = MiuixTheme.colorScheme
+    val materialStyle = com.preciseclock.lh.ui.LocalUiStyle.current == "material"
     // 页面可以在顶栏右侧放动作（例如时间源管理的「编辑 / 完成」）
     // 顶栏动作容器：由页面在 content 里写入，顶栏读它
-    val topBarActions = androidx.compose.runtime.remember {
+    // 风格切换时重建 chrome 状态，避免 Miuix 的折叠状态/顶栏动作残留到 Material，反之亦然。
+    val topBarActions = androidx.compose.runtime.remember(materialStyle) {
         com.preciseclock.lh.ui.TopBarActionsHolder()
     }
-    val behavior = MiuixScrollBehavior(rememberTopAppBarState())
-    val backdrop = rememberLayerBackdrop(backgroundColor = scheme.surface)
+    val behavior = androidx.compose.runtime.key(materialStyle) {
+        MiuixScrollBehavior(rememberTopAppBarState())
+    }
+    // Material 的可折叠顶栏用 M3 的 scrollBehavior，与 Miuix 的 behavior 分开。
+    val materialTopBarState = androidx.compose.material3.rememberTopAppBarState()
+    val materialScrollBehavior =
+        androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior(materialTopBarState)
+    val chromeSurface = if (materialStyle) {
+        androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+    } else scheme.surface
+    val backdrop = rememberLayerBackdrop(backgroundColor = chromeSurface)
     val glassBackdrop = if (prefs.blurEnabled && Build.VERSION.SDK_INT >= 33) backdrop else null
     // 上报给外壳：底栏直接采样这一层，不再自己录一遍全屏。
     val backdropSink = LocalPageBackdropSink.current
@@ -791,52 +825,87 @@ private fun ClockPageFrame(
             }
         }
     }
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = scheme.surface,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            if (glassBackdrop != null) {
-                GlassTopAppBar(
+    if (materialStyle) {
+        // ── Material（Mount）：纯 AndroidX M3 Scaffold，与 KSU 完全同一套壳层 ──
+        // 不再经过 Miuix Scaffold / layerBackdrop / backgroundBrush。
+        androidx.compose.material3.Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            // KSU Material：页面容器色用 surfaceContainer，与顶栏同色形成一体背景。
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+            // KSU ExpressiveScaffold 用默认 safeDrawing insets；contentWindowInsets=0 会让
+            // LargeFlexibleTopAppBar 的折叠锚点错乱，导致上滑不收缩。
+            contentWindowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+            ),
+            topBar = {
+                com.preciseclock.lh.ui.MaterialTopBar(
                     title = title,
-                    largeTitle = title,
-                    expandable = !wide,
-                    progressiveBlur = true,
-                    backdrop = glassBackdrop,
-                    scrollBehavior = behavior,
-                    navigationIcon = backIcon,
+                    onBack = onBack,
+                    scrollBehavior = materialScrollBehavior,
                     actions = { topBarActions.content?.invoke(this) }
                 )
-            } else {
-                TopAppBar(
-                    title = title,
-                    largeTitle = title,
-                    expandable = !wide,
-                    scrollBehavior = behavior,
-                    navigationIcon = backIcon,
-                    actions = { topBarActions.content?.invoke(this) }
-                )
+            },
+        ) { inner ->
+            val systemBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
+                .asPaddingValues().calculateBottomPadding()
+            val padding = PaddingValues(
+                top = inner.calculateTopPadding(),
+                bottom = maxOf(inner.calculateBottomPadding(), bottomSpace, systemBottom),
+            )
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.preciseclock.lh.ui.LocalTopBarActions provides topBarActions,
+                com.preciseclock.lh.ui.LocalMaterialScrollBehavior provides materialScrollBehavior,
+            ) {
+                content(padding, behavior, null)
             }
         }
-    ) { inner ->
-        val systemBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
-            .asPaddingValues().calculateBottomPadding()
-        val padding = PaddingValues(
-            top = inner.calculateTopPadding(),
-            bottom = maxOf(inner.calculateBottomPadding(), bottomSpace, systemBottom) + 16.dp
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                // 与外壳同理：不出玻璃时就不录制这一层，省掉每帧一次全屏离屏绘制。
-                .then(if (glassBackdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                .background(scheme.surface)
-                .background(backgroundBrush(prefs.wallpaper, scheme.surface, scheme.surfaceContainer))
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.preciseclock.lh.ui.LocalTopBarActions provides topBarActions
+    } else {
+        // ── Miuix 风格：保留原来的 Miuix Scaffold 与玻璃管线 ──
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = chromeSurface,
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                if (glassBackdrop != null) {
+                    GlassTopAppBar(
+                        title = title,
+                        largeTitle = title,
+                        expandable = !wide,
+                        progressiveBlur = true,
+                        backdrop = glassBackdrop,
+                        scrollBehavior = behavior,
+                        navigationIcon = backIcon,
+                        actions = { topBarActions.content?.invoke(this) }
+                    )
+                } else {
+                    TopAppBar(
+                        title = title,
+                        largeTitle = title,
+                        expandable = !wide,
+                        scrollBehavior = behavior,
+                        navigationIcon = backIcon,
+                        actions = { topBarActions.content?.invoke(this) }
+                    )
+                }
+            }
+        ) { inner ->
+            val systemBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
+                .asPaddingValues().calculateBottomPadding()
+            val padding = PaddingValues(
+                top = inner.calculateTopPadding(),
+                bottom = maxOf(inner.calculateBottomPadding(), bottomSpace, systemBottom) + 16.dp
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (glassBackdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .background(backgroundBrush(prefs.wallpaper, scheme.surface, scheme.surfaceContainer))
             ) {
-                content(padding, behavior, glassBackdrop)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.preciseclock.lh.ui.LocalTopBarActions provides topBarActions,
+                ) {
+                    content(padding, behavior, glassBackdrop)
+                }
             }
         }
     }

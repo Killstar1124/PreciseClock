@@ -12,8 +12,8 @@ import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.overlay.OverlayController
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -29,8 +29,8 @@ fun OverlayWindowPage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val tWindow = stringResource(R.string.group_window)
     val tAppearance = stringResource(R.string.group_appearance)
     val tInteraction = stringResource(R.string.group_interaction)
@@ -38,7 +38,8 @@ fun OverlayWindowPage(
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupTitle(tWindow)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.window_enable_title),
                 summary = stringResource(R.string.overlay_window_summary),
@@ -54,6 +55,8 @@ fun OverlayWindowPage(
                 }
             )
 
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.window_permission_title),
                 summary = if (overlayPermitted) stringResource(R.string.window_permission_granted)
@@ -70,7 +73,8 @@ fun OverlayWindowPage(
                 },
                 onClick = { if (!overlayPermitted) onRequestOverlay() }
             )
-        }
+            },
+        )
 
         groupTitle(tAppearance)
         groupCard {
@@ -87,7 +91,8 @@ fun OverlayWindowPage(
         }
 
         groupTitle(tInteraction)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.window_close_title),
                 summary = if (prefs.overlayStyle == "pill")
@@ -97,6 +102,8 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.close) },
                 onCheckedChange = { prefs.showCloseButton = it }
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.window_click_title),
                 summary = stringResource(R.string.window_click_summary),
@@ -104,10 +111,12 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.openApp) },
                 onCheckedChange = { prefs.clickToApp = it }
             )
-        }
+            },
+        )
 
         groupTitle(tPosition)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.window_lock_title),
                 summary = if (prefs.lockPosition) stringResource(R.string.window_lock_on)
@@ -119,6 +128,8 @@ fun OverlayWindowPage(
                     OverlayController.apply(ctx)
                 }
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.window_remember_title),
                 summary = stringResource(R.string.window_remember_summary),
@@ -126,6 +137,8 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.bookmark) },
                 onCheckedChange = { prefs.rememberPosition = it }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.window_reset_title),
                 summary = stringResource(R.string.window_reset_summary),
@@ -137,6 +150,7 @@ fun OverlayWindowPage(
                     OverlayController.apply(ctx, reposition = true)
                 }
             )
-        }
+            },
+        )
     }
 }

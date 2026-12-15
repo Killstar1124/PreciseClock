@@ -48,14 +48,14 @@ import com.preciseclock.lh.time.precision
 import com.preciseclock.lh.time.TimePrecision
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
+import com.preciseclock.lh.ui.MBasicComponent as BasicComponent
+import com.preciseclock.lh.ui.MCardRaw as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -80,7 +80,9 @@ fun TimeSourcePage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
+    // 订阅 Clock.version：每次同步后刷新各时间源健康度状态。
+    Clock.version
+    val scheme = appColors()
     var rev by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
 
@@ -124,7 +126,10 @@ fun TimeSourcePage(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .then(
+                if (LocalUiStyle.current == "material") Modifier
+                else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            ),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
@@ -181,7 +186,15 @@ fun TimeSourcePage(
                                 if (endpoint.precision == TimePrecision.Second) {
                                     append(stringResource(R.string.source_precision_second))
                                 }
-                                if (selected) append(stringResource(R.string.source_current))
+                                append(
+                                     when (Clock.sourceHealth(endpoint.id)) {
+                                         com.preciseclock.lh.time.SourceHealth.Healthy -> stringResource(R.string.source_health_ok)
+                                         com.preciseclock.lh.time.SourceHealth.Degraded -> stringResource(R.string.source_health_degraded)
+                                         com.preciseclock.lh.time.SourceHealth.Unhealthy -> stringResource(R.string.source_health_bad)
+                                         else -> stringResource(R.string.source_health_unknown)
+                                     }
+                                 )
+                                 if (selected) append(stringResource(R.string.source_current))
                             },
                             insideMargin = PaddingValues(18.dp, 12.dp),
                             onClick = {
@@ -302,7 +315,7 @@ fun TimeSourcePage(
 
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
-                val styles = MiuixTheme.textStyles
+                val styles = appTextStyles()
                 top.yukonga.miuix.kmp.basic.Text(
                     text = stringResource(R.string.source_precision_hint),
                     style = styles.footnote1,
@@ -313,7 +326,7 @@ fun TimeSourcePage(
 
         item {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
-                val styles = MiuixTheme.textStyles
+                val styles = appTextStyles()
                 top.yukonga.miuix.kmp.basic.Text(
                     text = stringResource(R.string.source_reorder_hint),
                     style = styles.footnote1,

@@ -14,10 +14,11 @@ import com.preciseclock.lh.data.Prefs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+// MD3 代理：Material 风格下渲染 Material 3 组件，Miuix 风格下透传原组件
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
+import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LANG_KEYS = listOf("", "zh", "en")
@@ -31,17 +32,50 @@ private val LANG_KEYS = listOf("", "zh", "en")
 fun SettingsPage(
     prefs: Prefs,
     onOpenBackup: () -> Unit,
+    onOpenPoetry: () -> Unit,
     onLanguageChanged: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
+    // Material（Mount）与 tiann/KernelSU 一样走独立的纯 M3 分段卡片页面；
+    // Miuix 保持原来的实现，两套完全隔离互不影响。
+    if (LocalUiStyle.current == "material") {
+        SettingsPageMaterial(prefs, onOpenBackup, onOpenPoetry, onLanguageChanged, contentPadding)
+        return
+    }
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
+    val isMaterial = false
     val themeLabels = listOf(
         stringResource(R.string.theme_system),
         stringResource(R.string.theme_light),
         stringResource(R.string.theme_dark)
+    )
+    val uiStyleLabels = listOf(
+        stringResource(R.string.settings_ui_style_miuix),
+        stringResource(R.string.settings_ui_style_material)
+    )
+    // KSU Monet 高级配色：强调色 / 色彩主题 / 色彩风格（开启壁纸取色后才显示）
+    val accentValues = listOf(0, 0xFF8AADF4.toInt(), 0xFF3B7DF5.toInt(), 0xFF9C27B0.toInt(),
+        0xFF00897B.toInt(), 0xFFE65100.toInt(), 0xFFC62828.toInt())
+    val accentLabels = listOf(
+        stringResource(R.string.settings_accent_default),
+        stringResource(R.string.settings_accent_blue),
+        stringResource(R.string.settings_accent_sky),
+        stringResource(R.string.settings_accent_purple),
+        stringResource(R.string.settings_accent_teal),
+        stringResource(R.string.settings_accent_orange),
+        stringResource(R.string.settings_accent_red),
+    )
+    val specLabels = listOf("2025", "2021")
+    val paletteKeys = listOf("tonalSpot", "vibrant", "expressive", "neutral", "monochrome")
+    val paletteLabels = listOf(
+        stringResource(R.string.settings_palette_tonal),
+        stringResource(R.string.settings_palette_vibrant),
+        stringResource(R.string.settings_palette_expressive),
+        stringResource(R.string.settings_palette_neutral),
+        stringResource(R.string.settings_palette_monochrome),
     )
     val languageLabels = listOf(
         stringResource(R.string.language_system),
@@ -69,6 +103,15 @@ fun SettingsPage(
                 selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.themeMode = THEME_KEYS[it] }
             )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.settings_ui_style_title),
+                summary = stringResource(R.string.settings_ui_style_summary),
+                startAction = { LeadingIcon(AppIcons.layout) },
+                items = uiStyleLabels,
+                selectedIndex = if (prefs.uiStyle == "material") 1 else 0,
+                onSelectedIndexChange = { prefs.uiStyle = if (it == 1) "material" else "miuix" }
+            )
+            // KSU 的层级：Mount 主题开关下面展开四个主题选项
             SwitchPreference(
                 title = stringResource(R.string.settings_mount_title),
                 summary = stringResource(R.string.settings_mount_summary),
@@ -76,6 +119,49 @@ fun SettingsPage(
                 startAction = { LeadingIcon(AppIcons.palette) },
                 onCheckedChange = { prefs.monet = it }
             )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = prefs.monet,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(
+                    expandFrom = Alignment.Top
+                ),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(
+                    shrinkTowards = Alignment.Top
+                )
+            ) {
+                Column {
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_amoled_title),
+                        summary = stringResource(R.string.settings_amoled_summary),
+                        checked = prefs.amoled,
+                        startAction = { LeadingIcon(AppIcons.brightness) },
+                        onCheckedChange = { prefs.amoled = it }
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.settings_accent_title),
+                        summary = stringResource(R.string.settings_accent_summary),
+                        startAction = { LeadingIcon(AppIcons.palette) },
+                        items = accentLabels,
+                        selectedIndex = accentValues.indexOf(prefs.accentSeed).coerceAtLeast(0),
+                        onSelectedIndexChange = { prefs.accentSeed = accentValues[it] }
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.settings_color_spec_title),
+                        summary = stringResource(R.string.settings_color_spec_summary),
+                        startAction = { LeadingIcon(AppIcons.tune) },
+                        items = specLabels,
+                        selectedIndex = specLabels.indexOf(prefs.colorSpec).coerceAtLeast(0),
+                        onSelectedIndexChange = { prefs.colorSpec = specLabels[it] }
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.settings_palette_title),
+                        summary = stringResource(R.string.settings_palette_summary),
+                        startAction = { LeadingIcon(AppIcons.palette) },
+                        items = paletteLabels,
+                        selectedIndex = paletteKeys.indexOf(prefs.paletteStyle).coerceAtLeast(0),
+                        onSelectedIndexChange = { prefs.paletteStyle = paletteKeys[it] }
+                    )
+                }
+            }
             OverlayDropdownPreference(
                 title = stringResource(R.string.settings_wallpaper_title),
                 summary = stringResource(R.string.settings_wallpaper_summary),
@@ -114,52 +200,55 @@ fun SettingsPage(
             )
         }
 
-        groupTitle(tBar)
-        groupCard {
-            SwitchPreference(
-                title = stringResource(R.string.settings_floating_bar_title),
-                summary = stringResource(R.string.settings_floating_bar_summary),
-                checked = prefs.floatingBar,
-                startAction = { LeadingIcon(AppIcons.layout) },
-                onCheckedChange = { prefs.floatingBar = it }
-            )
-            // 和系统设置一样：悬浮底栏关掉，下面这条整行收起（带展开/收起动画，不是直接消失）
-            androidx.compose.animation.AnimatedVisibility(
-                visible = prefs.floatingBar,
-                enter = androidx.compose.animation.fadeIn(
-                    animationSpec = androidx.compose.animation.core.tween(180)
-                ) + androidx.compose.animation.expandVertically(
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 220,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    ),
-                    expandFrom = Alignment.Top
-                ),
-                exit = androidx.compose.animation.fadeOut(
-                    animationSpec = androidx.compose.animation.core.tween(140)
-                ) + androidx.compose.animation.shrinkVertically(
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 200,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    ),
-                    shrinkTowards = Alignment.Top
-                )
-            ) {
+        // KSU 的 Material 模式是独立体系：不显示 Miuix 专属的底栏调节项（浮动底栏 / 玻璃 / 模糊）。
+        if (!isMaterial) {
+            groupTitle(tBar)
+            groupCard {
                 SwitchPreference(
-                    title = stringResource(R.string.settings_glass_title),
-                    summary = stringResource(R.string.settings_glass_summary),
-                    checked = prefs.glassBar,
-                    startAction = { LeadingIcon(AppIcons.layers) },
-                    onCheckedChange = { prefs.glassBar = it }
+                    title = stringResource(R.string.settings_floating_bar_title),
+                    summary = stringResource(R.string.settings_floating_bar_summary),
+                    checked = prefs.floatingBar,
+                    startAction = { LeadingIcon(AppIcons.layout) },
+                    onCheckedChange = { prefs.floatingBar = it }
+                )
+                // 和系统设置一样：悬浮底栏关掉，下面这条整行收起（带展开/收起动画，不是直接消失）
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = prefs.floatingBar,
+                    enter = androidx.compose.animation.fadeIn(
+                        animationSpec = androidx.compose.animation.core.tween(180)
+                    ) + androidx.compose.animation.expandVertically(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = 220,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing
+                        ),
+                        expandFrom = Alignment.Top
+                    ),
+                    exit = androidx.compose.animation.fadeOut(
+                        animationSpec = androidx.compose.animation.core.tween(140)
+                    ) + androidx.compose.animation.shrinkVertically(
+                        animationSpec = androidx.compose.animation.core.tween(
+                            durationMillis = 200,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing
+                        ),
+                        shrinkTowards = Alignment.Top
+                    )
+                ) {
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_glass_title),
+                        summary = stringResource(R.string.settings_glass_summary),
+                        checked = prefs.glassBar,
+                        startAction = { LeadingIcon(AppIcons.layers) },
+                        onCheckedChange = { prefs.glassBar = it }
+                    )
+                }
+                SwitchPreference(
+                    title = stringResource(R.string.settings_blur_title),
+                    summary = stringResource(R.string.settings_blur_summary),
+                    checked = prefs.blurEnabled,
+                    startAction = { LeadingIcon(AppIcons.blinds) },
+                    onCheckedChange = { prefs.blurEnabled = it }
                 )
             }
-            SwitchPreference(
-                title = stringResource(R.string.settings_blur_title),
-                summary = stringResource(R.string.settings_blur_summary),
-                checked = prefs.blurEnabled,
-                startAction = { LeadingIcon(AppIcons.blinds) },
-                onCheckedChange = { prefs.blurEnabled = it }
-            )
         }
 
         groupTitle(tData)
@@ -170,6 +259,12 @@ fun SettingsPage(
                 checked = prefs.autoCheckUpdate,
                 startAction = { LeadingIcon(AppIcons.refresh) },
                 onCheckedChange = { prefs.autoCheckUpdate = it }
+            )
+            ArrowPreference(
+                title = stringResource(R.string.home_poetry_title),
+                summary = stringResource(R.string.home_poetry_summary),
+                startAction = { LeadingIcon(AppIcons.notes) },
+                onClick = onOpenPoetry
             )
             ArrowPreference(
                 title = stringResource(R.string.route_backup),

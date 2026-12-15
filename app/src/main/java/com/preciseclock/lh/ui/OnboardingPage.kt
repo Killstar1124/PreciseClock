@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,14 +76,13 @@ import com.preciseclock.lh.overlay.OverlayController
 import com.preciseclock.lh.time.ReminderAlarms
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
+import com.preciseclock.lh.ui.MCardRaw as Card
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
 
 /**
@@ -141,6 +141,7 @@ fun OnboardingOverlay(
     prefs: Prefs,
     onFinish: () -> Unit
 ) {
+    val scheme = appColors()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { STEP_COUNT })
@@ -192,7 +193,7 @@ fun OnboardingOverlay(
                 scaleX = sc
                 scaleY = sc
             }
-            .background(MiuixTheme.colorScheme.surface)
+            .background(scheme.surface)
     ) {
         Column(
             Modifier
@@ -261,6 +262,8 @@ private fun OnboardingHeader(
     currentPage: Int,
     onClose: () -> Unit
 ) {
+    val scheme = appColors()
+    val styles = appTextStyles()
     Row(
         Modifier
             .fillMaxWidth()
@@ -275,9 +278,9 @@ private fun OnboardingHeader(
         )
         Text(
             text = stringResource(R.string.app_name),
-            style = MiuixTheme.textStyles.title4,
+            style = styles.title4,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
+            color = scheme.onSurface,
             modifier = Modifier.graphicsLayer { alpha = titleAlpha }
         )
         Spacer(Modifier.weight(1f))
@@ -285,7 +288,7 @@ private fun OnboardingHeader(
             Icon(
                 imageVector = AppIcons.close,
                 contentDescription = stringResource(R.string.onboarding_close),
-                tint = MiuixTheme.colorScheme.onSurface
+                tint = scheme.onSurface
             )
         }
     }
@@ -300,6 +303,8 @@ private fun OnboardingStep(
     privacyAccepted: Boolean,
     onPrivacyAcceptedChange: (Boolean) -> Unit
 ) {
+    val scheme = appColors()
+    val styles = appTextStyles()
     // 首屏（含从关于页重播）是静止组合的，没有翻页位移可依，单独给它一条时间线
     val launch = remember(page) { Animatable(if (page == WELCOME_STEP) 0f else 1f) }
     LaunchedEffect(page) {
@@ -353,23 +358,23 @@ private fun OnboardingStep(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.primary,
+                    tint = scheme.primary,
                     modifier = Modifier
                         .size(70.dp)
                 )
                 Spacer(Modifier.height(18.dp))
                 Text(
                     text = stringResource(titleRes),
-                    style = MiuixTheme.textStyles.title1,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    style = styles.title1,
+                    color = scheme.onSurface,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.reveal(progress, start = 0.18f, translateDp = 18f)
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(subtitleRes),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = styles.body1,
+                    color = scheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .widthIn(max = 460.dp)
@@ -394,32 +399,26 @@ private fun OnboardingStep(
 }
 
 /**
- * 应用图标。
- * 启动器前景是矢量 drawable（@drawable/ic_launcher_foreground），Compose 可直接用
- * painterResource 加载；不要再解码 @mipmap/ic_launcher（API 26+ 是 adaptive-icon XML，会闪退）。
- * 底下垫一层深灰底，观感与桌面图标一致。
+ * 应用 logo。与关于页首图同源（R.drawable.app_icon），保证引导页与关于页显示一致；
+ * 直接显示位图、不加底框，跟随主题色着色，避免与关于页出现两个不同的图标。
  */
 @Composable
 private fun WelcomeLogo(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(116.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Color(0xFF202124)),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+    val scheme = appColors()
+    Image(
+        painter = painterResource(R.drawable.app_icon),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(scheme.onSurface),
+        modifier = modifier.size(116.dp)
+    )
 }
 
 /** 首末两页：居中的图标 / 应用图标 + 大标题。 */
 @Composable
 private fun CenteredStep(page: Int, progress: Float) {
+    val scheme = appColors()
+    val styles = appTextStyles()
     Column(
         Modifier
             .fillMaxSize()
@@ -436,15 +435,15 @@ private fun CenteredStep(page: Int, progress: Float) {
                 text = stringResource(R.string.app_name),
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = scheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.reveal(progress, start = 0.22f, translateDp = 20f)
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.onboarding_welcome_body),
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = styles.body1,
+                color = scheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .widthIn(max = 420.dp)
@@ -454,7 +453,7 @@ private fun CenteredStep(page: Int, progress: Float) {
             Icon(
                 imageVector = AppIcons.check,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
+                tint = scheme.primary,
                 modifier = Modifier
                     .size(80.dp)
                     .reveal(progress, start = 0.02f, translateDp = 14f, scaleFrom = 0.88f)
@@ -462,16 +461,16 @@ private fun CenteredStep(page: Int, progress: Float) {
             Spacer(Modifier.height(24.dp))
             Text(
                 text = stringResource(R.string.onboarding_finish_title),
-                style = MiuixTheme.textStyles.title1,
-                color = MiuixTheme.colorScheme.onSurface,
+                style = styles.title1,
+                color = scheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.reveal(progress, start = 0.25f, translateDp = 18f)
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.onboarding_finish_subtitle),
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = styles.body1,
+                color = scheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .widthIn(max = 420.dp)
@@ -487,6 +486,8 @@ private fun PrivacyPanel(
     accepted: Boolean,
     onAcceptedChange: (Boolean) -> Unit
 ) {
+    val scheme = appColors()
+    val styles = appTextStyles()
     val ctx = LocalContext.current
     val paragraphs = remember { Privacy.paragraphs(ctx).filter { it.isNotBlank() } }
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -501,8 +502,8 @@ private fun PrivacyPanel(
             paragraphs.forEach {
                 Text(
                     text = it,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = styles.body2,
+                    color = scheme.onSurfaceVariantSummary
                 )
             }
         }
@@ -513,8 +514,8 @@ private fun PrivacyPanel(
             title = stringResource(R.string.onboarding_agree),
             startAction = {
                 val fill by animateColorAsState(
-                    targetValue = if (accepted) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.surfaceContainer,
+                    targetValue = if (accepted) scheme.primary
+                    else scheme.surfaceContainer,
                     animationSpec = tween(220),
                     label = "agreeFill"
                 )
@@ -544,7 +545,7 @@ private fun PrivacyPanel(
                                 scaleX = sc
                                 scaleY = sc
                             },
-                        tint = MiuixTheme.colorScheme.onPrimary
+                        tint = scheme.onPrimary
                     )
                 }
             }
@@ -634,6 +635,7 @@ private fun PermissionCard(
     passed: Boolean,
     onOpen: () -> Unit
 ) {
+    val scheme = appColors()
     Card(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
         BasicComponent(
             title = stringResource(title),
@@ -642,8 +644,8 @@ private fun PermissionCard(
                 // 状态翻转时从头弹一下，色也渐变过去，不用整块重绘
                 val bounce = popIn(key = passed, from = if (passed) 0.7f else 1f)
                 val tint by animateColorAsState(
-                    targetValue = if (passed) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.error,
+                    targetValue = if (passed) scheme.primary
+                    else scheme.error,
                     animationSpec = tween(240),
                     label = "permTint"
                 )
@@ -767,6 +769,7 @@ private fun SelectCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val scheme = appColors()
     Card(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         BasicComponent(
             title = stringResource(title),
@@ -789,7 +792,7 @@ private fun SelectCard(
                                 scaleX = sc
                                 scaleY = sc
                             },
-                        tint = MiuixTheme.colorScheme.primary
+                        tint = scheme.primary
                     )
                 }
             }

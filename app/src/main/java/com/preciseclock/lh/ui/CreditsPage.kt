@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
 import org.json.JSONObject
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.preciseclock.lh.ui.MBasicComponent as BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -51,8 +51,8 @@ fun CreditsPage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val libraries = remember { readLibraries(ctx) }
 
     val orgs = remember { groupByOrg(libraries) }

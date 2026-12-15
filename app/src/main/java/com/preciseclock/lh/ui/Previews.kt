@@ -76,13 +76,18 @@ fun LazyListScope.previewHero(
     content: @Composable BoxScope.() -> Unit
 ) {
     item {
+        val material = LocalUiStyle.current == "material"
+        val colors = appColors()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(tint ?: MiuixTheme.colorScheme.surfaceContainer)
+                // 与下方分组卡片同一条外边距：Material 16dp、Miuix 12dp，避免预览块比卡片更宽或更窄。
+                .padding(horizontal = if (material) 16.dp else 12.dp)
+                .padding(bottom = if (material) 16.dp else 12.dp)
+                .clip(RoundedCornerShape(if (material) 24.dp else 22.dp))
+                // 预览块底色必须跟随当前界面风格的容器色；
+                // 之前固定读 Miuix 的 surfaceContainer，Mount 下会浮出一块不协调的底。
+                .background(tint ?: colors.surfaceContainer)
                 .padding(vertical = 28.dp, horizontal = 16.dp),
             contentAlignment = Alignment.Center,
             content = content

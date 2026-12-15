@@ -57,7 +57,7 @@
     <string name="event_delete_title">Delete this event?</string>
     <string name="event_delete_message">“%1$s” will be permanently deleted. This cannot be undone.</string>
     <string name="event_remind_title">Due reminder</string>
-    <string name="event_remind_summary">Remind ahead of time and again when due, with vibration and sound</string>
+    <string name="event_remind_summary">Remind ahead, ring again when due</string>
     <string name="event_remind_channel_name">Event reminder</string>
     <string name="event_remind_channel_desc">Notify when a countdown event ends</string>
     <string name="event_remind_text">Countdown reached</string>
@@ -68,6 +68,8 @@
     <string name="event_lead_label">Remind ahead</string>
     <string name="event_lead_none">On time</string>
     <string name="event_lead_minutes">%1$d min early</string>
+    <string name="event_lead_custom">Custom</string>
+    <string name="event_lead_custom_hint">Scroll to pick 1–720 minutes</string>
     <string name="event_permission_title">Reminders may not fire</string>
     <string name="event_permission_alarm_short">Grant alarm permission</string>
     <string name="event_permission_battery_short">Disable battery limits</string>
@@ -137,7 +139,7 @@
     <string name="about_battery_on">Exempted: less likely to be killed when screen is off or in battery saver</string>
     <string name="about_battery_off">Not exempted: the floating clock and reminders may be killed when the screen is off or in battery saver</string>
     <string name="about_autostart_title">Autostart</string>
-    <string name="about_autostart_summary">Allow autostart in system app details; on some devices also lift the background restriction in battery policy</string>
+    <string name="about_autostart_summary">Allow autostart in system app details</string>
     <string name="home_battery_hint">Not on the battery whitelist; it may be killed in background when the screen is off. Tap to open</string>
     <string name="about_log_save">Save log</string>
     <string name="about_log_send">Share log</string>
@@ -148,15 +150,15 @@
     <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
-    <string name="about_version">Version %1$s</string>
-    <string name="about_current_version">Current version %1$s</string>
+    <string name="about_version">V%1$s</string>
+    <string name="about_current_version">V%1$s</string>
     <string name="about_update_available">New version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
     <string name="about_check_error">Update check error: %1$s</string>
     <string name="settings_auto_update_title">Check for Updates on Launch</string>
-    <string name="settings_auto_update_summary">Checks once per cold launch; manual checks stay available under About</string>
+    <string name="settings_auto_update_summary">Check for updates on launch</string>
 
     <!-- Group titles -->
     <string name="group_appearance">Appearance</string>
@@ -181,9 +183,9 @@
     <string name="fab_opacity_title">Opacity</string>
     <string name="fab_opacity_summary">Lower is more transparent, letting the content show through</string>
     <string name="fab_glass_title">Liquid glass</string>
-    <string name="fab_glass_summary">On refracts the background; off gives a solid circle that is more power-efficient</string>
+    <string name="fab_glass_summary">Refract background; off saves power</string>
     <string name="fab_show_title">Show Launch Button</string>
-    <string name="fab_show_summary">When off, this button no longer appears at the bottom-right; use the row under Actions instead</string>
+    <string name="fab_show_summary">Off hides this button on the home screen</string>
     <string name="fab_corner_title">Corner Radius</string>
     <string name="fab_corner_summary">0 = square, 50 = circle</string>
     <string name="fab_corner_summary_pill">Full corners give a pill with semicircular ends</string>
@@ -195,7 +197,7 @@
     <string name="fab_size_title">Size</string>
     <string name="fab_size_summary">Button height, 44–72dp</string>
     <string name="fab_margin_title">Distance from Right Edge</string>
-    <string name="fab_margin_summary">Further from the right edge moves it toward the center, 12–64dp</string>
+    <string name="fab_margin_summary">Distance from the right edge</string>
     <string name="group_display_mode">Display Mode</string>
     <string name="group_window">Floating Window</string>
     <string name="group_island">Super Island</string>
@@ -212,6 +214,30 @@
     <!-- Settings -->
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_summary">Light / Dark / System</string>
+    <string name="settings_ui_style_title">Interface style</string>
+    <string name="settings_ui_style_summary">Choose the app interface style</string>
+    <string name="settings_ui_style_miuix">Miuix</string>
+    <string name="settings_ui_style_material">Material</string>
+    <string name="settings_amoled_title">Pure black background</string>
+    <string name="settings_amoled_summary">Pure black in dark mode, saves power</string>
+    <string name="settings_accent_title">Accent color</string>
+    <string name="settings_accent_summary">Primary color, follows wallpaper by default</string>
+    <string name="settings_accent_default">Follow wallpaper</string>
+    <string name="settings_color_spec_title">Color theme</string>
+    <string name="settings_color_spec_summary">How colors are generated</string>
+    <string name="settings_palette_title">Palette style</string>
+    <string name="settings_palette_summary">Color vibrancy</string>
+    <string name="settings_accent_blue">Blue</string>
+    <string name="settings_accent_sky">Sky</string>
+    <string name="settings_accent_purple">Purple</string>
+    <string name="settings_accent_teal">Teal</string>
+    <string name="settings_accent_orange">Orange</string>
+    <string name="settings_accent_red">Red</string>
+    <string name="settings_palette_tonal">Tonal spot</string>
+    <string name="settings_palette_vibrant">Vibrant</string>
+    <string name="settings_palette_expressive">Expressive</string>
+    <string name="settings_palette_neutral">Neutral</string>
+    <string name="settings_palette_monochrome">Monochrome</string>
     <string name="settings_mount_title">Mount Theme</string>
     <string name="settings_mount_summary">Derive the color scheme from the wallpaper</string>
     <string name="settings_wallpaper_title">Page Background</string>
@@ -223,7 +249,7 @@
     <string name="settings_glass_title">Liquid Glass</string>
     <string name="settings_glass_summary">Refraction effect of the bottom bar</string>
     <string name="settings_blur_title">Blur</string>
-    <string name="settings_blur_summary">Frosted blur on top and bottom bars; off = solid color</string>
+    <string name="settings_blur_summary">Blur on top and bottom bars; off saves power</string>
     <string name="settings_backup_summary">Export to text or restore from text</string>
     <string name="settings_current_theme">Current theme: %1$s</string>
     <string name="settings_current_theme_mount">Current theme: %1$s · Mount Theme</string>
@@ -260,7 +286,7 @@
 
     <!-- Display overview -->
     <string name="overlay_window_summary">Floats above other apps; draggable and lockable</string>
-    <string name="overlay_island_summary">Show the time in the status-bar capsule; stays on while switching apps</string>
+    <string name="overlay_island_summary">Keep the time in the status-bar island</string>
     <string name="overlay_format_summary">Current %1$s · Island shows seconds only</string>
     <string name="overlay_format_title">Time Format</string>
     <string name="overlay_show_source_title">Show Source</string>
@@ -269,6 +295,28 @@
     <string name="overlay_show_rtt_summary">Show this round-trip delay below the time</string>
     <string name="overlay_keep_on_title">Keep Screen On</string>
     <string name="overlay_keep_on_summary">Prevent the screen from dimming while visible</string>
+    <string name="overlay_long_press_sync_title">Sync on Long Press</string>
+    <string name="overlay_long_press_sync_summary">Long-press the floating clock to re-sync</string>
+    <string name="home_poetry_title">Poetry</string>
+    <string name="home_poetry_summary">Home verse, data source and display settings</string>
+
+    <!-- Poetry settings -->
+    <string name="route_poetry">Poetry settings</string>
+    <string name="poetry_show_title">Show poetry on home</string>
+    <string name="poetry_show_summary">Show a verse on top of the home page; tap to shuffle</string>
+    <string name="poetry_source_title">Poetry source</string>
+    <string name="poetry_source_summary">Choose where verses come from</string>
+    <string name="poetry_source_jinrishici">JinRiShiCi (online)</string>
+    <string name="poetry_source_local">Built-in (offline)</string>
+    <string name="poetry_api_title">API address</string>
+    <string name="poetry_api_summary">JinRiShiCi endpoint; usually no need to change</string>
+    <string name="poetry_origin_title">Show origin</string>
+    <string name="poetry_origin_summary">Show dynasty · author · title below the verse</string>
+    <string name="poetry_refresh_title">Next verse</string>
+    <string name="poetry_refresh_summary">Fetch a new verse right now</string>
+    <string name="overlay_reset_pos_title">Reset Floating Position</string>
+    <string name="overlay_reset_pos_summary">Move the floating clock back to its default spot</string>
+    <string name="overlay_action_sync">Sync now</string>
     <string name="fmt_summary">SimpleDateFormat pattern, e.g. HH:mm:ss.SSS. Milliseconds are dropped on the island.</string>
 
     <!-- Island page -->
@@ -304,7 +352,7 @@
     <string name="window_style_dot">Dot matrix · %1$dsp</string>
     <string name="window_style_glass">Dark glass capsule · %1$dsp</string>
     <string name="window_close_title">Show Close Button</string>
-    <string name="window_close_pill_summary">Transparent capsule can\'t be tapped; use the ✕ on its right</string>
+    <string name="window_close_pill_summary">Use the ✕ on the pierce capsule to close</string>
     <string name="window_close_summary">Show ✕ next to the time; tap to close</string>
     <string name="window_click_title">Tap to Open App</string>
     <string name="window_click_summary">Tap the window to return to the app</string>
@@ -363,7 +411,7 @@
     <string name="sync_off">Off</string>
     <string name="sync_seconds">%1$d s</string>
     <string name="sync_compensate_title">RTT Compensation</string>
-    <string name="sync_compensate_summary">Shifts the time earlier by half the round trip to offset one-way delay; NTP sources are already corrected. Turn off to skip compensation</string>
+    <string name="sync_compensate_summary">Shift time earlier by half the delay; NTP unaffected</string>
     <string name="sync_offset_title">Custom Offset</string>
     <string name="sync_offset_summary">Add a fixed offset on top of the sync result</string>
 
@@ -382,7 +430,7 @@
     <string name="backup_import_file_title">Import from File</string>
     <string name="backup_import_file_summary">Pick a previously exported .json settings file</string>
     <string name="backup_reset_title">Reset to Defaults</string>
-    <string name="backup_reset_summary">Restore every setting and clear events, calibration and custom sources</string>
+    <string name="backup_reset_summary">Restore settings and clear data</string>
     <string name="backup_reset_confirm_title">Reset to defaults?</string>
     <string name="backup_reset_confirm_message">All settings return to their initial values, and events, calibration records and custom time sources are deleted permanently.</string>
     <string name="backup_reset_done">Defaults restored; events and custom sources cleared</string>
@@ -408,10 +456,14 @@
     <string name="sources_hidden_title">Hidden</string>
     <string name="source_unhide">Restore %1$s</string>
     <string name="source_add_title">Add Custom Source</string>
-    <string name="source_add_summary">Enter a URL returning server time; optional regex to extract the timestamp</string>
+    <string name="source_add_summary">URL returning server time; optional regex</string>
     <string name="source_sync_title">Sync Settings</string>
     <string name="source_sync_summary">Auto-sync interval, RTT compensation, custom offset</string>
     <string name="source_precision_second"> · Second precision</string>
+    <string name="source_health_unknown"> · Untested</string>
+    <string name="source_health_ok"> · Healthy</string>
+    <string name="source_health_degraded"> · Unstable</string>
+    <string name="source_health_bad"> · Unavailable</string>
     <string name="source_precision_hint">Sources marked "Second precision" can only read the server response header, which has no milliseconds — expect roughly half a second of error. For millisecond accuracy use an NTP source, or give a custom source a regex that captures a millisecond timestamp</string>
     <string name="source_reorder_hint">Long-press a row to drag and reorder. \'System\' is the base and stays first.</string>
 
@@ -566,4 +618,7 @@
     <string name="crash_log_title">Crash log</string>
     <string name="crash_log_sub">External copy: %1$s</string>
     <string name="crash_log_sub_none">External copy unavailable (no external storage)</string>
+    <string name="overlay_action_move">Move</string>
+    <string name="appearance_auto_theme_title">Auto light/dark</string>
+    <string name="appearance_auto_theme_summary">Switch the overlay palette with the system light/dark setting</string>
 </resources>

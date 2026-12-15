@@ -44,7 +44,6 @@ import top.yukonga.miuix.kmp.material.EdgeLightSource
 import top.yukonga.miuix.kmp.material.EdgePeak
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 与底栏、指示器同一份镜面高光参数（旋转 -45° 的静态版本，避免传感器掉帧）。 */
 private val fabStroke: EdgeStroke = EdgeStroke(
@@ -93,7 +92,7 @@ fun GlassLaunchButton(
     onLongPress: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val scheme = appColors()
     val isDark = scheme.surface.luminance() < 0.5f
     // 和底栏完全一致：模糊开时 40% 的 surfaceContainer 叠在折射层上。
     // glass=false 走实色圆底（不采样背景，省一次 capture，观感更"实"）；

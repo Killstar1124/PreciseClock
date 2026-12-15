@@ -51,11 +51,11 @@ import com.preciseclock.lh.BuildConfig
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.preciseclock.lh.ui.MBasicComponent as BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
 
@@ -79,8 +79,8 @@ fun AboutPage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val density = LocalDensity.current
     val listState = rememberLazyListState()
 
@@ -127,13 +127,14 @@ fun AboutPage(
                 modifier = Modifier.onSizeChanged { with(density) { heroHeight = it.height.toDp() } },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 用我们自己的 app_icon，不用上游那种圆角块 + 前景图标。
                 Image(
                     painter = painterResource(R.drawable.app_icon),
                     contentDescription = stringResource(R.string.desc_app_icon),
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.tint(scheme.onSurface),
                     modifier = Modifier
-                        .size(92.dp)
+                        .size(110.dp)
                         .graphicsLayer {
                             val p = stage(progress(), 0.35f, 0.50f)
                             alpha = 1f - p
@@ -177,7 +178,14 @@ fun AboutPage(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .then(
+                    if (LocalUiStyle.current == "material") {
+                        // Material 折叠顶栏：沿用改动前的行为
+                        LocalMaterialScrollBehavior.current?.let {
+                            Modifier.nestedScroll(it.nestedScrollConnection)
+                        } ?: Modifier
+                    } else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                ),
             contentPadding = contentPadding
         ) {
             // 与 Hero 同高的占位项：卡片从这里开始，滚出时 Hero 正好淡完。
@@ -223,9 +231,8 @@ fun AboutPage(
             }
 
             groupTitle(projectTitle)
-            groupCard {
-                CheckUpdateRow(knownRelease = pendingRelease, onNewRelease = onNewRelease)
-                // 外链单独一行，右侧是链接图标而不是箭头。
+            groupCardRows(
+                {
                 BasicComponent(
                     title = "GitHub",
                     summary = "Killstar1124/PreciseClock",
@@ -250,46 +257,63 @@ fun AboutPage(
                         }
                     }
                 )
+                },
+                {
+                CheckUpdateRow(knownRelease = pendingRelease, onNewRelease = onNewRelease)
+                },
+                {
                 ArrowPreference(
                     title = stringResource(R.string.route_changelog),
                     summary = stringResource(R.string.about_changelog_summary),
                     startAction = { LeadingIcon(AppIcons.merge) },
                     onClick = onOpenChangelog
                 )
+                },
+                {
                 ArrowPreference(
                     title = stringResource(R.string.route_credits),
                     summary = stringResource(R.string.about_credits_summary),
                     startAction = { LeadingIcon(AppIcons.notes) },
                     onClick = onOpenCredits
                 )
+                },
+                {
                 ArrowPreference(
                     title = stringResource(R.string.route_privacy),
                     summary = stringResource(R.string.about_privacy_summary),
                     startAction = { LeadingIcon(AppIcons.shieldCheck) },
                     onClick = onOpenPrivacy
                 )
-            }
+                },
+            )
 
             groupTitle(supportTitle)
-            groupCard {
+            groupCardRows(
+                {
                 ArrowPreference(
                     title = stringResource(R.string.donate_title),
                     summary = stringResource(R.string.donate_summary),
                     startAction = { LeadingIcon(AppIcons.heart) },
                     onClick = { showDonate = true }
                 )
+                },
+                {
                 ArrowPreference(
                     title = stringResource(R.string.about_onboarding_title),
                     summary = stringResource(R.string.about_onboarding_summary),
                     startAction = { LeadingIcon(AppIcons.bookmark) },
                     onClick = { prefs.onboardingShown = false }
                 )
+                },
+                {
                 ArrowPreference(
                     title = stringResource(R.string.about_log_title),
                     summary = stringResource(R.string.about_log_summary),
                     startAction = { LeadingIcon(AppIcons.report) },
                     onClick = { showLogDialog = true }
                 )
+                },
+                {
                 BasicComponent(
                     title = stringResource(R.string.about_feedback),
                     summary = stringResource(R.string.about_feedback_summary),
@@ -314,7 +338,8 @@ fun AboutPage(
                         }
                     }
                 )
-            }
+                },
+            )
 
             item {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
@@ -343,7 +368,7 @@ private fun CheckUpdateRow(
 ) {
     val ctx = LocalContext.current
     val strRes = LocalResources.current
-    val scheme = MiuixTheme.colorScheme
+    val scheme = appColors()
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val summary = when {

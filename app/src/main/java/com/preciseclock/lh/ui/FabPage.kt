@@ -8,10 +8,9 @@ import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 
 // 浮钮尺寸/边距的档位：滑杆按固定步进取整，避免出现 53dp 这种怪值
 private const val FAB_SIZE_MIN = 44
@@ -41,31 +40,17 @@ fun FabPage(
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         // 顶部独立预览区：和下方设置分组分开，改参数这里立即跟着变形
         previewHero {
-            GlassLaunchButton(
+            // 与首页那颗实钮同一份实现：改风格、改圆角、改拉伸，这里立刻跟着变
+            LaunchFab(
+                prefs = prefs,
                 backdrop = null,
                 blurEnabled = false,
                 onClick = {},
-                buttonSize = prefs.fabSize.dp,
-                buttonWidth = (prefs.fabSize + prefs.fabPad * 2).dp,
-                shape = fabShape(prefs.fabCorner),
-                active = false,
-                surfaceAlpha = prefs.fabOpacity / 100f,
-                glass = false,
-            ) {
-                FabButtonIcon(
-                    icon = prefs.fabIcon,
-                    tint = fabTintColor(prefs.fabTint, MiuixTheme.colorScheme.primary),
-                    heightDp = prefs.fabSize.dp,
-                    scale = prefs.fabIconScale / 46f,
-                    running = false,
-                    runningDesc = stringResource(R.string.home_launch_running),
-                    idleDesc = stringResource(R.string.home_launch_title),
-                    clockDesc = stringResource(R.string.route_fab),
-                )
-            }
+            )
         }
         groupTitle(tAppearance)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.fab_show_title),
                 summary = stringResource(R.string.fab_show_summary),
@@ -73,6 +58,8 @@ fun FabPage(
                 startAction = { LeadingIcon(AppIcons.play) },
                 onCheckedChange = { prefs.fabEnabled = it }
             )
+            },
+            {
             SliderPreference(
                 value = prefs.fabCorner.toFloat(),
                 onValueChange = { v -> prefs.fabCorner = v.roundToInt().coerceIn(0, 50) },
@@ -90,6 +77,8 @@ fun FabPage(
                 steps = 9,
                 showKeyPoints = false
             )
+            },
+            {
             SliderPreference(
                 value = prefs.fabPad.toFloat(),
                 onValueChange = { v -> prefs.fabPad = v.roundToInt().coerceIn(0, 48) },
@@ -103,6 +92,8 @@ fun FabPage(
                 steps = 11,
                 showKeyPoints = false
             )
+            },
+            {
             SliderPreference(
                 value = (prefs.fabSize - FAB_SIZE_MIN).toFloat(),
                 onValueChange = { v ->
@@ -117,10 +108,12 @@ fun FabPage(
                 steps = (FAB_SIZE_MAX - FAB_SIZE_MIN) / FAB_SIZE_STEP - 1,
                 showKeyPoints = false
             )
-        }
+            },
+        )
 
         groupTitle(tLook)
-        groupCard {
+        groupCardRows(
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.fab_icon_title),
                 summary = listOf(
@@ -140,6 +133,8 @@ fun FabPage(
                     prefs.fabIcon = listOf("playstop", "clock", "dot")[it.coerceIn(0, 2)]
                 }
             )
+            },
+            {
             SliderPreference(
                 value = prefs.fabIconScale.toFloat(),
                 onValueChange = { v ->
@@ -154,6 +149,8 @@ fun FabPage(
                 steps = (FAB_ICON_SCALE_MAX - FAB_ICON_SCALE_MIN) / 5 - 1,
                 showKeyPoints = false
             )
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.fab_tint_title),
                 summary = listOf(
@@ -173,6 +170,8 @@ fun FabPage(
                     prefs.fabTint = listOf("theme", "white", "ink")[it.coerceIn(0, 2)]
                 }
             )
+            },
+            {
             SliderPreference(
                 value = (prefs.fabOpacity - 40).toFloat(),
                 onValueChange = { v -> prefs.fabOpacity = (40 + v.roundToInt()).coerceIn(40, 100) },
@@ -185,6 +184,8 @@ fun FabPage(
                 steps = 5,
                 showKeyPoints = false
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.fab_glass_title),
                 summary = stringResource(R.string.fab_glass_summary),
@@ -193,7 +194,8 @@ fun FabPage(
                 startAction = { LeadingIcon(AppIcons.blinds) },
                 onCheckedChange = { prefs.fabGlass = it }
             )
-        }
+            },
+        )
 
         groupTitle(tPosition)
         groupCard {

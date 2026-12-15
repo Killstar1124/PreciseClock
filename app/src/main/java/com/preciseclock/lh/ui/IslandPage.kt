@@ -33,10 +33,10 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.preciseclock.lh.ui.MTextField as TextField
+import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val ISLAND_ICON_SIZE_MIN = 12
@@ -55,8 +55,8 @@ fun IslandPage(
     scrollBehavior: ScrollBehavior
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val tIsland = stringResource(R.string.group_island)
     val islandIconLabels = listOf(
         stringResource(R.string.island_icon_name_clock),
@@ -94,7 +94,8 @@ fun IslandPage(
         // 顶部独立预览区：图标/自定义文字/时间格式改哪项这里立刻跟着变
         previewHero { IslandPreview(prefs) }
         groupTitle(tIsland)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.island_enable_title),
                 summary = stringResource(R.string.island_enable_on),
@@ -106,6 +107,8 @@ fun IslandPage(
                 }
             )
 
+            },
+            {
             OverlayDropdownPreference(
                 // 不传 summary：右侧已经显示当前选中项，再复述一遍就是同一句话出现两次
                 title = stringResource(R.string.island_mode_title),
@@ -121,6 +124,8 @@ fun IslandPage(
                 }
             )
 
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.island_icon_title),
                 summary = when (prefs.islandIcon) {
@@ -144,6 +149,8 @@ fun IslandPage(
                 }
             )
 
+            },
+            {
             SliderPreference(
                 value = (prefs.islandIconSize - ISLAND_ICON_SIZE_MIN).toFloat(),
                 onValueChange = { v ->
@@ -159,6 +166,8 @@ fun IslandPage(
                 showKeyPoints = false
             )
 
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.island_custom_content_title),
                 summary = stringResource(R.string.island_custom_content_summary),
@@ -203,14 +212,15 @@ fun IslandPage(
                     )
                 }
             }
-        }
+            },
+        )
     }
 }
 
 /** 行首预览：内置项用 miuix Symbol 线性图标，和页面其它行标题一致；自定义读用户选的图片 */
 @Composable
 private fun IslandIconPreview(prefs: Prefs, reload: Int) {
-    val scheme = MiuixTheme.colorScheme
+    val scheme = appColors()
     val path = prefs.islandIconPath
     val bitmap = remember(prefs.islandIcon, path, reload) {
         if (prefs.islandIcon == "custom" && path.isNotBlank()) {

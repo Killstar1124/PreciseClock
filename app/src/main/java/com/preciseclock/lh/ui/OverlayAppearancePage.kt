@@ -24,10 +24,10 @@ import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.overlay.OverlayController
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MDropdownPreference as OverlayDropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 
 internal val BG_PRESETS = listOf(
     Color(0xCC1F1F1F),
@@ -98,7 +98,8 @@ fun OverlayAppearancePage(
         // 顶部独立预览区：样式/配色/字号/字体改哪项这里立刻跟着变
         previewHero { OverlayPreview(prefs) }
         groupTitle(tStyle)
-        groupCard {
+        groupCardRows(
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_style_title),
                 summary = when (prefs.overlayStyle) {
@@ -118,6 +119,20 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            },
+            {
+            SwitchPreference(
+                title = stringResource(R.string.appearance_auto_theme_title),
+                summary = stringResource(R.string.appearance_auto_theme_summary),
+                checked = prefs.overlayAutoTheme,
+                startAction = { LeadingIcon(AppIcons.sun) },
+                onCheckedChange = { on ->
+                    prefs.overlayAutoTheme = on
+                    if (prefs.overlayOn) OverlayController.apply(ctx)
+                }
+            )
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_bg_title),
                 summary = stringResource(R.string.appearance_bg_summary),
@@ -130,6 +145,8 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_fg_title),
                 summary = stringResource(R.string.appearance_fg_summary),
@@ -142,6 +159,8 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_millis_title),
                 summary = stringResource(R.string.appearance_millis_summary),
@@ -154,6 +173,8 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            },
+            {
             val subLabels = listOf(stringResource(R.string.color_follow)) + fgLabels
             val subPresets = listOf(0) + FG_PRESETS.map { it.toArgb() }
             OverlayDropdownPreference(
@@ -169,10 +190,12 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
-        }
+            },
+        )
 
         groupTitle(tBorder)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.border_flow_title),
                 summary = stringResource(R.string.border_flow_summary),
@@ -183,6 +206,8 @@ fun OverlayAppearancePage(
                     if (prefs.overlayOn) OverlayController.apply(ctx)
                 }
             )
+            },
+            {
             val mixList = if (prefs.borderFlowMulti) prefs.borderFlowMix else emptyList()
             val flowSummary = when {
                 prefs.borderFlowMulti -> stringResource(R.string.color_picker_mix_summary, mixList.size)
@@ -209,6 +234,8 @@ fun OverlayAppearancePage(
                 },
                 onClick = { showColorPicker = true }
             )
+            },
+            {
             SliderPreference(
                 value = prefs.borderFlowSpeed,
                 onValueChange = { prefs.borderFlowSpeed = it },
@@ -219,6 +246,8 @@ fun OverlayAppearancePage(
                 valueRange = 0f..100f,
                 steps = 100
             )
+            },
+            {
             SliderPreference(
                 value = prefs.borderFlowAnimSpeed,
                 onValueChange = { prefs.borderFlowAnimSpeed = it },
@@ -229,10 +258,12 @@ fun OverlayAppearancePage(
                 valueRange = 0f..100f,
                 steps = 100
             )
-        }
+            },
+        )
 
         groupTitle(tFont)
-        groupCard {
+        groupCardRows(
+            {
             SliderPreference(
                 value = prefs.fontSize.toFloat(),
                 onValueChange = { prefs.fontSize = it.toInt() },
@@ -243,6 +274,8 @@ fun OverlayAppearancePage(
                 valueRange = 12f..40f,
                 steps = 27
             )
+            },
+            {
             val fontIds = if (prefs.customFontFile.isNotBlank()) CLOCK_FONT_IDS else CLOCK_FONT_IDS.take(4)
             val fontLabels = if (prefs.customFontFile.isNotBlank()) fontLabelsAll else fontLabelsAll.take(4)
             OverlayDropdownPreference(
@@ -255,6 +288,8 @@ fun OverlayAppearancePage(
                 selectedIndex = fontIds.indexOf(prefs.clockFont).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.clockFont = fontIds.getOrElse(it) { "system" } }
             )
+            },
+            {
             OverlayDropdownPreference(
                 title = stringResource(R.string.appearance_weight_title),
                 summary = stringResource(R.string.appearance_weight_summary),
@@ -263,6 +298,8 @@ fun OverlayAppearancePage(
                 selectedIndex = CLOCK_WEIGHT_IDS.indexOf(prefs.clockWeight).coerceAtLeast(0),
                 onSelectedIndexChange = { prefs.clockWeight = CLOCK_WEIGHT_IDS.getOrElse(it) { "normal" } }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.appearance_import_title),
                 summary = if (prefs.customFontFile.isBlank()) stringResource(R.string.appearance_import_blank)
@@ -270,7 +307,8 @@ fun OverlayAppearancePage(
                 startAction = { LeadingIcon(AppIcons.fileDown) },
                 onClick = { showFontSheet = true }
             )
-        }
+            },
+        )
     }
 
     FontImportDialog(

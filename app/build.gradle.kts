@@ -52,8 +52,8 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 180
-        versionName = "1.80"
+        versionCode = 200
+        versionName = "2.0"
     }
 
     signingConfigs {
@@ -118,9 +118,6 @@ android {
         disable += setOf("ObsoleteSdkInt")
         // 图标是满幅设计稿，老式裁切提示不适用
         disable += setOf("IconLauncherShape")
-        // 刻意不提供 monochrome 图层：系统主题蒙版会把前景压成黑色块，
-        // 主题化图标改用「底色跟随壁纸取色 + 固定深色前景」的方案实现
-        disable += setOf("MonochromeLauncherIcon")
         warningsAsErrors = true
         abortOnError = true
     }
@@ -154,6 +151,12 @@ dependencies {
     // 由 org.jetbrains.compose 插件提供版本
     implementation(compose.ui)
     implementation(compose.foundation)
+    // Material 3 界面风格（与 KSU 一致），与 compose.ui 同版本线
+    implementation(libs.compose.material3)
+    // Material 图标（RadioButtonChecked/Unchecked 等），与 KSU 一致
+    implementation(libs.androidx.material.icons.extended)
+    // KSU Material 动态色板生成（Material You）
+    implementation(libs.materialkolor)
 
     // JVM 单测：事件重复顺延、备份字段钳制等纯逻辑
     testImplementation(libs.junit)

@@ -28,13 +28,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MBasicComponent as BasicComponent
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.preciseclock.lh.ui.MTextField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 导入字体弹窗。 */
@@ -48,8 +47,8 @@ fun FontImportDialog(
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val state = rememberTextFieldState()
     var localMessage by remember { mutableStateOf<FontResult?>(null) }
 
@@ -61,7 +60,7 @@ fun FontImportDialog(
         }
     }
 
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(R.string.font_dialog_title),
         summary = stringResource(R.string.font_dialog_summary),

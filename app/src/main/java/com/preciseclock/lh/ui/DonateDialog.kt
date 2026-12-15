@@ -23,14 +23,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
 fun DonateDialog(show: Boolean, onDismiss: () -> Unit) {
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(R.string.donate_heading),
         summary = stringResource(R.string.donate_summary),

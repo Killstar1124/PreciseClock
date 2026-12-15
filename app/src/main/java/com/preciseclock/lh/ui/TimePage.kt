@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,9 +43,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Events
 import com.preciseclock.lh.data.Prefs
+import com.preciseclock.lh.data.QuotesData
+import com.preciseclock.lh.data.PoetryRepo
+import java.time.LocalDate
 import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.ReminderAlarms
 import com.preciseclock.lh.time.Sources
@@ -49,10 +57,8 @@ import com.preciseclock.lh.time.labelText
 import com.preciseclock.lh.time.TimeFmt
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
 
@@ -73,8 +79,9 @@ fun TimePage(
 ) {
     val ctx = LocalContext.current
     val res = LocalResources.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val isMaterial = LocalUiStyle.current == "material"
+    val scheme = appColors()
+    val styles = appTextStyles()
     val tActions = stringResource(R.string.group_actions)
 
     // 关键：整页内容在 pager 的捕获层里，只要页面重绘，底栏的玻璃就要重采样一张新纹理。
@@ -85,7 +92,17 @@ fun TimePage(
     var nowState by remember { mutableLongStateOf(Clock.now) }
     // 有进行中倒计时时默认显示剩余时长；事件切换（id 变）时重置回倒计时态。
     var showCountdown by remember { mutableStateOf(true) }
-    LaunchedEffect(prefs.format) {
+    // 只在用户正看着这一页时才逐帧刷新：相邻页也会被组合保留，
+    // 不停的话哪怕停在设置页，毫秒格式也会一直在后台按 16ms 空转。
+    val pageActive = LocalPageActive.current
+    LaunchedEffect(prefs.format, pageActive) {
+        if (!pageActive) {
+            // 切回来时先把时间对齐一次，再继续跑循环
+            val now = Clock.now
+            nowState = now
+            timeText = TimeFmt.format(now, prefs.format)
+            return@LaunchedEffect
+        }
         var lastTick = 0L
         while (true) {
             withFrameNanos { frame ->
@@ -145,231 +162,319 @@ fun TimePage(
         bottom = contentPadding.calculateBottomPadding() + if (fabOff) 12.dp else 92.dp
     )
     val overlayRunning = remember(prefsRev, overlayPermitted) { prefs.overlayOn && overlayPermitted }
+    // 首页诗词：按「设置 → 诗词」的来源加载；今日诗词 API 失败自动回退本地内置。
+    var poem by remember { mutableStateOf(PoetryRepo.local()) }
+    var poemTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(poemTick, prefs.poetrySource, prefs.poetryApi, pageActive) {
+        if (!prefs.showHomePoetry || !pageActive) return@LaunchedEffect
+        val result = when (prefs.poetrySource) {
+            "jinrishici" -> PoetryRepo.fetch(prefs.poetryApi)
+            else -> null
+        }
+        poem = result ?: PoetryRepo.local()
+    }
+    val dateQuote = remember { QuotesData.quoteFor(LocalDate.now()) }
 
     PageList(contentPadding = listPadding, scrollBehavior = scrollBehavior) {
-        groupCard {
-            val active = Events.active(nowState)
-            // 事件切换（id 变）时重置回倒计时态。
-            LaunchedEffect(active?.id) { showCountdown = true }
-            val inCountdown = active != null && showCountdown
-            val mainText = if (inCountdown) {
-                Events.countdownText(active.targetMillis, nowState)
-            } else {
-                timeText
-            }
-            Column(
-                Modifier
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .then(
-                        if (active != null)
-                            Modifier.clickable { showCountdown = !showCountdown }
-                        else Modifier
+        if (prefs.showHomePoetry) {
+            groupCard {
+                val isDateSpecific = dateQuote != null
+                val poemText = dateQuote ?: poem.content
+                val originText = poem.origin?.takeIf { prefs.poetryShowOrigin && !isDateSpecific }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { poemTick++ }
+                        .padding(horizontal = if (isMaterial) 16.dp else 20.dp,
+                            vertical = if (isMaterial) 14.dp else 16.dp)
+                ) {
+                    Text(
+                        text = poemText,
+                        style = if (isMaterial) MaterialTheme.typography.bodyLarge
+                        else styles.body1,
+                        color = if (isMaterial) MaterialTheme.colorScheme.onSurface
+                        else scheme.onSurface,
                     )
-            ) {
-                Text(
-                    text = mainText,
-                    style = styles.title1.copy(
-                        fontFamily = clockComposeFamily(prefs.clockFont, prefs, ctx),
-                        fontWeight = clockComposeWeight(prefs.clockWeight),
-                        fontSize = 32.sp
-                    ),
-                    color = scheme.onSurface,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(6.dp))
-                if (inCountdown) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(scheme.primary)
-                        )
-                        Spacer(Modifier.width(6.dp))
+                    if (originText != null) {
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = active.title.ifBlank { stringResource(R.string.event_default_title) },
-                            style = styles.footnote1,
-                            color = scheme.onSurfaceVariantSummary
-                        )
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
-                        val statusColor = when {
-                            Clock.lastError.isNotBlank() -> Color(0xFFE53935)
-                            Clock.calibrationIsStale(nowState) -> Color(0xFFFF9F0A)
-                            Clock.lastSyncAt > 0L -> Color(0xFF34C759)
-                            else -> scheme.outline
-                        }
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(statusColor)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = currentSourceLabel,
-                            style = styles.footnote1,
-                            color = scheme.onSurfaceVariantSummary
-                        )
-                    }
-                    if (Clock.lastSyncAt > 0L && Clock.calibrationIsStale(nowState)) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.time_calibration_stale),
-                            style = styles.footnote2,
-                            color = Color(0xFFFF9F0A)
-                        )
-                    } else if (Clock.lastSyncAt <= 0L && Clock.currentId != Sources.SYSTEM.id) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.time_calibration_missing),
-                            style = styles.footnote2,
-                            color = scheme.outline
-                        )
-                    }
-                    if (Clock.lastError.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(
-                                R.string.time_sync_failed,
-                                Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
-                            ),
-                            style = styles.footnote2,
-                            color = Color(0xFFE53935)
+                            text = originText,
+                            style = if (isMaterial) MaterialTheme.typography.bodySmall
+                            else styles.footnote1,
+                            color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant
+                            else scheme.onSurfaceVariantSummary,
                         )
                     }
                 }
             }
         }
 
-        groupCard {
-            // 当前倒计时事件：和大时钟同级的主显示，紧挨时钟放在统计信息之上；
-            // 有就显示标题 + 剩余时长；有待开始但没选中就显示数量；都没有给空态引导。
-            val activeEvent = Events.active(nowState)
-            val pending = Events.upcoming(nowState)
-            val cardTitle = activeEvent?.title?.ifBlank { stringResource(R.string.event_default_title) }
-                ?: stringResource(R.string.event_card_empty_title)
-            val cardSummary = when {
-                activeEvent != null -> stringResource(R.string.event_running_label)
-                pending.isNotEmpty() -> stringResource(R.string.event_card_pending_summary, pending.size)
-                else -> stringResource(R.string.event_card_empty_hint)
-            }
-            ArrowPreference(
-                title = cardTitle,
-                summary = cardSummary,
-                startAction = { LeadingIcon(AppIcons.calendarClock) },
-                onClick = onOpenEvents
-            )
-        }
-
-        groupCard {
-            // Clock 是普通 object，字段变化不会触发 Compose 重组；
-            // 读一下 version（Compose State）保证同步完成后这块会刷新
-            val syncRev = Clock.version
-            // 时差按老版本口径显示：实际生效的总校正量 = 原始偏移 + 补偿 + 手动修正。
-            // 只显示 offsetMs 会比老版本少一个 rtt/2，符号看起来会变，容易误以为校准错了。
-            val offsetText = remember(syncRev) { TimeFmt.signed(Clock.offsetMs + Clock.extraMs) }
-            val rttText = remember(syncRev) { "${Clock.rttMs}ms" }
-            val lastText = remember(syncRev) { TimeFmt.lastSyncText(Clock.lastSyncAt) }
-            Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatCell(
-                    stringResource(
-                        if (Clock.currentPrecision == com.preciseclock.lh.time.TimePrecision.Second)
-                            R.string.time_stat_offset_uncertainty
-                        else R.string.time_stat_offset
-                    ),
-                    offsetText,
-                    Modifier.weight(1f)
-                )
-                StatCell(stringResource(R.string.time_stat_rtt), rttText, Modifier.weight(1f))
-                StatCell(stringResource(R.string.time_stat_last_sync), lastText, Modifier.weight(1f))
-            }
-        }
+        // 时钟 / 事件 / 统计合为一张分段卡，与其它页面的 SegmentedColumn 观感一致：
+        // 首段上圆角、末段下圆角、段间细缝，不再是三张各自独立的卡。
+        groupCardCustomRows(
+            {
+                        val active = Events.active(nowState)
+                        // 事件切换（id 变）时重置回倒计时态。
+                        LaunchedEffect(active?.id) { showCountdown = true }
+                        val inCountdown = active != null && showCountdown
+                        val mainText = if (inCountdown) {
+                            Events.countdownText(active.targetMillis, nowState)
+                        } else {
+                            timeText
+                        }
+                        // Material 的 groupCard 不再带内边距（内容自己负责），这里给 16dp，
+                        // 与 KSU 卡片内容边距一致；Miuix 仍用原来的 20/18dp。
+                        Column(
+                            Modifier
+                                .padding(horizontal = if (isMaterial) 16.dp else 20.dp,
+                                    vertical = if (isMaterial) 15.dp else 18.dp)
+                                .then(
+                                    if (active != null)
+                                        Modifier.clickable { showCountdown = !showCountdown }
+                                    else Modifier
+                                )
+                        ) {
+                            Text(
+                                text = mainText,
+                                style = if (isMaterial) MaterialTheme.typography.headlineLarge.copy(
+                                    fontFamily = clockComposeFamily(prefs.clockFont, prefs, ctx),
+                                    fontWeight = clockComposeWeight(prefs.clockWeight)
+                                )
+                                else styles.title1.copy(
+                                    fontFamily = clockComposeFamily(prefs.clockFont, prefs, ctx),
+                                    fontWeight = clockComposeWeight(prefs.clockWeight),
+                                    fontSize = 32.sp
+                                ),
+                                color = if (isMaterial) MaterialTheme.colorScheme.onSurface else scheme.onSurface,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            if (inCountdown) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isMaterial) MaterialTheme.colorScheme.primary else scheme.primary)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = active.title.ifBlank { stringResource(R.string.event_default_title) },
+                                        style = if (isMaterial) MaterialTheme.typography.bodyMedium
+                                        else styles.footnote1,
+                                        color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else scheme.onSurfaceVariantSummary
+                                    )
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
+                                    val statusColor = when {
+                                        Clock.lastError.isNotBlank() -> Color(0xFFE53935)
+                                        Clock.calibrationIsStale(nowState) -> Color(0xFFFF9F0A)
+                                        Clock.lastSyncAt > 0L -> Color(0xFF34C759)
+                                        else -> if (isMaterial) MaterialTheme.colorScheme.outline else scheme.outline
+                                    }
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(statusColor)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = currentSourceLabel,
+                                        style = if (isMaterial) MaterialTheme.typography.bodyMedium
+                                        else styles.footnote1,
+                                        color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else scheme.onSurfaceVariantSummary
+                                    )
+                                }
+                                if (Clock.lastSyncAt > 0L && Clock.calibrationIsStale(nowState)) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.time_calibration_stale),
+                                        style = if (isMaterial) MaterialTheme.typography.bodySmall
+                                        else styles.footnote2,
+                                        color = Color(0xFFFF9F0A)
+                                    )
+                                } else if (Clock.lastSyncAt <= 0L && Clock.currentId != Sources.SYSTEM.id) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.time_calibration_missing),
+                                        style = if (isMaterial) MaterialTheme.typography.bodySmall
+                                        else styles.footnote2,
+                                        color = if (isMaterial) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else scheme.outline
+                                    )
+                                }
+                                if (Clock.lastError.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.time_sync_failed,
+                                            Clock.lastFailure?.let { stringResource(it.labelRes) } ?: Clock.lastError
+                                        ),
+                                        style = if (isMaterial) MaterialTheme.typography.bodySmall
+                                        else styles.footnote2,
+                                        color = Color(0xFFE53935)
+                                    )
+                                }
+                            }
+                        }
+            },
+            {
+                        // 当前倒计时事件：和大时钟同级的主显示，紧挨时钟放在统计信息之上；
+                        // 有就显示标题 + 剩余时长；有待开始但没选中就显示数量；都没有给空态引导。
+                        val activeEvent = Events.active(nowState)
+                        val pending = Events.upcoming(nowState)
+                        val cardTitle = activeEvent?.title?.ifBlank { stringResource(R.string.event_default_title) }
+                            ?: stringResource(R.string.event_card_empty_title)
+                        val cardSummary = when {
+                            activeEvent != null -> stringResource(R.string.event_running_label)
+                            pending.isNotEmpty() -> stringResource(R.string.event_card_pending_summary, pending.size)
+                            else -> stringResource(R.string.event_card_empty_hint)
+                        }
+                        ArrowPreference(
+                            title = cardTitle,
+                            summary = cardSummary,
+                            startAction = { LeadingIcon(AppIcons.calendarClock) },
+                            onClick = onOpenEvents
+                        )
+            },
+            {
+                        // Clock 是普通 object，字段变化不会触发 Compose 重组；
+                        // 读一下 version（Compose State）保证同步完成后这块会刷新
+                        val syncRev = Clock.version
+                        // 时差按老版本口径显示：实际生效的总校正量 = 原始偏移 + 补偿 + 手动修正。
+                        // 只显示 offsetMs 会比老版本少一个 rtt/2，符号看起来会变，容易误以为校准错了。
+                        val offsetText = remember(syncRev) { TimeFmt.signed(Clock.offsetMs + Clock.extraMs) }
+                        val rttText = remember(syncRev) { "${Clock.rttMs}ms" }
+                        val lastText = remember(syncRev) { TimeFmt.lastSyncText(Clock.lastSyncAt) }
+                        Row(
+                            Modifier.padding(horizontal = if (isMaterial) 16.dp else 20.dp, vertical = if (isMaterial) 12.dp else 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            StatCell(
+                                stringResource(
+                                    if (Clock.currentPrecision == com.preciseclock.lh.time.TimePrecision.Second)
+                                        R.string.time_stat_offset_uncertainty
+                                    else R.string.time_stat_offset
+                                ),
+                                offsetText,
+                                Modifier.weight(1f),
+                                isMaterial
+                            )
+                            StatCell(stringResource(R.string.time_stat_rtt), rttText, Modifier.weight(1f), isMaterial)
+                            StatCell(stringResource(R.string.time_stat_last_sync), lastText, Modifier.weight(1f), isMaterial)
+                        }
+            },
+        )
 
         groupTitle(tActions)
-        groupCard {
-            // 时间源入口并入操作组，避免单行分组标题冗余
-            ArrowPreference(
-                title = stringResource(R.string.group_time_source),
-                summary = stringResource(R.string.time_source_summary, currentSourceLabel),
-                startAction = { LeadingIcon(AppIcons.waiting) },
-                onClick = onOpenSources
-            )
-            if (fabOff) {
+        // 操作行做成一张分段卡：无浮钮时「时间源 / 启动悬浮窗 / 立即同步」三行各占一段，
+        // 段间 2dp 细缝就是两道分隔线；有浮钮时少一行，只剩一道缝。
+        val actionRows = buildList<@Composable () -> Unit> {
+            add {
                 ArrowPreference(
-                    title = stringResource(
-                        if (overlayRunning) R.string.home_launch_running
-                        else R.string.home_launch_title
-                    ),
-                    summary = if (!overlayPermitted) stringResource(R.string.home_launch_perm)
-                    else stringResource(R.string.home_launch_hint),
-                    startAction = {
-                        LeadingIcon(if (overlayRunning) AppIcons.stop else AppIcons.play)
-                    },
-                    onClick = {
-                        // 与首页浮钮共用同一份开关逻辑
-                        toggleOverlayFromApp(
-                            ctx = ctx,
-                            prefs = prefs,
-                            overlayPermitted = overlayPermitted,
-                            onRequestOverlay = onRequestOverlay,
-                        )
-                    }
+                    title = stringResource(R.string.group_time_source),
+                    summary = stringResource(R.string.time_source_summary, currentSourceLabel),
+                    startAction = { LeadingIcon(AppIcons.waiting) },
+                    onClick = onOpenSources
                 )
             }
-            ArrowPreference(
-                title = stringResource(R.string.time_sync_title),
-                summary = message.ifBlank {
-                    if (syncing) stringResource(R.string.time_syncing_simple)
-                    else stringResource(R.string.time_sync_idle)
-                },
-                // 同步中把图标换成转圈：文字变色太不明显，一眼看不出在干活
-                startAction = {
-                    if (syncing) {
-                        CircularProgressIndicator(size = 22.dp)
-                    } else {
-                        LeadingIcon(AppIcons.refresh)
-                    }
-                },
-                onClick = doSync
-            )
-            if (prefs.overlayOn && !batteryOk) {
-                ArrowPreference(
-                    title = stringResource(R.string.about_battery_title),
-                    summary = stringResource(R.string.home_battery_hint),
-                    startAction = { LeadingIcon(AppIcons.brightness) },
-                    onClick = {
-                        val direct = runCatching {
-                            permLauncher.launch(
-                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                    .setData("package:${ctx.packageName}".toUri())
-                            )
-                        }.isSuccess
-                        if (!direct) runCatching {
-                            permLauncher.launch(
-                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            if (fabOff) {
+                add {
+                    ArrowPreference(
+                        title = stringResource(
+                            if (overlayRunning) R.string.home_launch_running
+                            else R.string.home_launch_title
+                        ),
+                        summary = if (!overlayPermitted) stringResource(R.string.home_launch_perm)
+                        else stringResource(R.string.home_launch_hint),
+                        startAction = {
+                            LeadingIcon(if (overlayRunning) AppIcons.stop else AppIcons.play)
+                        },
+                        onClick = {
+                            // 与首页浮钮共用同一份开关逻辑
+                            toggleOverlayFromApp(
+                                ctx = ctx,
+                                prefs = prefs,
+                                overlayPermitted = overlayPermitted,
+                                onRequestOverlay = onRequestOverlay,
                             )
                         }
-                    }
+                    )
+                }
+            }
+            add {
+                ArrowPreference(
+                    title = stringResource(R.string.time_sync_title),
+                    summary = message.ifBlank {
+                        if (syncing) stringResource(R.string.time_syncing_simple)
+                        else stringResource(R.string.time_sync_idle)
+                    },
+                    // 同步中把图标换成转圈：文字变色太不明显，一眼看不出在干活
+                    startAction = {
+                        if (syncing) {
+                            if (isMaterial) {
+                                androidx.compose.material3.CircularProgressIndicator(progress = Float.NaN)
+                            } else {
+                                CircularProgressIndicator(size = 22.dp)
+                            }
+                        } else {
+                            LeadingIcon(AppIcons.refresh)
+                        }
+                    },
+                    onClick = doSync
                 )
             }
+            if (prefs.overlayOn && !batteryOk) {
+                add {
+                    ArrowPreference(
+                        title = stringResource(R.string.about_battery_title),
+                        summary = stringResource(R.string.home_battery_hint),
+                        startAction = { LeadingIcon(AppIcons.brightness) },
+                        onClick = {
+                            val direct = runCatching {
+                                permLauncher.launch(
+                                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                        .setData("package:${ctx.packageName}".toUri())
+                                )
+                            }.isSuccess
+                            if (!direct) runCatching {
+                                permLauncher.launch(
+                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                )
+                            }
+                        }
+                    )
+                }
+            }
         }
+        groupCardRows(*actionRows.toTypedArray())
     }
 }
 
 
 @Composable
-private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
-    Column(modifier) {
-        Text(text = value, style = styles.title3, color = scheme.onSurface, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text(text = label, style = styles.footnote2, color = scheme.onSurfaceVariantSummary)
+private fun StatCell(label: String, value: String, modifier: Modifier = Modifier, material: Boolean) {
+    if (material) {
+        val scheme = MaterialTheme.colorScheme
+        Column(modifier) {
+            Text(text = value, style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurface, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text(text = label, style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant)
+        }
+    } else {
+        val scheme = appColors()
+        val styles = appTextStyles()
+        Column(modifier) {
+            Text(text = value, style = styles.title3, color = scheme.onSurface, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text(text = label, style = styles.footnote2, color = scheme.onSurfaceVariantSummary)
+        }
     }
 }

@@ -33,9 +33,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
+import com.preciseclock.lh.ui.MCardRaw as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -68,8 +68,8 @@ fun CrashLogPage(
     onShare: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val behavior: ScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val title = stringResource(R.string.crash_log_title)
     // 与主界面同一套「玻璃顶栏」：把页面内容录进 backdrop，顶栏采样它做毛玻璃；

@@ -28,11 +28,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.preciseclock.lh.R
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.preciseclock.lh.ui.MTextField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -59,8 +58,8 @@ fun InputDialog(
     onConfirm: (String) -> Boolean
 ) {
     val ctx = LocalContext.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val state = rememberTextFieldState(initialText = initial)
     val confirmLabel = confirmText ?: stringResource(R.string.common_save)
     val errorLabel = errorText ?: stringResource(R.string.input_invalid)
@@ -70,7 +69,7 @@ fun InputDialog(
         if (show) state.edit { replace(0, length, initial) }
     }
 
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = title,
         onDismissRequest = onDismiss

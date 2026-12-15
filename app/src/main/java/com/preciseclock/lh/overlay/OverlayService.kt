@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.Gravity
@@ -55,12 +56,32 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_SHOW = "com.preciseclock.lh.action.SHOW"
         const val ACTION_HIDE = "com.preciseclock.lh.action.HIDE"
+        /** 通知栏「立即同步」：不必回应用，下拉点一下就能重新校准 */
+        const val ACTION_SYNC = "com.preciseclock.lh.action.SYNC"
         /** 「按 prefs 里的坐标重新摆放」：重置位置 / 导入备份后让已挂载的窗口跟着挪 */
         const val EXTRA_REPOSITION = "com.preciseclock.lh.extra.REPOSITION"
         private const val CHANNEL_ID = "overlay_clock"
         private const val NOTIFY_ID = 1001
         /** 胶囊被前后台闸门收起时的兜底轮询间隔；不刷内容，只低频核一次挂载状态。 */
         private const val HIDDEN_TICK_MS = 500L
+
+        /**
+         * 长按判定时长。取 500ms：短于常见误触窗口，长于一次快速拖动的起始时间，
+         * 与系统长按手感一致。
+         */
+        private const val LONG_PRESS_MS = 500L
+
+        /** 通知栏「移动位置」：临时解锁拖动，方便不回应用就重新摆悬浮窗。 */
+        const val ACTION_MOVE = "com.preciseclock.lh.action.MOVE"
+
+        /** 通知栏触发移动后，临时解除位置锁定的时长。 */
+        private const val MOVE_UNLOCK_MS = 5_000L
+
+        /** 倒计时归零后进入精简态的时长，过后自动恢复完整显示。 */
+        private const val COMPACT_DURATION_MS = 30_000L
+
+        /** 精简态下边框流光的透明度，压暗以不抢抢购结果页的视觉。 */
+        private const val COMPACT_BORDER_ALPHA = 0.25f
 
         /**
          * 当前存活的服务实例，供控制器在关闭时立即摘视图，不依赖 stopService 的时序。
@@ -151,7 +172,11 @@ class OverlayService : Service() {
         override fun doFrame(frameTimeNanos: Long) {
             // 回调被触发即已被系统摘下，先复位再决定下一拍
             framePosted = false
-            tickOnce()
+            // 用 Clock.now()（回调执行时读 elapsedRealtime）算时间，不再用 frameTimeNanos。
+            // frameTimeNanos 在部分设备上是 uptime（不含深度睡眠），与锚点的 elapsedRealtime
+            // 基准不一致，手机睡一段时间后显示会差几十分钟甚至半小时——这是严重错误，
+            // 宁可牺牲那几毫秒的渲染滞后补偿，也不能让时间不准。
+            tickOnce(com.preciseclock.lh.time.Clock.now)
             scheduleNextFrame()
         }
     }
@@ -169,6 +194,42 @@ class OverlayService : Service() {
     private var startX = 0
     private var startY = 0
     private var dragged = false
+
+    /** 倒计时归零后进入精简态的截止单调时刻；0 表示不在精简态。 */
+    private var compactUntilElapsed = 0L
+    /** 上一帧是否有活动倒计时，用于检测归零瞬间。 */
+    private var hadActiveEvent = false
+    /** 上一帧的精简态，避免逐帧重复设置边框透明度。 */
+    private var lastCompact = false
+    /** 通知栏移动解锁的截止单调时刻；0 表示未解锁，拖动仍受 lockPosition 限制。 */
+    private var moveUnlockUntilElapsed = 0L
+
+    /** 明暗自适应：当前生效的配色（开启时为系统主题预设，否则为用户手设值）。 */
+    @Volatile
+    private var resolvedBg = 0
+    @Volatile
+    private var resolvedText = 0
+    @Volatile
+    private var resolvedMs = 0
+
+    /** 本次按下已经触发过长按：抬手时不能再当成点击（否则长按校时会顺带打开应用）。 */
+    private var longPressed = false
+
+    /**
+     * 长按触发校时。
+     *
+     * 单击走「打开应用」、拖动走「移动位置」，长按是第三种意图：当场重新校准。
+     * 靠时长区分不需要延迟单击，手感不变。拖动或抬手时都会 removeCallbacks 取消。
+     */
+    private val longPressRunnable = Runnable {
+        if (dragged || !prefs.longPressSync) return@Runnable
+        longPressed = true
+        val v = root ?: return@Runnable
+        if (prefs.haptic) {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+        OverlayController.syncNow(this)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -210,6 +271,17 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFY_ID, buildNotification())
+        if (intent?.action == ACTION_SYNC) {
+            // 通知栏「立即同步」：先挂好通知（后台启动服务必须尽快 startForeground），再发起校准。
+            OverlayController.syncNow(this)
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_MOVE) {
+            // 通知栏「移动位置」：临时解除位置锁定，提示期间可拖动调整位置。
+            moveUnlockUntilElapsed =
+                SystemClock.elapsedRealtime() + MOVE_UNLOCK_MS
+            return START_STICKY
+        }
         if (root == null) {
             showOverlay()
         } else {
@@ -242,6 +314,9 @@ class OverlayService : Service() {
      * 置空，旧窗口就会残留且引用丢失，反复开关后越积越多。无条件 removeView，异常吞掉即可。
      */
     private fun detachViews() {
+        // 视图没了，长按回调不能继续挂着：否则到点会对着已摘掉的窗口触发一次校时
+        handler.removeCallbacks(longPressRunnable)
+        longPressed = false
         root?.let { v -> runCatching { wm.removeView(v) } }
         closeHandle?.let { v ->
             v.visibility = View.INVISIBLE
@@ -443,6 +518,21 @@ class OverlayService : Service() {
         val dp = resources.displayMetrics.density
         val style = prefs.overlayStyle
 
+        // 明暗自适应：开启时按系统当前主题选一套预设配色，覆盖手设的底色/文字色，
+        // 保证 pill / 点阵 / 穿透三种样式在任何壁纸与明暗下都有足够对比度。
+        if (prefs.overlayAutoTheme) {
+            val dark = (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            resolvedBg = if (dark) 0xCC1F1F1F.toInt() else 0xE6FFFFFF.toInt()
+            resolvedText = if (dark) 0xFFFFFFFF.toInt() else 0xFF1A1D24.toInt()
+            resolvedMs = if (dark) 0xFF7DD8FF.toInt() else 0xFF2B6CB0.toInt()
+        } else {
+            resolvedBg = prefs.bgColor
+            resolvedText = prefs.textColor
+            resolvedMs = prefs.millisColor
+        }
+
         // 描边颜色：开了外圈光效就用所选光效色描边（主体底色不动）；
         // 否则维持原来的解锁橙金边 / 锁定淡白边。
         val flowOn = prefs.borderFlowOn
@@ -466,7 +556,7 @@ class OverlayService : Service() {
                 container.setPadding((10 * dp).toInt(), (6 * dp).toInt(), padEnd, (6 * dp).toInt())
                 container.background = GradientDrawable().apply {
                     cornerRadius = 22 * dp
-                    setColor(prefs.bgColor)
+                    setColor(resolvedBg)
                     setStroke(strokeW, strokeColor)
                 }
                 timeText?.visibility = android.view.View.VISIBLE
@@ -479,14 +569,14 @@ class OverlayService : Service() {
                 )
                 container.background = GradientDrawable().apply {
                     cornerRadius = 18 * dp
-                    setColor(prefs.bgColor)
+                    setColor(resolvedBg)
                     setStroke(strokeW, strokeColor)
                 }
                 timeText?.visibility = android.view.View.GONE
                 dotView?.apply {
                     visibility = android.view.View.VISIBLE
-                    dotColor = prefs.textColor
-                    msColor = prefs.millisColor
+                    dotColor = resolvedText
+                    msColor = resolvedMs
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         (prefs.fontSize * 3.2f * dp).toInt()
@@ -501,7 +591,7 @@ class OverlayService : Service() {
                 )
                 container.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(lighten(prefs.bgColor, 0.14f), prefs.bgColor)
+                    intArrayOf(lighten(resolvedBg, 0.14f), resolvedBg)
                 ).apply {
                     cornerRadius = 20 * dp
                     setStroke(strokeW, strokeColor)
@@ -516,12 +606,12 @@ class OverlayService : Service() {
             textSize = prefs.fontSize.toFloat()
             typeface = if (prefs.overlayStyle == "pill") Typeface.MONOSPACE
             else clockAndroidTypeface(prefs.clockFont, prefs.clockWeight, prefs, this@OverlayService)
-            setTextColor(prefs.textColor)
+            setTextColor(resolvedText)
         }
         subRowEnabled = style != "dot" && (prefs.showSourceName || prefs.showRtt)
         subText?.apply {
             textSize = (prefs.fontSize * 0.45f).coerceAtLeast(9f)
-            setTextColor(if (prefs.subColor == 0) withAlpha(prefs.textColor, 0.75f) else prefs.subColor)
+            setTextColor(if (prefs.subColor == 0) withAlpha(resolvedText, 0.75f) else prefs.subColor)
             visibility = if (subRowEnabled) android.view.View.VISIBLE else android.view.View.GONE
         }
 
@@ -585,7 +675,7 @@ class OverlayService : Service() {
         if (!raw[dot + 1].isDigit()) return raw
         val span = SpannableString(raw)
         span.setSpan(
-            ForegroundColorSpan(prefs.millisColor),
+            ForegroundColorSpan(resolvedMs),
             dot + 1, raw.length, SPAN_EXCLUSIVE_EXCLUSIVE
         )
         return span
@@ -711,11 +801,19 @@ class OverlayService : Service() {
         }
     }
 
-    private fun updateContent() {
+    private fun updateContent(now: Long = com.preciseclock.lh.time.Clock.now) {
         // 同一帧只取一次校正时间：此前主文本、事件判断各取一次，
         // 在 tick 边界可能毫秒位与事件状态来自不同瞬间，看起来会跳。
-        val now = Clock.now
         val activeEvent = Events.active(now)
+        val elapsed = SystemClock.elapsedRealtime()
+        // 倒计时归零检测：上一帧还有活动事件、这一帧没了，进入精简态一段时间，
+        // 收起副行、压暗边框，抢购发生后不挡结果页。
+        if (hadActiveEvent && activeEvent == null && compactUntilElapsed == 0L) {
+            compactUntilElapsed = elapsed + COMPACT_DURATION_MS
+        }
+        hadActiveEvent = activeEvent != null
+        val inCompact = compactUntilElapsed > elapsed && activeEvent == null
+
         val mainText = if (activeEvent != null) {
             Events.countdownText(activeEvent.targetMillis, now)
         } else {
@@ -727,6 +825,9 @@ class OverlayService : Service() {
         val subTextLine = if (activeEvent != null) {
             // 倒计时进行时副行只留事件名，收起时间源与 RTT；标题留空用默认名兜底。
             activeEvent.title.ifBlank { ui().getString(R.string.event_default_title) }
+        } else if (inCompact) {
+            // 精简态：副行收起，不显示时间源与 RTT，避免抢完还挂着多余信息。
+            ""
         } else {
             val parts = ArrayList<String>(2)
             if (prefs.showSourceName) parts.add(Sources.byId(Clock.currentId).labelText(ui()))
@@ -734,6 +835,14 @@ class OverlayService : Service() {
             parts.joinToString("  ")
         }
         subText?.text = subTextLine
+        // 精简态压暗边框流光，恢复时还原；只在状态变化时改，避免逐帧设置。
+        if (inCompact != lastCompact) {
+            lastCompact = inCompact
+            borderFlow?.let {
+                it.stateAlpha = if (inCompact) COMPACT_BORDER_ALPHA
+                else if (prefs.lockPosition) 0.6f else 1f
+            }
+        }
         updateSyncDot(now)
     }
 
@@ -821,12 +930,12 @@ class OverlayService : Service() {
     /** 闸门检查计数器：隐藏态每 5 个 500ms tick（约 2.5s）核一次即可。 */
     private var gateTick = 0
 
-    /** 单次刷新：隐藏态只低频核闸门，可见态按精度刷新内容。 */
-    private fun tickOnce() {
+    /** 单次刷新：隐藏态只低频核闸门，可见态按精度刷新内容。 [now] 由帧回调按 vsync 时刻传入。 */
+    private fun tickOnce(now: Long = com.preciseclock.lh.time.Clock.now) {
         gateTick++
         val hidden = AppGate.visible
         if (hidden && gateTick % 5 == 0) syncGate(rebuild = false)
-        if (!hidden) updateContent()
+        if (!hidden) updateContent(now)
     }
 
     /**
@@ -884,14 +993,25 @@ class OverlayService : Service() {
                 downX = ev.rawX
                 downY = ev.rawY
                 dragged = false
+                longPressed = false
+                // 长按 = 立即校时（设置里可关）；按满 500ms 且期间没拖动才触发
+                handler.removeCallbacks(longPressRunnable)
+                if (prefs.longPressSync) handler.postDelayed(longPressRunnable, LONG_PRESS_MS)
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
-                if (!dragged && (abs(dx) > slop || abs(dy) > slop)) dragged = true
-                if (dragged && !prefs.lockPosition) {
+                if (!dragged && (abs(dx) > slop || abs(dy) > slop)) {
+                    dragged = true
+                    // 一开始拖动就取消长按，避免「想挪位置却被判成长按」
+                    handler.removeCallbacks(longPressRunnable)
+                }
+                // 通知栏「移动位置」触发后临时解除锁定，解锁窗口内可拖动。
+                val moveUnlocked =
+                    moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
+                if (dragged && (!prefs.lockPosition || moveUnlocked)) {
                     p.x = startX + dx.toInt()
                     p.y = startY + dy.toInt()
                     clampPosition(p, v)
@@ -906,6 +1026,9 @@ class OverlayService : Service() {
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(longPressRunnable)
+                // 长按已触发校时：这次抬手不再是「点击」，不打开应用
+                if (longPressed) return true
                 if (!dragged) {
                     // 抬手未拖动算一次点击：先走 performClick，无障碍服务才能把这次点击识别成 click 动作
                     v.performClick()
@@ -985,11 +1108,36 @@ class OverlayService : Service() {
             .addAction(
                 Notification.Action.Builder(
                     null,
+                    ui().getString(R.string.overlay_action_sync),
+                    PendingIntent.getService(
+                        this,
+                        3,
+                        Intent(this, OverlayService::class.java).setAction(ACTION_SYNC),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    null,
                     ui().getString(R.string.overlay_action_close),
                     PendingIntent.getService(
                         this,
                         2,
                         Intent(this, OverlayService::class.java).setAction(ACTION_HIDE),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                ).build()
+            )
+            // 通知栏里也能重新摆位置：临时解锁拖动，不用回应用里拖
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    ui().getString(R.string.overlay_action_move),
+                    PendingIntent.getService(
+                        this,
+                        4,
+                        Intent(this, OverlayService::class.java).setAction(ACTION_MOVE),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                 ).build()
@@ -1026,6 +1174,13 @@ object AppGate {
 
 object OverlayController {
 
+    /** 所有悬浮窗触发的校时共享一个生命周期；新请求取消旧请求，避免网络任务堆积。 */
+    private val syncScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
+    @Volatile
+    private var syncJob: kotlinx.coroutines.Job? = null
+
     /** 上次「开悬浮窗触发校时」的单调时刻，30 秒内重复开关不重复校时。 */
     private var lastOverlaySyncElapsed = 0L
 
@@ -1037,15 +1192,36 @@ object OverlayController {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastOverlaySyncElapsed < 30_000L) return
         lastOverlaySyncElapsed = now
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+        syncJob?.cancel()
+        syncJob = syncScope.launch {
             val prefs = Prefs.get(ctx.applicationContext)
             val endpoint = com.preciseclock.lh.time.Sources.byId(prefs.sourceId)
-            // 快速首发：一次采样拿到就用；失败也不阻断后台精修（可能只是单次抖动）
+            // 快速首发：一次采样拿到就用；失败也不阻断后台精修
             runCatching { com.preciseclock.lh.time.Clock.quickSync(endpoint) }
-            // 后台精修：完整 5 次采样，静默替换
+            // 后台精修：完整采样；新的同步请求会取消本任务
             runCatching { com.preciseclock.lh.time.Clock.sync(endpoint) }
         }
     }
+    /**
+     * 立即校时（长按悬浮窗 / 通知栏按钮）。
+     *
+     * 与 [syncOnOverlayShown] 的区别：不走 30 秒节流——用户主动要求的校准必须马上执行，
+     * 否则刚校完又长按一次会毫无反应。仍然走 Clock 内部的同步锁，与自动同步串行，不会互相覆盖。
+     */
+    fun syncNow(ctx: Context) {
+        syncJob?.cancel()
+        syncJob = syncScope.launch {
+            runCatching {
+                val app = ctx.applicationContext
+                val prefs = Prefs.get(app)
+                val endpoint = com.preciseclock.lh.time.Sources.byId(prefs.sourceId)
+                // 快速首发让显示立刻更新，再后台完整精修
+                runCatching { com.preciseclock.lh.time.Clock.quickSync(endpoint) }
+                runCatching { com.preciseclock.lh.time.Clock.sync(endpoint) }
+            }
+        }
+    }
+
     /**
      * 总开关在首页。悬浮窗与超级岛互相独立：
      * - 悬浮窗：总开关 + 「悬浮窗」开关

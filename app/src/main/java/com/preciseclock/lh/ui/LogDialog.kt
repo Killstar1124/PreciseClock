@@ -28,11 +28,10 @@ import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.ReminderAlarms
 import com.preciseclock.lh.time.Sources
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,7 +61,7 @@ fun LogDialog(show: Boolean, onDismiss: () -> Unit) {
         ).show()
     }
 
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(R.string.about_log_title),
         onDismissRequest = onDismiss

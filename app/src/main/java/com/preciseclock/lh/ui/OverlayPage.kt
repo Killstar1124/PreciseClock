@@ -16,10 +16,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Prefs
+import com.preciseclock.lh.overlay.OverlayService
 import com.preciseclock.lh.time.ReminderAlarms
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import androidx.core.net.toUri
 
 
@@ -61,36 +62,45 @@ fun OverlayPage(
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         // 三种显示载体是同一类选择，并列在一个组里，避免三个单行分组把页面切碎
         groupTitle(tMode)
-        groupCard {
-            ArrowPreference(
-                title = stringResource(R.string.route_overlay_window),
-                summary = stringResource(R.string.overlay_window_summary),
-                startAction = { LeadingIcon(AppIcons.appWindow) },
-                onClick = onOpenWindow
-            )
-            ArrowPreference(
-                title = stringResource(R.string.route_island),
-                summary = stringResource(R.string.overlay_island_summary),
-                startAction = { LeadingIcon(AppIcons.timer) },
-                onClick = onOpenIsland
-            )
-            ArrowPreference(
-                title = stringResource(R.string.route_fab),
-                summary = if (prefs.fabEnabled) stringResource(R.string.route_fab_summary_on)
-                else stringResource(R.string.route_fab_summary_off),
-                startAction = { LeadingIcon(AppIcons.play) },
-                onClick = onOpenFab
-            )
-        }
+        groupCardRows(
+            {
+                ArrowPreference(
+                    title = stringResource(R.string.route_overlay_window),
+                    summary = stringResource(R.string.overlay_window_summary),
+                    startAction = { LeadingIcon(AppIcons.appWindow) },
+                    onClick = onOpenWindow
+                )
+            },
+            {
+                ArrowPreference(
+                    title = stringResource(R.string.route_island),
+                    summary = stringResource(R.string.overlay_island_summary),
+                    startAction = { LeadingIcon(AppIcons.timer) },
+                    onClick = onOpenIsland
+                )
+            },
+            {
+                ArrowPreference(
+                    title = stringResource(R.string.route_fab),
+                    summary = if (prefs.fabEnabled) stringResource(R.string.route_fab_summary_on)
+                    else stringResource(R.string.route_fab_summary_off),
+                    startAction = { LeadingIcon(AppIcons.play) },
+                    onClick = onOpenFab
+                )
+            },
+        )
 
         groupTitle(tContent)
-        groupCard {
+        groupCardRows(
+            {
             ArrowPreference(
                 title = stringResource(R.string.overlay_format_title),
                 summary = stringResource(R.string.overlay_format_summary, prefs.format),
                 startAction = { LeadingIcon(AppIcons.calendarClock) },
                 onClick = { showFormatDialog = true }
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.overlay_show_source_title),
                 summary = stringResource(R.string.overlay_show_source_summary),
@@ -98,6 +108,8 @@ fun OverlayPage(
                 startAction = { LeadingIcon(AppIcons.replyAll) },
                 onCheckedChange = { prefs.showSourceName = it }
             )
+            },
+            {
             SwitchPreference(
                 title = stringResource(R.string.overlay_show_rtt_title),
                 summary = stringResource(R.string.overlay_show_rtt_summary),
@@ -105,10 +117,21 @@ fun OverlayPage(
                 startAction = { LeadingIcon(AppIcons.gauge) },
                 onCheckedChange = { prefs.showRtt = it }
             )
-        }
+            },
+            {
+            SwitchPreference(
+                title = stringResource(R.string.overlay_long_press_sync_title),
+                summary = stringResource(R.string.overlay_long_press_sync_summary),
+                checked = prefs.longPressSync,
+                startAction = { LeadingIcon(AppIcons.refresh) },
+                onCheckedChange = { prefs.longPressSync = it }
+            )
+            },
+        )
 
         groupTitle(tScreen)
-        groupCard {
+        groupCardRows(
+            {
             SwitchPreference(
                 title = stringResource(R.string.overlay_keep_on_title),
                 summary = stringResource(R.string.overlay_keep_on_summary),
@@ -116,12 +139,29 @@ fun OverlayPage(
                 startAction = { LeadingIcon(AppIcons.brightness) },
                 onCheckedChange = { prefs.keepScreenOn = it }
             )
-        }
+            },
+            {
+            ArrowPreference(
+                title = stringResource(R.string.overlay_reset_pos_title),
+                summary = stringResource(R.string.overlay_reset_pos_summary),
+                startAction = { LeadingIcon(AppIcons.move) },
+                onClick = {
+                    // 清掉记忆坐标再让已挂载的窗口按 prefs 重摆：拖到别扭的位置后能一键回来
+                    prefs.posX = -1
+                    prefs.posY = -1
+                    runCatching {
+                        OverlayService.start(ctx, reposition = true)
+                    }
+                }
+            )
+            },
+        )
 
         // 后台保活是维护类配置，沉到本页最后，不和显示载体、显示内容混在一起。
         // 引导用户加电池白名单是悬浮时钟的必需环节，lint 的 Play 政策提示在此不适用。
         groupTitle(tSurvival)
-        groupCard {
+        groupCardRows(
+            {
             ArrowPreference(
                 title = stringResource(R.string.about_battery_title),
                 summary = if (batteryOk) stringResource(R.string.about_battery_on)
@@ -142,6 +182,8 @@ fun OverlayPage(
                     }
                 }
             )
+            },
+            {
             ArrowPreference(
                 title = stringResource(R.string.about_autostart_title),
                 summary = stringResource(R.string.about_autostart_summary),
@@ -155,7 +197,8 @@ fun OverlayPage(
                     }
                 }
             )
-        }
+            },
+        )
     }
 
     InputDialog(

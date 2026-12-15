@@ -37,11 +37,10 @@ import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Updater
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import androidx.core.net.toUri
@@ -61,8 +60,8 @@ fun UpdateDialog(
 ) {
     val ctx = LocalContext.current
     val strRes = LocalResources.current
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val scope = rememberCoroutineScope()
 
     // 退场动画播放期间内容必须还留在组合树里，所以组件常驻、只把 show 交给 OverlayDialog；
@@ -139,7 +138,7 @@ fun UpdateDialog(
     }
 
     // —— 日志弹窗：下载弹窗打开期间隐藏，避免两层弹窗叠加 ——
-    OverlayDialog(
+    AppDialog(
         show = release != null && !showDownload,
         title = stringResource(R.string.update_title),
         summary = stringResource(
@@ -208,7 +207,7 @@ fun UpdateDialog(
     }
 
     // —— 独立下载进度弹窗：只放进度条，左取消 / 右下载中（完成后变安装，失败变重试） ——
-    OverlayDialog(
+    AppDialog(
         show = showDownload,
         title = stringResource(R.string.update_downloading_title),
         summary = shown.tag,

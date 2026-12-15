@@ -100,6 +100,13 @@ object AutoSync {
 
         appliedInterval = interval
         appliedSource = source
+        // 设置变化立即同步闹钟：关闭时撤销旧闹钟，修改间隔时按新间隔重排。
+        appContext?.let { app ->
+            runCatching {
+                if (interval > 0) AutoSyncReceiver.scheduleNext(app)
+                else AutoSyncReceiver.cancel(app)
+            }
+        }
 
         // 换了时间源要立刻生效：先切到该源（用它上次的校准结果），再同步刷新
         if (sourceChanged || force) Clock.select(source)

@@ -34,11 +34,14 @@ class AutoSyncReceiver : BroadcastReceiver() {
                 if (prefs.autoIntervalSec > 0) {
                     Clock.applyPrefs(prefs)
                     Clock.sync(Sources.byId(prefs.sourceId))
+                } else {
+                    cancel(app)
                 }
             } catch (_: Exception) {
             } finally {
-                // 补完这次后重新排下一颗 idle 闹钟
-                runCatching { scheduleNext(app) }
+                // 只有设置仍开启时才重排；关闭后撤销旧闹钟，避免永久无效唤醒。
+                val enabled = runCatching { com.preciseclock.lh.data.Prefs.get(app).autoIntervalSec > 0 }.getOrDefault(false)
+                runCatching { if (enabled) scheduleNext(app) else cancel(app) }
                 pending.finish()
             }
         }
@@ -60,7 +63,14 @@ class AutoSyncReceiver : BroadcastReceiver() {
         /** 排一颗允许在 Doze 下触发的闹钟；间隔到了就补一次同步。 */
         fun scheduleNext(ctx: Context) {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val trigger = System.currentTimeMillis() + IDLE_INTERVAL_MS
+            val intervalSec = runCatching { com.preciseclock.lh.data.Prefs.get(ctx).autoIntervalSec }
+                .getOrDefault(0)
+            if (intervalSec <= 0) {
+                cancel(ctx)
+                return
+            }
+            val delayMs = minOf(intervalSec * 1000L, IDLE_INTERVAL_MS)
+            val trigger = System.currentTimeMillis() + delayMs
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, idleIntent(ctx))

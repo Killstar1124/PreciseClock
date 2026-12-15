@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,19 +66,18 @@ import com.preciseclock.lh.data.Events
 import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.time.ReminderAlarms
 import com.preciseclock.lh.time.Clock
-import top.yukonga.miuix.kmp.basic.Button
+import com.preciseclock.lh.ui.MButton as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
+import com.preciseclock.lh.ui.MCardRaw as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.preciseclock.lh.ui.MTextField as TextField
+import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -89,8 +89,8 @@ fun EventPage(
 ) {
     val ctx = LocalContext.current
     val prefs = Prefs.get(ctx)
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
 
     var rev by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) } // 0 待开始 / 1 已结束
@@ -365,7 +365,7 @@ fun EventPage(
     )
 
     // 删除确认：常驻组合树、由状态驱动进出场，和其他弹窗一致
-    OverlayDialog(
+    AppDialog(
         show = pendingDelete != null,
         title = stringResource(R.string.event_delete_title),
         onDismissRequest = { pendingDelete = null }
@@ -410,7 +410,8 @@ private fun SegmentedSwitcher(
     tabs: List<Pair<String, Boolean>>,
     onSelect: (Int) -> Unit
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val scheme = appColors()
+    val styles = appTextStyles()
     val density = LocalDensity.current
     var rowWidthPx by remember { mutableIntStateOf(0) }
     val segCount = tabs.size
@@ -466,7 +467,7 @@ private fun SegmentedSwitcher(
                 ) {
                     Text(
                         text,
-                        style = if (selected) MiuixTheme.textStyles.subtitle else MiuixTheme.textStyles.body2,
+                        style = if (selected) styles.subtitle else styles.body2,
                         color = fg
                     )
                 }
@@ -484,8 +485,8 @@ private fun EventCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val styles = MiuixTheme.textStyles
+    val scheme = appColors()
+    val styles = appTextStyles()
     val cal = remember(event.targetMillis) {
         Calendar.getInstance().apply { timeInMillis = event.targetMillis }
     }
@@ -636,9 +637,10 @@ private fun EventEditDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, targetMillis: Long, repeat: String, leadMinutes: Int) -> Unit
 ) {
+    val scheme = appColors()
     val state = rememberTextFieldState(initial?.title ?: "")
     val ctx = LocalContext.current
-    val res = androidx.compose.ui.platform.LocalResources.current
+    val res = LocalResources.current
     // key 必须跟 initial 走：这个弹窗常驻组合树，进页面时 initial 还是 null，
     // 无 key 的 remember 会把 baseCal 冻在「进页面那一刻」，之后再编辑远期事件，
     // 年份滚轮的 range 仍然只有 今年-1..今年+10，值越界被钳掉。
@@ -682,6 +684,9 @@ private fun EventEditDialog(
         stringResource(R.string.event_lead_minutes, 30),
         stringResource(R.string.event_lead_minutes, 60)
     )
+    // 当前提前量不在四个预设里 → 说明是自定义值，自定义按钮要处于选中态并显示具体分钟数
+    val customLead = lead !in leadValues
+    var showLeadCustom by remember { mutableStateOf(false) }
 
     // 重新打开时按本次条目重置标题、周期与时刻。
     LaunchedEffect(show) {
@@ -706,7 +711,7 @@ private fun EventEditDialog(
         if (day > max) day = max
     }
 
-    OverlayDialog(
+    AppDialog(
         show = show,
         title = stringResource(
             if (initial == null) R.string.event_dialog_title_new else R.string.event_dialog_title_edit
@@ -735,7 +740,7 @@ private fun EventEditDialog(
                     Text(
                         text = stringResource(R.string.event_date_label),
                         style = androidx.compose.ui.text.TextStyle(
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = scheme.onSurfaceVariantSummary
                         )
                     )
                     Spacer(Modifier.height(4.dp))
@@ -769,7 +774,7 @@ private fun EventEditDialog(
                     Text(
                         text = stringResource(R.string.event_time_label),
                         style = androidx.compose.ui.text.TextStyle(
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = scheme.onSurfaceVariantSummary
                         )
                     )
                     Spacer(Modifier.height(4.dp))
@@ -817,7 +822,7 @@ private fun EventEditDialog(
                     Text(
                         text = stringResource(R.string.event_repeat_label),
                         style = androidx.compose.ui.text.TextStyle(
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = scheme.onSurfaceVariantSummary
                         )
                     )
                     Spacer(Modifier.height(8.dp))
@@ -858,7 +863,7 @@ private fun EventEditDialog(
                     Text(
                         text = stringResource(R.string.event_lead_label),
                         style = androidx.compose.ui.text.TextStyle(
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = scheme.onSurfaceVariantSummary
                         )
                     )
                     Spacer(Modifier.height(8.dp))
@@ -868,13 +873,51 @@ private fun EventEditDialog(
                     ) {
                         leadValues.forEachIndexed { i, value ->
                             Button(
-                                onClick = { lead = value },
+                                onClick = { lead = value; showLeadCustom = false },
                                 colors = if (lead == value) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(leadLabels[i])
                             }
                         }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    // 预设只有 4 档，实际场景常要「提前 5 分钟」这种；展开一个滚轮就能任意调。
+                    // 按钮本身显示当前分钟数，收起后也一眼看得到设了多少。
+                    Button(
+                        onClick = {
+                            // 首次展开时若当前值是「准时」(0)，先落成 5 分钟，
+                            // 避免滚轮显示值和实际保存值对不上
+                            if (!showLeadCustom && lead !in 1..720) lead = 5
+                            showLeadCustom = !showLeadCustom
+                        },
+                        colors = if (customLead) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (customLead) stringResource(R.string.event_lead_minutes, lead)
+                            else stringResource(R.string.event_lead_custom)
+                        )
+                    }
+                    if (showLeadCustom) {
+                        Spacer(Modifier.height(6.dp))
+                        WheelColumn(
+                            value = lead.coerceIn(1, 720),
+                            range = 1..720,
+                            // 用 LocalResources 而不是 ctx.getString：配置（语言）变了会跟着刷新，
+                            // 直接读 Context 拿到的是旧配置下的字符串
+                            label = { res.getString(R.string.event_lead_minutes, it) },
+                            wrapAround = false,
+                            onValueChange = { lead = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.event_lead_custom_hint),
+                            style = androidx.compose.ui.text.TextStyle(
+                                color = scheme.onSurfaceVariantSummary
+                            )
+                        )
                     }
                 }
             }
@@ -924,6 +967,7 @@ private fun WheelColumn(
     modifier: Modifier = Modifier,
     wrapAround: Boolean = false
 ) {
+    val styles = appTextStyles()
     NumberPicker(
         value = value,
         onValueChange = onValueChange,
@@ -932,7 +976,7 @@ private fun WheelColumn(
         wrapAround = wrapAround,
         visibleItemCount = 3,
         itemHeight = 40.dp,
-        textStyle = MiuixTheme.textStyles.title3,
+        textStyle = styles.title3,
         modifier = modifier
     )
 }

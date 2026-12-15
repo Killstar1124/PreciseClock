@@ -31,6 +31,100 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.0", "2026-12-15", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "第二套 Material 3 界面风格：与 Miuix（HyperOS 风格，默认）并列，设置里随时切换，功能与数据完全共用，切回无损；主题系统按 Material Expressive 重写，卡片、开关、下拉、滑块、对话框、按钮、输入框全部为 M3 组件",
+                "A second Material 3 UI style alongside Miuix (HyperOS style, the default), switchable anytime from settings with shared features and data and no loss when switching back; the theme is rebuilt on Material Expressive, and cards, switches, dropdowns, sliders, dialogs, buttons and text fields are all M3 components",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "Monet 高级配色：开启壁纸取色后可调强调色、色彩主题（2021 / 2025）、色彩风格（标准 / 鲜艳 / 表现 / 中性 / 单色），另设独立 AMOLED 纯黑背景开关；低版本无取色能力时回退内置蓝色种子",
+                "Advanced Monet colors: with wallpaper colors on, set the accent color, color spec (2021 / 2025) and color style (tonal, vibrant, expressive, neutral, monochrome), plus a separate AMOLED pure-black background toggle; devices without dynamic color fall back to a built-in blue seed",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首页每日诗词：顶部显示一句诗词，点击换一句，纪念日显示纪念句；设置页新增独立「诗词」入口，可调显示开关、数据来源（今日诗词在线 / 本地内置）、API 地址、出处显隐，也可手动换一句；联网失败自动回退本地",
+                "A daily poem on the home page: one line at the top, tap for another, with commemorative lines on special days; a dedicated Poetry entry in settings controls visibility, source (Jinrishici online or bundled local), API address and attribution, and offers a manual refresh; network failures fall back to the local set",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "桌面图标支持 Android 13 主题单色层，跟随系统主题着色",
+                "Launcher icon supports the Android 13 themed monochrome layer and follows the system theme color",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗长按即时校时，带震动反馈与状态点提示，可在设置关闭；通知栏新增「立即同步」「移动位置」两项操作",
+                "Long-press the overlay for about half a second to re-calibrate on the spot, with haptic feedback and a status dot and an option to disable it; the notification gains Sync now and Move position actions",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "事件提醒提前量支持 1–720 分钟自定义；时间源列表显示健康度（未测试 / 正常 / 不稳定 / 不可用），同步后即时刷新",
+                "Event lead time is customizable from 1 to 720 minutes; the source list shows health (untested, healthy, unstable, unreachable) and refreshes right after a sync",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "悬浮窗显示时间改按帧 vsync 时刻计算，不再以 frameTimeNanos 推算绝对时间，消除回调到上屏的数毫秒延迟，并修复深度睡眠后时间跳变",
+                "The overlay clock is now computed from the frame's vsync timestamp instead of deriving absolute time from frameTimeNanos, removing the few milliseconds between callback and screen and the time jump after deep sleep",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "超级岛倒计时改用真实校正时间计算，与悬浮窗同源，不再提前约 260ms 归零",
+                "The Super Island countdown now counts from the real calibrated time, in sync with the overlay, and no longer hits zero about 260ms early",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "多源校时修正：主源样本充足时只在主源内按 offset 取中位数，主源不足才按缺口补备用源，备用偏移不再混入主源结果；自动同步改为共享可取消任务，重复操作不再堆积网络请求，Doze 闹钟关闭后同步撤销",
+                "Fixed multi-source sync: with enough primary samples the median offset is taken inside the primary only, and backups fill the gap only when short, so backup drift no longer pollutes the primary record; auto-sync became a shared cancellable job, repeated actions no longer stack requests, and the Doze alarm is cancelled when turned off",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "中英双语补齐：强调色、色彩风格、移动位置、明暗自适应等选项改用字符串资源，英文界面不再出现中文",
+                "Completed the Chinese and English strings: accent colors, color styles, move position and adaptive theme now use string resources, so the English UI no longer shows Chinese",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "事件编辑弹窗改用配置感知的资源读取，切换语言后不再显示旧文本；显示页三个开关恢复开关样式",
+                "The event editor reads resources in a configuration-aware way, so switching language no longer shows stale text, and the three switches on the display page use switch styling again",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "关于页重做：标准大标题上滑折叠居中、标题随滚动渐显，Hero 紧贴顶栏留白，列表行底色与内边距对齐上游；logo 统一使用应用自身图标；恢复「检查更新」入口，位置紧跟 GitHub 项目链接下方",
+                "The About page is reworked: a standard large title that collapses and centers on scroll with a fading title, the hero sitting right under the top bar's gap, and list rows aligned to upstream colors and insets; the logo uses the app's own icon, and the Check for updates entry is back right below the GitHub link",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "启动浮钮抽为唯一实现：首页实钮与「启动浮钮」页预览共用形状、底色与图标色，两种界面风格只在最外层分叉",
+                "The launch button is a single implementation: the home button and the preview on its page share shape, background and icon color, diverging only at the outermost layer per UI style",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "分段卡片与设置行统一：首行上圆角、末行下圆角、行间细缝，标题字重与行内边距对齐上游；两套风格的卡片、顶栏、底栏配色各自归一，不再混色",
+                "Segmented cards and setting rows are unified: rounded top and bottom ends, thin gaps between rows, aligned title weight and padding; cards, top bars and navigation bars of both styles now use their own palettes without mixing",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "只在可见时刷新：离开时间页后停止逐帧刷新，返回时先对齐一次；配色与字体取值按主题缓存，悬浮窗滑块增加 120ms 防抖，切换风格后重建顶栏与滚动状态",
+                "Refresh only when visible: per-frame updates stop after leaving the time page and realign once on return; colors and type are cached per theme, overlay sliders debounce by 120ms, and the top bar and scroll state are rebuilt after a style switch",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "清理工程告警、重复与未引用图标资源，lintDebug 零报错",
+                "Cleaned up build warnings and duplicated or unused icon resources; lintDebug now reports no issues",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "古诗词开关归入设置页数据组；Material 3 模式不再显示 Miuix 专属的底栏调节项",
+                "The poetry toggle moved into the settings data group, and Material 3 no longer shows Miuix-only navigation bar options",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "版本号显示统一为 V×.× 格式",
+                "Version numbers are displayed consistently as Vx.x",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "1.80", "2026-12-13", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -471,65 +565,6 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 ChangelogCategory.Improved,
                 "引导页支持左右滑动翻页，中间页淡入；按钮按下微缩、可用状态渐亮，结束时整体上浮淡出",
                 "The tour supports swipe navigation, middle pages fade in; buttons press down slightly and brighten when enabled, and the whole tour lifts and fades out at the end",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.41", "2026-12-04", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "悬浮窗外圈动态流光边：沿胶囊圆角轮廓连续跑动的光带，支持单色与多色环绕渐变，可在「外观与样式」页开关",
-                "An animated light border that runs continuously along the capsule's rounded outline, supporting a single color or a multi-color sweeping gradient; toggle it on the Appearance page",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "外圈柔光晕：流光轮廓外贴边一圈同色高斯柔光，扩散范围由「光晕范围」滑杆控制，0 为只留描边无光晕",
-                "A soft halo hugs the outside of the light border in the same color with a Gaussian blur; the spread is controlled by the Halo range slider, and 0 leaves only the stroke",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "光效颜色取色器：单色取色与多色混色分段选择，自定义颜色可加入混色，混色随流光绕边渐变",
-                "A color picker for the light effect: single-color and multi-color mix modes, custom colors can be added to the mix, and the mix sweeps around the border with the flow",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "流光速度滑杆：调节亮点绕胶囊边缘跑动的快慢",
-                "A flow-speed slider that adjusts how fast the highlight travels around the capsule edge",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Added,
-                "崩溃记录弹窗新增「发送」按钮，可直接通过系统分享把崩溃栈发给他人",
-                "The crash dialog now has a Share button to hand the crash stack off through the system share sheet",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复流光与柔晕在圆角端部被窗口表面裁成平口的问题：窗口测量与布局纳入外圈预留边距，端处跟随圆弧不被裁切",
-                "Fixed the flow and halo being clipped into a flat edge at the rounded ends: window measurement and layout now reserve outer padding, so ends follow the arc instead of being cut off",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复柔晕在圆角角部堆出矩形直边雾、上下偏淡、端处堆厚与层叠台阶的问题：柔晕路径随本体圆角外扩，四周等厚",
-                "Fixed rectangular haze piled at the rounded corners, uneven top/bottom glow, thick ends and layered steps: the halo path expands with the body radius and stays even on all sides",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复光效开启时本体背景与流光层重复描边导致边框偏厚的问题：光效开启时本体不再单独描边，描边统一交给流光层",
-                "Fixed a doubled stroke (body background plus flow layer) making the border too thick: with the light effect on, the body no longer strokes separately, and the stroke is owned by the flow layer",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Fixed,
-                "修复取色器指示点位移、胶囊遮挡取色弹窗等交互问题",
-                "Fixed color-picker indicator offset and the capsule covering the picker dialog",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "柔晕改为在离屏位图上做软件高斯模糊后贴回硬件画布，绕开悬浮窗软件层合成的兼容问题；位图创建失败自动回退多层描边兜底，光效不消失",
-                "The halo is blurred in software on an offscreen bitmap and composited back to the hardware canvas, avoiding the overlay software-layer compatibility issue; if the bitmap cannot be created, a multi-stroke fallback keeps the glow visible",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "亮色光效按相对亮度自动压暗，避免在浅背景上过于抢眼；锁定或半透明胶囊时光效同步压暗",
-                "Bright colors are dimmed by relative luminance so they do not overpower a light background; the glow also dims together with a locked or semi-transparent capsule",
             ),
         )
     ),
