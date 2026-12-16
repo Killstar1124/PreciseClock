@@ -5,7 +5,7 @@
     <string name="channel_desc">保持悬浮时钟运行</string>
     <string name="channel_island_name">超级岛时钟</string>
     <string name="channel_island_desc">通过通知在超级岛显示时间</string>
-    <string name="overlay_notify_title_window">悬浮窗时钟运行中（点此回到应用）</string>
+    <string name="overlay_notify_title_window">悬浮时钟运行中</string>
     <string name="overlay_notify_text">点击回到应用</string>
     <string name="overlay_action_close">关闭悬浮窗</string>
 
@@ -18,7 +18,7 @@
     <string name="route_overlay_window">悬浮窗</string>
     <string name="route_island">超级岛</string>
     <string name="route_appearance">外观与样式</string>
-    <string name="route_sync">时间源与同步</string>
+    <string name="route_sync">同步设置</string>
     <string name="route_custom_source">自定义时间源</string>
     <string name="route_time_source">时间源管理</string>
     <string name="route_backup">备份与恢复</string>
@@ -119,7 +119,7 @@
 
     <!-- 赞赏页 -->
     <string name="donate_title">支持作者</string>
-    <string name="donate_heading">给开发者回回血(｡•ω•｡)</string>
+    <string name="donate_heading">支持开发者 (｡•ω•｡)</string>
     <string name="donate_summary">感谢您的支持</string>
     <string name="donate_done">好的</string>
 
@@ -129,18 +129,18 @@
     <string name="about_support">支持与反馈</string>
     <string name="about_changelog_summary">每个版本的变化</string>
     <string name="about_onboarding_title">新手引导</string>
-    <string name="about_onboarding_summary">重新看一遍功能总览</string>
-    <string name="about_credits_summary">本应用用到的开源库</string>
-    <string name="about_privacy_summary">本应用如何处理数据</string>
+    <string name="about_onboarding_summary">重新查看功能介绍</string>
+    <string name="about_credits_summary">用到的开源库</string>
+    <string name="about_privacy_summary">应用如何处理数据</string>
     <string name="about_feedback">问题反馈</string>
-    <string name="about_feedback_summary">反馈机型、系统版本与复现步骤</string>
-    <string name="about_log_title">发送日志</string>
-    <string name="about_log_summary">导出版本、机型与崩溃记录</string>
-    <string name="about_battery_title">电池优化白名单</string>
-    <string name="about_battery_on">已豁免：息屏、省电模式下后台不易被系统收起</string>
-    <string name="about_battery_off">未豁免：息屏或省电模式下，悬浮窗和提醒可能被系统杀掉</string>
-    <string name="about_autostart_title">自启动管理</string>
-    <string name="about_autostart_summary">在系统应用详情里允许自启动</string>
+    <string name="about_feedback_summary">反馈机型、系统与复现步骤</string>
+    <string name="about_log_title">日志</string>
+    <string name="about_log_summary">导出版本、机型和崩溃记录</string>
+    <string name="about_battery_title">电池优化</string>
+    <string name="about_battery_on">已豁免：息屏或省电时，后台不易被关掉</string>
+    <string name="about_battery_off">未豁免：息屏或省电时，悬浮窗可能被关掉</string>
+    <string name="about_autostart_title">自启动</string>
+    <string name="about_autostart_summary">在系统设置里允许本应用自启动</string>
     <string name="home_battery_hint">未加入电池优化白名单，息屏后台可能被收起，点此前往</string>
     <string name="about_log_save">保存日志</string>
     <string name="about_log_send">发送日志</string>
@@ -157,17 +157,17 @@
     <string name="about_log_details_expand">查看详细信息</string>
     <string name="about_log_details_collapse">收起详细信息</string>
     <string name="about_log_details_hint">下面是给开发者排查用的技术字段，普通用户无需阅读</string>
-    <string name="about_footer">时间来源为各平台公开接口，仅用于校准本机时钟。</string>
+    <string name="about_footer">时间来自各平台公开接口，仅用于校准本机时钟。</string>
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在向 GitHub 查询…</string>
-    <string name="about_version">V%1$s</string>
+    <string name="about_version">%1$s</string>
     <string name="about_update_available">有新版本 %1$s</string>
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
     <string name="about_latest">已是最新版本（%1$s）</string>
     <string name="about_tap_to_check">已是最新 · 点击检查更新</string>
     <string name="about_check_error">检查更新出错：%1$s</string>
-    <string name="settings_auto_update_title">启动时自动检查更新</string>
+    <string name="settings_auto_update_title">启动时检查更新</string>
     <string name="settings_auto_update_summary">启动时检查一次新版本</string>
 
     <!-- 分组标题 -->
@@ -177,8 +177,8 @@
     <string name="group_time_source">时间源</string>
     <string name="group_actions">操作</string>
     <string name="route_fab">启动浮钮</string>
-    <string name="route_fab_summary_on">右下角玻璃浮钮：尺寸、形状与靠边距离</string>
-    <string name="route_fab_summary_off">已关闭，首页改用「操作」组里的「开启悬浮窗」</string>
+    <string name="route_fab_summary_on">右下角的显示开关按钮</string>
+    <string name="route_fab_summary_off">已关闭，可在首页「操作」里启动显示</string>
     <string name="group_fab_appearance">按钮外观</string>
     <string name="group_fab_pos">位置</string>
     <string name="group_fab_look">图标与材质</string>
@@ -191,23 +191,23 @@
     <string name="fab_tint_white">白色</string>
     <string name="fab_tint_ink">深墨色</string>
     <string name="fab_opacity_title">不透明度</string>
-    <string name="fab_opacity_summary">越低越通透，能看到底下的内容</string>
-    <string name="fab_glass_title">液态玻璃</string>
-    <string name="fab_glass_summary">钮身折射背景，关闭更省电</string>
-    <string name="fab_show_title">显示启动浮钮</string>
-    <string name="fab_show_summary">关闭后首页不再显示这颗钮</string>
+    <string name="fab_opacity_summary">数值越低越透明，能看透到底下的内容</string>
+    <string name="fab_glass_title">玻璃质感</string>
+    <string name="fab_glass_summary">按钮会折射背景，关掉更省电</string>
+    <string name="fab_show_title">显示启动按钮</string>
+    <string name="fab_show_summary">关掉后，首页就不再显示这个按钮</string>
     <string name="fab_corner_title">圆角</string>
-    <string name="fab_corner_summary">0 为直角方形，50 为正圆</string>
-    <string name="fab_corner_summary_pill">圆角拉满即为两端半圆的胶囊</string>
+    <string name="fab_corner_summary">0 是方形直角，50 是圆形</string>
+    <string name="fab_corner_summary_pill">圆角拉满，就变成两头圆的胶囊</string>
     <string name="fab_pad_title">横向拉伸</string>
-    <string name="fab_pad_summary">单侧加宽，圆角拉到满即成正胶囊</string>
+    <string name="fab_pad_summary">往两边加宽，圆角拉满就成了长胶囊</string>
     <string name="fab_pad_square">方形</string>
     <string name="fab_icon_size_title">图标大小</string>
-    <string name="fab_icon_size_summary">钮身内图标的相对比例</string>
+    <string name="fab_icon_size_summary">图标在按钮里占多大</string>
     <string name="fab_size_title">尺寸</string>
-    <string name="fab_size_summary">钮身高度，44–72dp</string>
-    <string name="fab_margin_title">距右边缘</string>
-    <string name="fab_margin_summary">离屏幕右侧的距离</string>
+    <string name="fab_size_summary">按钮高度，44–72dp</string>
+    <string name="fab_margin_title">距屏幕右边</string>
+    <string name="fab_margin_summary">按钮离屏幕右边多远</string>
     <string name="group_display_mode">显示方式</string>
     <string name="group_window">悬浮窗</string>
     <string name="group_island">超级岛</string>
@@ -224,13 +224,13 @@
     <!-- 设置页 -->
     <!-- 四个容易混淆的「主题」概念：用明确标题区分（痛点 23）。旧键保留兼容备份/老代码。 -->
     <string name="settings_appearance_mode_title">外观模式</string>
-    <string name="settings_appearance_mode_summary">浅色 / 深色 / 跟随系统外观</string>
+    <string name="settings_appearance_mode_summary">浅色 / 深色 / 跟随系统</string>
     <string name="settings_wallpaper_color_title">壁纸取色</string>
-    <string name="settings_wallpaper_color_summary">用壁纸颜色生成界面配色（原 Mount 主题）</string>
+    <string name="settings_wallpaper_color_summary">用壁纸颜色生成界面配色</string>
     <string name="settings_wallpaper_style_title">壁纸样式</string>
-    <string name="settings_wallpaper_style_summary">只改应用内页面背景，不影响悬浮窗</string>
+    <string name="settings_wallpaper_style_summary">只改应用内背景，不影响悬浮窗</string>
     <string name="settings_ui_style_title">界面风格</string>
-    <string name="settings_ui_style_summary">选择应用的界面风格</string>
+    <string name="settings_ui_style_summary">选择界面风格</string>
     <string name="settings_ui_style_miuix">Miuix</string>
     <string name="settings_ui_style_material">Material</string>
     <string name="settings_amoled_title">纯黑背景</string>
@@ -254,14 +254,14 @@
     <string name="settings_palette_neutral">中性</string>
     <string name="settings_palette_monochrome">单色</string>
     <string name="settings_scale_title">界面缩放</string>
-    <string name="settings_scale_summary">觉得太大可以调小，1 格 5%</string>
+    <string name="settings_scale_summary">界面太大可调小，每格 5%</string>
     <string name="settings_floating_bar_title">悬浮底栏</string>
-    <string name="settings_floating_bar_summary">底栏浮在内容上方，带玻璃质感</string>
-    <string name="settings_glass_title">液态玻璃</string>
-    <string name="settings_glass_summary">底栏的液态玻璃折射效果</string>
+    <string name="settings_floating_bar_summary">底栏浮在内容上方，有玻璃质感</string>
+    <string name="settings_glass_title">玻璃质感</string>
+    <string name="settings_glass_summary">底栏的玻璃折射效果</string>
     <string name="settings_blur_title">模糊效果</string>
-    <string name="settings_blur_summary">顶栏底栏的毛玻璃，关闭省电</string>
-    <string name="settings_backup_summary">导出成一段文本，或从文本恢复</string>
+    <string name="settings_blur_summary">顶栏底栏的毛玻璃，关掉更省电</string>
+    <string name="settings_backup_summary">导出为文本，或从文本恢复</string>
     <string name="settings_current_theme">当前主题：%1$s</string>
     <string name="settings_current_theme_mount">当前主题：%1$s · Mount 主题</string>
     <string name="theme_system">跟随系统</string>
@@ -270,14 +270,24 @@
 
     <!-- 时间页 -->
     <string name="time_stat_offset">时差</string>
-    <string name="time_stat_offset_uncertainty">时差（秒级源，误差约 ±0.5s）</string>
+    <string name="time_stat_offset_uncertainty">时差（秒级源约 ±0.5s）</string>
     <string name="time_stat_rtt">网络延迟</string>
     <string name="time_stat_last_sync">上次同步</string>
-    <string name="time_calibration_stale">校准已超过 6 小时，建议重新同步</string>
-    <string name="time_calibration_missing">尚无校准 · 当前显示系统时间</string>
+    <string name="sync_quality_explainer">质量反映本轮采样的一致性，不等同于绝对准确度</string>
+    <string name="sync_quality_stable">稳定</string>
+    <string name="sync_quality_fair">一般</string>
+    <string name="sync_quality_unstable">波动较大</string>
+    <string name="sync_quality_few_samples">样本较少</string>
+    <string name="sync_quality_unknown">未知</string>
+    <string name="sync_history_title">最近同步记录</string>
+    <string name="sync_history_empty">暂无同步记录。校时后会在这里显示质量、偏差和延迟。</string>
+    <string name="sync_history_success_detail">时差 %1$s · RTT %2$dms · %3$s（波动 %4$dms，%5$d 个样本）</string>
+    <string name="sync_history_failure_detail">失败 · %1$s</string>
+    <string name="time_calibration_stale">超过 6 小时未同步，建议重新校准</string>
+    <string name="time_calibration_missing">未校准 · 当前为系统时间</string>
     <string name="time_source_summary">当前：%1$s</string>
     <string name="time_sync_title">立即同步</string>
-    <string name="time_sync_idle">重新拉取服务器时间</string>
+    <string name="time_sync_idle">从服务器重新取时间</string>
     <string name="time_syncing_simple">同步中…</string>
     <string name="time_synced">已同步 · %1$dms</string>
     <string name="time_sync_failed">同步失败：%1$s</string>
@@ -291,27 +301,28 @@
     <string name="sync_fail_timeout">连接超时，请检查网络后重试</string>
     <string name="sync_fail_no_network">当前无网络连接</string>
     <string name="sync_fail_unknown">未知错误</string>
-    <string name="home_launch_title">开启悬浮窗</string>
-    <string name="home_launch_running">悬浮窗运行中 · 点击退出</string>
-    <string name="home_launch_closed">已关闭悬浮窗，可再点按钮重新开启</string>
-    <string name="home_launch_opened">悬浮窗已开启，可回桌面查看</string>
-    <string name="home_launch_hint">开启后悬浮窗显示在本应用之上</string>
+    <string name="home_launch_title">启动显示</string>
+    <string name="home_launch_running">显示运行中 · 点击停止</string>
+    <string name="home_launch_closed">显示已停止</string>
+    <string name="home_launch_opened">显示已启动</string>
+    <string name="home_launch_hint">启动已开启的悬浮窗或超级岛</string>
     <string name="home_launch_perm">需要先授予悬浮窗权限</string>
 
     <!-- 显示总览页 -->
-    <string name="overlay_window_summary">浮在其它应用上面，可拖动、可锁定位置</string>
-    <string name="overlay_island_summary">把时间常驻在状态栏胶囊</string>
-    <string name="overlay_format_summary">当前 %1$s · 超级岛只显示到秒</string>
+    <string name="overlay_window_summary">桌面悬浮时钟的样式与位置</string>
+    <string name="home_launch_no_channel">请先在「显示」中开启悬浮窗或超级岛</string>
+    <string name="overlay_island_summary">状态栏时钟胶囊的样式与内容</string>
+    <string name="overlay_format_summary">当前 %1$s</string>
     <string name="overlay_format_title">时间格式</string>
     <string name="overlay_show_source_title">显示时间源</string>    <string name="overlay_show_source_summary">在时间下方标出正在用的源</string>
     <string name="overlay_show_rtt_title">显示网络延迟</string>
     <string name="overlay_show_rtt_summary">在时间下方标出本次往返延迟</string>
     <string name="overlay_keep_on_title">保持常亮</string>
-    <string name="overlay_keep_on_summary">显示期间不让屏幕自动熄灭</string>
-    <string name="overlay_long_press_sync_title">长按立即校时</string>
-    <string name="overlay_long_press_sync_summary">长按悬浮窗约半秒重新校时</string>
+    <string name="overlay_keep_on_summary">显示时屏幕不自动熄灭</string>
+    <string name="overlay_drag_delete_title">拖动到 × 删除</string>
+    <string name="overlay_drag_delete_summary">拖动悬浮窗时下方出现 × 按钮，拖上去松手即关闭</string>
     <string name="home_poetry_title">诗词</string>
-    <string name="home_poetry_summary">首页诗句、数据来源与显示设置</string>
+    <string name="home_poetry_summary">首页诗句与显示设置</string>
 
     <!-- 诗词设置页 -->
     <string name="route_poetry">诗词设置</string>
@@ -328,17 +339,17 @@
     <string name="poetry_refresh_title">换一句</string>
     <string name="poetry_refresh_summary">立即重新获取一句诗词</string>
     <string name="overlay_reset_pos_title">重置悬浮窗位置</string>
-    <string name="overlay_reset_pos_summary">把悬浮窗移回默认位置</string>
+    <string name="overlay_reset_pos_summary">移回默认位置</string>
     <string name="overlay_action_sync">立即同步</string>
     <string name="overlay_action_move">移动位置</string>
-    <string name="fmt_summary">用 SimpleDateFormat 语法，例如 HH:mm:ss.SSS。超级岛会自动省略毫秒。</string>
+    <string name="fmt_summary">用 SimpleDateFormat 语法，如 HH:mm:ss.SSS；超级岛自动省略毫秒。</string>
 
     <!-- 超级岛页 -->
     <string name="island_enable_title">启用超级岛</string>
-    <string name="island_enable_on">已开启：常驻状态栏胶囊，刷新不依赖前后台切换</string>
-    <string name="island_icon_title">通知图标样式</string>
-    <string name="island_icon_size_title">岛图标大小</string>
-    <string name="island_icon_size_summary">系统给图标的槽位是固定的，这里调图标占槽位的比例，真机岛上会同步变大变小</string>
+    <string name="island_enable_on">已开启：状态栏常驻显示，切换应用也不中断</string>
+    <string name="island_icon_title">通知图标</string>
+    <string name="island_icon_size_title">图标大小</string>
+    <string name="island_icon_size_summary">调整图标在状态栏里的大小，改动会同步显示在设备上</string>
     <string name="island_icon_clock">时钟图标</string>
     <string name="island_icon_calendar">日历图标</string>
     <string name="island_icon_globe">地球图标</string>
@@ -350,63 +361,62 @@
     <string name="island_mode_title">超级岛实现方式</string>
     <string name="island_mode_native">MIUI 原生</string>
     <string name="island_mode_hyperisland">HyperIsland 模块</string>
-    <string name="island_custom_content_title">自定义通知内容</string>
-    <string name="island_custom_content_summary">左侧填文字，右侧填时间格式；右侧留空则跟随「时间格式」那串</string>
-    <string name="island_left_label">左侧文字（图标旁）</string>
-    <string name="island_right_label">右侧时间格式（留空跟随时间格式）</string>
-    <string name="island_right_hint">右侧留空 = 跟随「时间格式」。岛上只显示到秒，毫秒会被自动去掉；固定文字用英文单引号包住，例：\'距开抢\' HH:mm:ss</string>
+    <string name="island_custom_content_title">自定义显示内容</string>
+    <string name="island_custom_content_summary">左边填想显示的文字，右边填时间格式；右边留空就用「时间格式」的设置</string>
+    <string name="island_left_label">左侧文字（图标旁边）</string>
+    <string name="island_right_label">右侧时间格式（留空跟随上面的时间格式）</string>
+    <string name="island_right_hint">右边留空就用上面的「时间格式」。岛上只显示到秒，毫秒会自动去掉；固定文字用英文单引号包住，例如：\'距开抢\' HH:mm:ss</string>
 
     <!-- 悬浮窗二级页 -->
     <string name="window_enable_title">启用悬浮窗</string>
     <string name="window_permission_title">悬浮窗权限</string>
     <string name="window_permission_granted">已授权</string>
-    <string name="window_permission_denied">不开就用不了悬浮窗</string>
+    <string name="window_permission_denied">需要先开启，才能显示悬浮窗</string>
     <string name="window_permission_open">去开启</string>
     <string name="window_style_pill">透明穿透胶囊 · %1$dsp</string>
     <string name="window_style_dot">点阵数字 · %1$dsp</string>
     <string name="window_style_glass">深色玻璃胶囊 · %1$dsp</string>
-    <string name="window_close_title">显示关闭按钮</string>
-    <string name="window_close_pill_summary">穿透样式用胶囊右侧 ✕ 关闭</string>
-    <string name="window_close_summary">在时间右边显示 ✕，点一下即关闭</string>
-    <string name="window_click_title">点击打开应用</string>
-    <string name="window_click_summary">点悬浮窗回到本应用</string>
+    <string name="window_pierce_title">点击穿透</string>
+    <string name="window_pierce_summary">点时钟会透到下面的应用；此时拖不动，用右侧 ✕ 关闭</string>
+    <string name="window_click_title">点击回到应用</string>
+    <string name="window_click_summary">点时钟就回到这个应用</string>
     <string name="window_lock_title">锁定位置</string>
-    <string name="window_lock_on">已锁定，拖不动</string>
-    <string name="window_lock_off">未锁定，可自由拖动</string>
+    <string name="window_lock_on">已锁定，拖动无效</string>
+    <string name="window_lock_off">未锁定，可随意拖动</string>
     <string name="window_remember_title">记住位置</string>
-    <string name="window_remember_summary">下次显示时回到上次的位置</string>
+    <string name="window_remember_summary">下次显示时，自动回到上次停下的地方</string>
 
     <!-- 外观与样式页 -->
-    <string name="appearance_style_title">悬浮窗样式</string>
+    <string name="appearance_style_title">时钟样式</string>
     <string name="appearance_style_pill_summary">透明穿透胶囊：不挡点击，只有时间和一圈淡边</string>
     <string name="appearance_style_dot_summary">点阵数字：5×7 点阵，毫秒单独缩排</string>
-    <string name="appearance_style_glass_summary">深色玻璃胶囊：白字胶囊，可拖动</string>
-    <string name="appearance_auto_theme_title">明暗自适应</string>
-    <string name="appearance_auto_theme_summary">按系统明暗自动切换悬浮窗配色</string>
+    <string name="appearance_style_glass_summary">深色玻璃胶囊：白字、可拖动</string>
+    <string name="appearance_auto_theme_title">跟随系统明暗</string>
+    <string name="appearance_auto_theme_summary">系统切到深色或浅色时，时钟配色自动跟着变</string>
     <string name="appearance_bg_title">背景颜色</string>
-    <string name="appearance_bg_summary">三种样式共用：胶囊底色与透明度</string>
+    <string name="appearance_bg_summary">三种样式共用的底色和透明度</string>
     <string name="appearance_fg_title">文字颜色</string>
-    <string name="appearance_fg_summary">时间文字与点阵点的颜色</string>
+    <string name="appearance_fg_summary">时间文字、点阵数字的配色</string>
     <string name="appearance_millis_title">毫秒颜色</string>
-    <string name="appearance_millis_summary">小数点后毫秒段单独着色</string>
+    <string name="appearance_millis_summary">小数点后面的毫秒单独换色</string>
     <string name="appearance_sub_title">副行颜色</string>
-    <string name="appearance_sub_summary">时间源与延迟小字；默认跟随文字颜色</string>
+    <string name="appearance_sub_summary">时间源和延迟那行小字；默认跟文字同色</string>
     <string name="color_follow">跟随文字颜色</string>
     <string name="appearance_size_title">文字大小</string>
-    <string name="appearance_size_summary">只影响悬浮窗，超级岛的排版由系统决定</string>
-    <string name="appearance_font_title">字体类型</string>
-    <string name="appearance_font_custom">当前自定义字体：%1$s</string>
+    <string name="appearance_size_summary">只改悬浮窗字号，超级岛的大小由系统决定</string>
+    <string name="appearance_font_title">字体</string>
+    <string name="appearance_font_custom">当前字体：%1$s</string>
     <string name="appearance_font_sync">与首页时钟同步：系统默认、无衬线、衬线或等宽</string>
     <string name="appearance_weight_title">字体粗细</string>
-    <string name="appearance_weight_summary">与首页时钟同步</string>
+    <string name="appearance_weight_summary">和首页时钟保持一致</string>
     <string name="border_flow_title">外圈光效</string>
     <string name="group_border">描边与光效</string>
-    <string name="border_flow_summary">胶囊轮廓外加一圈同色柔和辉光</string>
+    <string name="border_flow_summary">在时钟外圈加一层柔和的发光</string>
     <string name="border_flow_color_title">光效颜色</string>
     <string name="border_flow_speed_title">光晕范围</string>
-    <string name="border_flow_speed_summary">辉光向外扩散的范围，0 为只留描边</string>
+    <string name="border_flow_speed_summary">发光向外扩散多远，设为 0 就只剩描边</string>
     <string name="border_flow_anim_title">流光速度</string>
-    <string name="border_flow_anim_summary">亮点绕胶囊边缘跑动的快慢</string>
+    <string name="border_flow_anim_summary">亮点绕着边缘跑的快慢</string>
     <string name="flow_color_auto">自动</string>
     <string name="color_picker_title">选择光效颜色</string>
     <string name="color_picker_auto">自动跟随强调色</string>
@@ -416,8 +426,8 @@
     <string name="color_picker_mix_summary">混色 · %1$d 色</string>
     <string name="color_picker_add_mix">加入混色</string>
     <string name="appearance_import_title">导入字体</string>
-    <string name="appearance_import_blank">粘贴字体路径或选择 TTF/OTF 文件</string>
-    <string name="appearance_import_done">已导入：%1$s · 点击更换</string>
+    <string name="appearance_import_blank">粘贴字体路径，或选择 TTF/OTF 文件</string>
+    <string name="appearance_import_done">已导入：%1$s，点击可更换</string>
 
     <!-- 同步页 -->
     <string name="sync_auto_title">自动同步</string>
@@ -597,7 +607,7 @@
     <string name="onboarding_display_both">两者都要</string>
     <string name="onboarding_display_both_sum">悬浮窗常驻，离开应用时上岛</string>
     <string name="onboarding_fab_title">首页启动浮钮</string>
-    <string name="onboarding_fab_summary">让首页右下角出现一颗玻璃钮：点一下开窗并退出应用，再点关闭；不想要可以随时在这一项关掉</string>
+    <string name="onboarding_fab_summary">让首页右下角出现一颗玻璃钮：点一下启动显示并留在应用内，再点关闭；不想要可以随时在这里关掉</string>
     <string name="onboarding_look_title">外观与光效</string>
     <string name="onboarding_look_subtitle">先定个样式，细节可以之后慢慢调</string>
     <string name="onboarding_finish_title">一切就绪</string>
@@ -607,7 +617,7 @@
 
     <!-- 语言 -->
     <string name="language_title">语言</string>
-    <string name="language_summary">跟随系统，或手动选择界面语言</string>
+    <string name="language_summary">跟随系统，或手动选择</string>
     <string name="language_system">跟随系统</string>
     <string name="language_zh">简体中文</string>
     <string name="language_en">English</string>

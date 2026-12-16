@@ -5,7 +5,7 @@
     <string name="channel_desc">Keep the floating clock running</string>
     <string name="channel_island_name">Super Island Clock</string>
     <string name="channel_island_desc">Show the time on the Super Island via notification</string>
-    <string name="overlay_notify_title_window">Floating window clock running (tap to return)</string>
+    <string name="overlay_notify_title_window">Floating clock running</string>
     <string name="overlay_notify_text">Tap to return to the app</string>
     <string name="overlay_action_close">Close floating window</string>
 
@@ -18,7 +18,7 @@
     <string name="route_overlay_window">Floating Window</string>
     <string name="route_island">Super Island</string>
     <string name="route_appearance">Appearance</string>
-    <string name="route_sync">Source &amp; Sync</string>
+    <string name="route_sync">Sync Settings</string>
     <string name="route_custom_source">Custom Source</string>
     <string name="route_time_source">Sources</string>
     <string name="route_backup">Backup &amp; Restore</string>
@@ -119,7 +119,7 @@
 
     <!-- Donate page -->
     <string name="donate_title">Support the Author</string>
-    <string name="donate_heading">Buy me a coffee (｡•ω•｡)</string>
+    <string name="donate_heading">Support the developer (｡•ω•｡)</string>
     <string name="donate_summary">Thank you for your support</string>
     <string name="donate_done">OK</string>
 
@@ -129,18 +129,18 @@
     <string name="about_support">Support &amp; Feedback</string>
     <string name="about_changelog_summary">What changed in each release</string>
     <string name="about_onboarding_title">Quick tour</string>
-    <string name="about_onboarding_summary">Walk through the features again</string>
+    <string name="about_onboarding_summary">View the feature overview again</string>
     <string name="about_credits_summary">Open-source libraries used</string>
     <string name="about_privacy_summary">How this app handles your data</string>
     <string name="about_feedback">Feedback</string>
-    <string name="about_feedback_summary">Device, OS version and reproduction steps</string>
-    <string name="about_log_title">Send logs</string>
-    <string name="about_log_summary">Export version, device info and crash records</string>
-    <string name="about_battery_title">Battery Optimization Whitelist</string>
-    <string name="about_battery_on">Exempted: less likely to be killed when screen is off or in battery saver</string>
-    <string name="about_battery_off">Not exempted: the floating clock and reminders may be killed when the screen is off or in battery saver</string>
-    <string name="about_autostart_title">Autostart</string>
-    <string name="about_autostart_summary">Allow autostart in system app details</string>
+    <string name="about_feedback_summary">Device, OS and reproduction steps</string>
+    <string name="about_log_title">Logs</string>
+    <string name="about_log_summary">Export version, device and crash records</string>
+    <string name="about_battery_title">Battery optimization</string>
+    <string name="about_battery_on">Exempt: background stays alive when the screen is off or in power saving</string>
+    <string name="about_battery_off">Not exempt: the floating window may be stopped when the screen is off or in power saving</string>
+    <string name="about_autostart_title">Auto-start</string>
+    <string name="about_autostart_summary">Allow this app to auto-start in system settings</string>
     <string name="home_battery_hint">Not on the battery whitelist; it may be killed in background when the screen is off. Tap to open</string>
     <string name="about_log_save">Save log</string>
     <string name="about_log_send">Share log</string>
@@ -157,17 +157,17 @@
     <string name="about_log_details_expand">Show technical details</string>
     <string name="about_log_details_collapse">Hide technical details</string>
     <string name="about_log_details_hint">Technical fields for developers; ordinary users can skip these</string>
-    <string name="about_footer">Time sources are public platform endpoints used only to calibrate this device\'s clock.</string>
+    <string name="about_footer">Time comes from public platform endpoints and is used only to calibrate this device\'s clock.</string>
     <string name="about_check_update">Check for Updates</string>
     <string name="about_checking">Checking GitHub…</string>
-    <string name="about_version">V%1$s</string>
+    <string name="about_version">%1$s</string>
     <string name="about_update_available">New version %1$s</string>
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
     <string name="about_tap_to_check">Up to date · tap to check</string>
     <string name="about_check_error">Update check error: %1$s</string>
-    <string name="settings_auto_update_title">Check for Updates on Launch</string>
+    <string name="settings_auto_update_title">Check on startup</string>
     <string name="settings_auto_update_summary">Check for updates on launch</string>
 
     <!-- Group titles -->
@@ -177,8 +177,8 @@
     <string name="group_time_source">Time Source</string>
     <string name="group_actions">Actions</string>
     <string name="route_fab">Launch Button</string>
-    <string name="route_fab_summary_on">Glass button at the bottom right: size, shape and edge distance</string>
-    <string name="route_fab_summary_off">Off; the home page uses the Start Floating Clock row under Actions</string>
+    <string name="route_fab_summary_on">Display toggle button at the bottom right</string>
+    <string name="route_fab_summary_off">Off; you can start display from Actions on the home page</string>
     <string name="group_fab_appearance">Appearance</string>
     <string name="group_fab_pos">Position</string>
     <string name="group_fab_look">Icon &amp; Material</string>
@@ -191,23 +191,23 @@
     <string name="fab_tint_white">White</string>
     <string name="fab_tint_ink">Ink</string>
     <string name="fab_opacity_title">Opacity</string>
-    <string name="fab_opacity_summary">Lower is more transparent, letting the content show through</string>
-    <string name="fab_glass_title">Liquid glass</string>
-    <string name="fab_glass_summary">Refract background; off saves power</string>
+    <string name="fab_opacity_summary">Lower means more transparent, so you can see through it</string>
+    <string name="fab_glass_title">Glass Look</string>
+    <string name="fab_glass_summary">The button refracts the background; turning it off saves power</string>
     <string name="fab_show_title">Show Launch Button</string>
-    <string name="fab_show_summary">Off hides this button on the home screen</string>
+    <string name="fab_show_summary">Turn off to hide this button on the home screen</string>
     <string name="fab_corner_title">Corner Radius</string>
-    <string name="fab_corner_summary">0 = square, 50 = circle</string>
-    <string name="fab_corner_summary_pill">Full corners give a pill with semicircular ends</string>
+    <string name="fab_corner_summary">0 is a square corner, 50 is a circle</string>
+    <string name="fab_corner_summary_pill">Max corners make a pill with rounded ends</string>
     <string name="fab_pad_title">Horizontal Stretch</string>
-    <string name="fab_pad_summary">Widens each side; with full corners it becomes a pill</string>
+    <string name="fab_pad_summary">Widen both sides; with max corners it becomes a long pill</string>
     <string name="fab_pad_square">Square</string>
     <string name="fab_icon_size_title">Icon Size</string>
-    <string name="fab_icon_size_summary">Relative size of the icon inside the button</string>
+    <string name="fab_icon_size_summary">How much of the button the icon fills</string>
     <string name="fab_size_title">Size</string>
     <string name="fab_size_summary">Button height, 44–72dp</string>
-    <string name="fab_margin_title">Distance from Right Edge</string>
-    <string name="fab_margin_summary">Distance from the right edge</string>
+    <string name="fab_margin_title">Distance from Screen Right</string>
+    <string name="fab_margin_summary">How far the button sits from the right edge</string>
     <string name="group_display_mode">Display Mode</string>
     <string name="group_window">Floating Window</string>
     <string name="group_island">Super Island</string>
@@ -224,13 +224,13 @@
     <!-- Settings -->
     <!-- Four easily confused "theme" concepts: distinct titles (pain point 23). -->
     <string name="settings_appearance_mode_title">Appearance Mode</string>
-    <string name="settings_appearance_mode_summary">Light / Dark / Follow system appearance</string>
-    <string name="settings_wallpaper_color_title">Wallpaper Colors</string>
-    <string name="settings_wallpaper_color_summary">Generate colors from the wallpaper (formerly Mount Theme)</string>
+    <string name="settings_appearance_mode_summary">Light / Dark / Follow system</string>
+    <string name="settings_wallpaper_color_title">Wallpaper colors</string>
+    <string name="settings_wallpaper_color_summary">Generate colors from the wallpaper</string>
     <string name="settings_wallpaper_style_title">Wallpaper Style</string>
-    <string name="settings_wallpaper_style_summary">Only changes the in-app page background, not the floating clock</string>
+    <string name="settings_wallpaper_style_summary">Changes only the in-app background, not the floating window</string>
     <string name="settings_ui_style_title">Interface style</string>
-    <string name="settings_ui_style_summary">Choose the app interface style</string>
+    <string name="settings_ui_style_summary">Choose the interface style</string>
     <string name="settings_ui_style_miuix">Miuix</string>
     <string name="settings_ui_style_material">Material</string>
     <string name="settings_amoled_title">Pure black background</string>
@@ -254,14 +254,14 @@
     <string name="settings_palette_neutral">Neutral</string>
     <string name="settings_palette_monochrome">Monochrome</string>
     <string name="settings_scale_title">UI Scale</string>
-    <string name="settings_scale_summary">Shrink if too large; each step is 5%</string>
+    <string name="settings_scale_summary">Too large? Scale down; each step is 5%</string>
     <string name="settings_floating_bar_title">Floating Bottom Bar</string>
-    <string name="settings_floating_bar_summary">Bar floats above the content with a glass finish</string>
-    <string name="settings_glass_title">Liquid Glass</string>
-    <string name="settings_glass_summary">Refraction effect of the bottom bar</string>
+    <string name="settings_floating_bar_summary">Bottom bar floats above content with a glass look</string>
+    <string name="settings_glass_title">Glass Look</string>
+    <string name="settings_glass_summary">Glass refraction effect on the bottom bar</string>
     <string name="settings_blur_title">Blur</string>
-    <string name="settings_blur_summary">Blur on top and bottom bars; off saves power</string>
-    <string name="settings_backup_summary">Export to text or restore from text</string>
+    <string name="settings_blur_summary">Frosted top and bottom bars; turn off to save power</string>
+    <string name="settings_backup_summary">Export to text, or restore from text</string>
     <string name="settings_current_theme">Current theme: %1$s</string>
     <string name="settings_current_theme_mount">Current theme: %1$s · Mount Theme</string>
     <string name="theme_system">System</string>
@@ -270,14 +270,24 @@
 
     <!-- Time page -->
     <string name="time_stat_offset">Offset</string>
-    <string name="time_stat_offset_uncertainty">Offset (second-precision source, ±0.5s)</string>
+    <string name="time_stat_offset_uncertainty">Offset (second-precision source, ~±0.5s)</string>
     <string name="time_stat_rtt">RTT</string>
     <string name="time_stat_last_sync">Last Sync</string>
-    <string name="time_calibration_stale">Calibration is over 6 hours old — sync again</string>
-    <string name="time_calibration_missing">No calibration yet · showing system time</string>
+    <string name="sync_quality_explainer">Quality reflects consistency within this sampling round, not absolute accuracy</string>
+    <string name="sync_quality_stable">Stable</string>
+    <string name="sync_quality_fair">Fair</string>
+    <string name="sync_quality_unstable">High variation</string>
+    <string name="sync_quality_few_samples">Few samples</string>
+    <string name="sync_quality_unknown">Unknown</string>
+    <string name="sync_history_title">Recent syncs</string>
+    <string name="sync_history_empty">No sync history yet. Quality, offset and delay will appear here after syncing.</string>
+    <string name="sync_history_success_detail">Offset %1$s · RTT %2$dms · %3$s (spread %4$dms, N=%5$d)</string>
+    <string name="sync_history_failure_detail">Failed · %1$s</string>
+    <string name="time_calibration_stale">Not synced for over 6 hours; sync again</string>
+    <string name="time_calibration_missing">Not calibrated · showing system time</string>
     <string name="time_source_summary">Current: %1$s</string>
     <string name="time_sync_title">Sync Now</string>
-    <string name="time_sync_idle">Fetch server time again</string>
+    <string name="time_sync_idle">Fetch time from the server again</string>
     <string name="time_syncing_simple">Syncing…</string>
     <string name="time_synced">Synced · %1$dms</string>
     <string name="time_sync_failed">Sync failed: %1$s</string>
@@ -291,28 +301,29 @@
     <string name="sync_fail_timeout">Connection timed out, check your network and retry</string>
     <string name="sync_fail_no_network">No network connection</string>
     <string name="sync_fail_unknown">Unknown error</string>
-    <string name="home_launch_title">Start Floating Clock</string>
-    <string name="home_launch_running">Running · Tap to Leave</string>
-    <string name="home_launch_closed">Floating clock closed</string>
-    <string name="home_launch_opened">Floating clock on — go to the home screen to see it</string>
-    <string name="home_launch_hint">Shows the clock over this app</string>
+    <string name="home_launch_title">Start Display</string>
+    <string name="home_launch_running">Display running · Tap to stop</string>
+    <string name="home_launch_closed">Display stopped</string>
+    <string name="home_launch_opened">Display started</string>
+    <string name="home_launch_hint">Start the enabled floating window or island</string>
     <string name="home_launch_perm">Grant the overlay permission first</string>
 
     <!-- Display overview -->
-    <string name="overlay_window_summary">Floats above other apps; draggable and lockable</string>
-    <string name="overlay_island_summary">Keep the time in the status-bar island</string>
-    <string name="overlay_format_summary">Current %1$s · Island shows seconds only</string>
+    <string name="overlay_window_summary">Style and position of the desktop floating clock</string>
+    <string name="home_launch_no_channel">Enable the floating window or island under Display first</string>
+    <string name="overlay_island_summary">Style and content of the status-bar clock capsule</string>
+    <string name="overlay_format_summary">Current %1$s</string>
     <string name="overlay_format_title">Time Format</string>
     <string name="overlay_show_source_title">Show Source</string>
     <string name="overlay_show_source_summary">Show the active source below the time</string>
     <string name="overlay_show_rtt_title">Show RTT</string>
     <string name="overlay_show_rtt_summary">Show this round-trip delay below the time</string>
     <string name="overlay_keep_on_title">Keep Screen On</string>
-    <string name="overlay_keep_on_summary">Prevent the screen from dimming while visible</string>
-    <string name="overlay_long_press_sync_title">Sync on Long Press</string>
-    <string name="overlay_long_press_sync_summary">Long-press the floating clock to re-sync</string>
+    <string name="overlay_keep_on_summary">Keep the screen on while displayed</string>
+    <string name="overlay_drag_delete_title">Drag onto × to Delete</string>
+    <string name="overlay_drag_delete_summary">An × appears below while dragging; drop the clock on it to close</string>
     <string name="home_poetry_title">Poetry</string>
-    <string name="home_poetry_summary">Home verse, data source and display settings</string>
+    <string name="home_poetry_summary">Poem and display settings on the home page</string>
 
     <!-- Poetry settings -->
     <string name="route_poetry">Poetry settings</string>
@@ -329,16 +340,16 @@
     <string name="poetry_refresh_title">Next verse</string>
     <string name="poetry_refresh_summary">Fetch a new verse right now</string>
     <string name="overlay_reset_pos_title">Reset Floating Position</string>
-    <string name="overlay_reset_pos_summary">Move the floating clock back to its default spot</string>
+    <string name="overlay_reset_pos_summary">Move back to the default position</string>
     <string name="overlay_action_sync">Sync now</string>
-    <string name="fmt_summary">SimpleDateFormat pattern, e.g. HH:mm:ss.SSS. Milliseconds are dropped on the island.</string>
+    <string name="fmt_summary">Use SimpleDateFormat syntax, e.g. HH:mm:ss.SSS; the island drops milliseconds.</string>
 
     <!-- Island page -->
     <string name="island_enable_title">Enable Super Island</string>
-    <string name="island_enable_on">On: stays in the status-bar capsule, no restart when switching apps</string>
+    <string name="island_enable_on">On: stays in the status bar, uninterrupted when switching apps</string>
     <string name="island_icon_title">Notification Icon</string>
-    <string name="island_icon_size_title">Island icon size</string>
-    <string name="island_icon_size_summary">The icon slot is fixed by the system; this scales how much of it the icon fills, and the real island follows</string>
+    <string name="island_icon_size_title">Icon Size</string>
+    <string name="island_icon_size_summary">Resize the icon in the status bar; changes show on the device as well</string>
     <string name="island_icon_clock">Clock icon</string>
     <string name="island_icon_calendar">Calendar icon</string>
     <string name="island_icon_globe">Globe icon</string>
@@ -350,61 +361,60 @@
     <string name="island_mode_title">Island implementation</string>
     <string name="island_mode_native">MIUI native</string>
     <string name="island_mode_hyperisland">HyperIsland module</string>
-    <string name="island_custom_content_title">Custom Notification Content</string>
-    <string name="island_custom_content_summary">Left: text; right: time pattern. Empty right follows the time pattern.</string>
-    <string name="island_left_label">Left text (next to icon)</string>
-    <string name="island_right_label">Right time pattern (empty follows the time pattern)</string>
-    <string name="island_right_hint">Empty right = follow the time pattern. The island shows seconds only; fixed text goes in single quotes, e.g. \'Reminder\' HH:mm:ss</string>
+    <string name="island_custom_content_title">Custom Display Content</string>
+    <string name="island_custom_content_summary">Enter text on the left and a time pattern on the right; leave the right empty to use the Time Format setting</string>
+    <string name="island_left_label">Left text (next to the icon)</string>
+    <string name="island_right_label">Right time pattern (empty follows the time format above)</string>
+    <string name="island_right_hint">Leave the right empty to use the Time Format above. The island shows seconds at most; milliseconds are dropped. Wrap fixed text in single quotes, e.g. \'Sale ends\' HH:mm:ss</string>
 
     <!-- Floating window page -->
     <string name="window_enable_title">Enable Floating Window</string>
     <string name="window_permission_title">Overlay Permission</string>
     <string name="window_permission_granted">Granted</string>
-    <string name="window_permission_denied">Required to use the floating window</string>
+    <string name="window_permission_denied">Turn this on before the floating window can be shown</string>
     <string name="window_permission_open">Open</string>
     <string name="window_style_pill">Transparent capsule · %1$dsp</string>
     <string name="window_style_dot">Dot matrix · %1$dsp</string>
     <string name="window_style_glass">Dark glass capsule · %1$dsp</string>
-    <string name="window_close_title">Show Close Button</string>
-    <string name="window_close_pill_summary">Use the ✕ on the pierce capsule to close</string>
-    <string name="window_close_summary">Show ✕ next to the time; tap to close</string>
-    <string name="window_click_title">Tap to Open App</string>
-    <string name="window_click_summary">Tap the window to return to the app</string>
+    <string name="window_pierce_title">Tap-through</string>
+    <string name="window_pierce_summary">Taps pass through to the app below; dragging is disabled, close with the ✕ on the right</string>
+    <string name="window_click_title">Tap to Return to App</string>
+    <string name="window_click_summary">Tap the clock to come back to this app</string>
     <string name="window_lock_title">Lock Position</string>
-    <string name="window_lock_on">Locked; cannot drag</string>
-    <string name="window_lock_off">Unlocked; free to drag</string>
+    <string name="window_lock_on">Locked; dragging has no effect</string>
+    <string name="window_lock_off">Unlocked; drag it freely</string>
     <string name="window_remember_title">Remember Position</string>
-    <string name="window_remember_summary">Restore the last position next time</string>
+    <string name="window_remember_summary">Next time it appears, it returns to where you left it</string>
 
     <!-- Appearance page -->
-    <string name="appearance_style_title">Window Style</string>
+    <string name="appearance_style_title">Clock Style</string>
     <string name="appearance_style_pill_summary">Transparent capsule: click-through, only the time and a faint outline</string>
     <string name="appearance_style_dot_summary">Dot matrix: 5×7 dots, milliseconds spaced separately</string>
     <string name="appearance_style_glass_summary">Dark glass capsule: white text, draggable</string>
     <string name="appearance_bg_title">Background Color</string>
-    <string name="appearance_bg_summary">Shared by all styles: capsule color and opacity</string>
+    <string name="appearance_bg_summary">Shared by all styles: background color and opacity</string>
     <string name="appearance_fg_title">Text Color</string>
-    <string name="appearance_fg_summary">Color of the time text and dots</string>
+    <string name="appearance_fg_summary">Colors of the time text and dot digits</string>
     <string name="appearance_millis_title">Millis Color</string>
-    <string name="appearance_millis_summary">Color of the millisecond part after the dot</string>
+    <string name="appearance_millis_summary">Color just for the milliseconds after the dot</string>
     <string name="appearance_sub_title">Sub-line Color</string>
-    <string name="appearance_sub_summary">Source and delay text; follows text color by default</string>
+    <string name="appearance_sub_summary">The source and delay line; follows the text color by default</string>
     <string name="color_follow">Follow text color</string>
     <string name="appearance_size_title">Text Size</string>
-    <string name="appearance_size_summary">Window only; island layout is decided by the system</string>
+    <string name="appearance_size_summary">Affects the floating window only; island size is set by the system</string>
     <string name="appearance_font_title">Font</string>
-    <string name="appearance_font_custom">Current custom font: %1$s</string>
+    <string name="appearance_font_custom">Current font: %1$s</string>
     <string name="appearance_font_sync">Same as home clock: system, sans, serif or mono</string>
     <string name="appearance_weight_title">Font Weight</string>
     <string name="appearance_weight_summary">Same as the home clock</string>
     <string name="border_flow_title">Outer Glow</string>
     <string name="group_border">Border &amp; Glow</string>
-    <string name="border_flow_summary">A soft colored halo around the capsule outline</string>
+    <string name="border_flow_summary">A soft glow around the clock</string>
     <string name="border_flow_color_title">Glow Color</string>
     <string name="border_flow_speed_title">Glow Range</string>
-    <string name="border_flow_speed_summary">How far the halo spreads; 0 keeps the outline only</string>
+    <string name="border_flow_speed_summary">How far the glow spreads; 0 leaves only the outline</string>
     <string name="border_flow_anim_title">Flow Speed</string>
-    <string name="border_flow_anim_summary">How fast the highlight travels around the capsule</string>
+    <string name="border_flow_anim_summary">How fast the highlight runs around the edge</string>
     <string name="flow_color_auto">Auto</string>
     <string name="color_picker_title">Glow Color</string>
     <string name="color_picker_auto">Follow accent</string>
@@ -414,8 +424,8 @@
     <string tools:ignore="PluralsCandidate" name="color_picker_mix_summary">Mix · %1$d colors</string>
     <string name="color_picker_add_mix">Add to mix</string>
     <string name="appearance_import_title">Import Font</string>
-    <string name="appearance_import_blank">Paste a font path or pick a TTF/OTF file</string>
-    <string name="appearance_import_done">Imported: %1$s · tap to replace</string>
+    <string name="appearance_import_blank">Paste a font path, or pick a TTF/OTF file</string>
+    <string name="appearance_import_done">Imported: %1$s; tap to change</string>
 
     <!-- Sync page -->
     <string name="sync_auto_title">Auto Sync</string>
@@ -595,7 +605,7 @@
     <string name="onboarding_display_both">Both</string>
     <string name="onboarding_display_both_sum">Window stays on screen and moves to the island when you leave</string>
     <string name="onboarding_fab_title">Home-page launch button</string>
-    <string name="onboarding_fab_summary">Puts a glass button at the bottom right: tap to open the window and leave the app, tap again to close; switch it off here any time</string>
+    <string name="onboarding_fab_summary">Puts a glass button at the bottom right: tap to start the display and stay in the app, tap again to stop; switch it off here any time</string>
     <string name="onboarding_look_title">Appearance and glow</string>
     <string name="onboarding_look_subtitle">Pick a style now; fine-tune the details later</string>
     <string name="onboarding_finish_title">All set</string>
@@ -605,7 +615,7 @@
 
     <!-- Language -->
     <string name="language_title">Language</string>
-    <string name="language_summary">Follow the system, or choose the app language</string>
+    <string name="language_summary">Follow system, or choose manually</string>
     <string name="language_system">Follow System</string>
     <string name="language_zh">Simplified Chinese</string>
     <string name="language_en">English</string>
@@ -635,6 +645,6 @@
     <string name="crash_log_sub">External copy: %1$s</string>
     <string name="crash_log_sub_none">External copy unavailable (no external storage)</string>
     <string name="overlay_action_move">Move</string>
-    <string name="appearance_auto_theme_title">Auto light/dark</string>
-    <string name="appearance_auto_theme_summary">Switch the overlay palette with the system light/dark setting</string>
+    <string name="appearance_auto_theme_title">Follow System Light/Dark</string>
+    <string name="appearance_auto_theme_summary">The clock colors change automatically with the system light/dark setting</string>
 </resources>

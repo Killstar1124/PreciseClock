@@ -52,8 +52,9 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 210
-        versionName = "2.1"
+        // 版本名只显示主版本，形如 2.11；日期序号只留在 versionCode 里用于递增，不再对外展示。
+        versionCode = 26121602
+        versionName = "2.11"
     }
 
     signingConfigs {

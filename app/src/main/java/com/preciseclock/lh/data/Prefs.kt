@@ -363,6 +363,11 @@ class Prefs private constructor(ctx: Context) {
         get() = b("overlay_on", false)
         set(v) = put("overlay_on", v)
 
+    /** 悬浮窗视图被悬浮窗自身的关闭按钮临时收起；不改变「是否启用悬浮窗功能」设置。 */
+    var overlayWindowDismissed: Boolean
+        get() = b("overlay_window_dismissed", false)
+        set(v) = put("overlay_window_dismissed", v)
+
     var fontSize: Int
         get() = i("font_size", 22)
         set(v) = put("font_size", v.coerceIn(12, 40))
@@ -440,6 +445,11 @@ class Prefs private constructor(ctx: Context) {
         get() = b("show_rtt", false)
         set(v) = put("show_rtt", v)
 
+    /**
+     * 历史开关：穿透模式的 ✕ 已改为常驻显示，不再受此字段控制。
+     * 保留字段和存取仅为兼容老配置，代码里不再读取。
+     */
+    @Deprecated("穿透 ✕ 已常驻，此开关无实际作用；仅为兼容旧配置保留")
     var showCloseButton: Boolean
         get() = b("show_close", true)
         set(v) = put("show_close", v)
@@ -449,14 +459,28 @@ class Prefs private constructor(ctx: Context) {
         set(v) = put("click_to_app", v)
 
     /**
-     * 长按悬浮窗立即校时。
-     *
-     * 默认开启：用户盯着悬浮窗看准不准时，最直接的动作就是「当场再校一次」，
-     * 不必切回应用点同步。与单击（打开应用）靠时长区分，不延迟单击手感。
+     * 历史开关：长按手势已改为「临时收起悬浮窗」，校时移到通知栏「立即同步」。
+     * 保留字段和存取仅为兼容老配置，代码里不再读取。
      */
+    @Deprecated("长按已改为临时收起，校时走通知栏；仅为兼容旧配置保留")
     var longPressSync: Boolean
         get() = b("long_press_sync", true)
         set(v) = put("long_press_sync", v)
+
+    /**
+     * 拖动悬浮窗时下方出现 ✕ 按钮，拖上去松手即关闭（所有非穿透样式通用）。
+     */
+    var dragToDelete: Boolean
+        get() = b("drag_to_delete", true)
+        set(v) = put("drag_to_delete", v)
+
+    /**
+     * 穿透模式：整窗 FLAG_NOT_TOUCHABLE，点击落到底下应用；不能移动，
+     * 改由独立的小 ✕ 窗口关闭。与外观样式独立，任意样式都能开。
+     */
+    var pierceMode: Boolean
+        get() = b("pierce_mode", false)
+        set(v) = put("pierce_mode", v)
 
     var lockPosition: Boolean
         get() = b("lock_position", false)
@@ -609,9 +633,11 @@ class Prefs private constructor(ctx: Context) {
         "show_source" to showSourceName,
         "show_rtt" to showRtt,
         "show_close" to showCloseButton,
-        "click_to_app" to clickToApp,
-        "long_press_sync" to longPressSync,
-        "lock_position" to lockPosition,
+         "click_to_app" to clickToApp,
+         "long_press_sync" to longPressSync,
+         "drag_to_delete" to dragToDelete,
+         "pierce_mode" to pierceMode,
+         "lock_position" to lockPosition,
         "remember_position" to rememberPosition,
         "keep_screen_on" to keepScreenOn,
         "compensate" to compensateDelay,
@@ -725,6 +751,8 @@ class Prefs private constructor(ctx: Context) {
         (map["show_close"] as? Boolean)?.let { showCloseButton = it }
         (map["click_to_app"] as? Boolean)?.let { clickToApp = it }
         (map["long_press_sync"] as? Boolean)?.let { longPressSync = it }
+        (map["drag_to_delete"] as? Boolean)?.let { dragToDelete = it }
+        (map["pierce_mode"] as? Boolean)?.let { pierceMode = it }
         (map["lock_position"] as? Boolean)?.let { lockPosition = it }
         (map["remember_position"] as? Boolean)?.let { rememberPosition = it }
         (map["keep_screen_on"] as? Boolean)?.let { keepScreenOn = it }

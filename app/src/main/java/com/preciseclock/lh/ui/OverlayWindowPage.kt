@@ -47,6 +47,7 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.appWindow) },
                 onCheckedChange = { on ->
                     prefs.overlayWindow = on
+                    if (on) prefs.overlayWindowDismissed = false
                     if (on && !overlayPermitted) {
                         onRequestOverlay()
                     } else {
@@ -94,13 +95,14 @@ fun OverlayWindowPage(
         groupCardRows(
             {
             SwitchPreference(
-                title = stringResource(R.string.window_close_title),
-                summary = if (prefs.overlayStyle == "pill")
-                    stringResource(R.string.window_close_pill_summary)
-                else stringResource(R.string.window_close_summary),
-                checked = prefs.showCloseButton,
-                startAction = { LeadingIcon(AppIcons.close) },
-                onCheckedChange = { prefs.showCloseButton = it }
+                title = stringResource(R.string.window_pierce_title),
+                summary = stringResource(R.string.window_pierce_summary),
+                checked = prefs.pierceMode,
+                startAction = { LeadingIcon(AppIcons.layers) },
+                onCheckedChange = { on ->
+                    prefs.pierceMode = on
+                    OverlayController.apply(ctx)
+                }
             )
             },
             {
@@ -110,6 +112,15 @@ fun OverlayWindowPage(
                 checked = prefs.clickToApp,
                 startAction = { LeadingIcon(AppIcons.openApp) },
                 onCheckedChange = { prefs.clickToApp = it }
+            )
+            },
+            {
+            SwitchPreference(
+                title = stringResource(R.string.overlay_drag_delete_title),
+                summary = stringResource(R.string.overlay_drag_delete_summary),
+                checked = prefs.dragToDelete,
+                startAction = { LeadingIcon(AppIcons.close) },
+                onCheckedChange = { prefs.dragToDelete = it }
             )
             },
         )

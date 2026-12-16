@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
         if (prefs.overlayOn) {
             val needOverlay = prefs.overlayWindow
             val hasOverlay = Settings.canDrawOverlays(this)
-            if (!needOverlay || hasOverlay) {
+            if (!needOverlay || hasOverlay || prefs.islandOn) {
                 OverlayController.apply(this)
             }
         }
@@ -459,8 +459,9 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                 // 拒绝授权：确保开关不被假开启。
                 prefs.overlayOn = false
             }
-        } else if (overlayPermitted && prefs.overlayOn) {
-            OverlayController.show(ctx)
+        } else if (prefs.overlayOn) {
+            // 恢复当前已启用的显示通道，但不要清除悬浮窗 ✕ 按钮记录的临时收起状态。
+            OverlayController.apply(ctx)
         }
     }
 

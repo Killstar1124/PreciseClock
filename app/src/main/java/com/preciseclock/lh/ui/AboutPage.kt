@@ -362,7 +362,11 @@ fun AboutPage(
             }
         }
 
-        DonateDialog(show = showDonate, onDismiss = { showDonate = false })
+        DonateDialog(
+            show = showDonate,
+            monet = prefs.monet,
+            onDismiss = { showDonate = false }
+        )
         LogDialog(show = showLogDialog, onDismiss = { showLogDialog = false })
     }
 }

@@ -64,11 +64,9 @@ class OverlayService : Service() {
         /** 胶囊被前后台闸门收起时的兜底轮询间隔；不刷内容，只低频核一次挂载状态。 */
         private const val HIDDEN_TICK_MS = 500L
 
-        /**
-         * 长按判定时长。取 500ms：短于常见误触窗口，长于一次快速拖动的起始时间，
-         * 与系统长按手感一致。
-         */
-        private const val LONG_PRESS_MS = 500L
+        /** 拖动时才出现的删除按钮：圆形直径与距底边距（dp）。往上挪避开系统手势区。 */
+        private const val DELETE_TARGET_SIZE_DP = 56f
+        private const val DELETE_TARGET_MARGIN_DP = 110f
 
         /** 通知栏「移动位置」：临时解锁拖动，方便不回应用就重新摆悬浮窗。 */
         const val ACTION_MOVE = "com.preciseclock.lh.action.MOVE"
@@ -211,23 +209,125 @@ class OverlayService : Service() {
     @Volatile
     private var resolvedMs = 0
 
-    /** 本次按下已经触发过长按：抬手时不能再当成点击（否则长按校时会顺带打开应用）。 */
-    private var longPressed = false
-
     /**
-     * 长按触发校时。
-     *
-     * 单击走「打开应用」、拖动走「移动位置」，长按是第三种意图：当场重新校准。
-     * 靠时长区分不需要延迟单击，手感不变。拖动或抬手时都会 removeCallbacks 取消。
+     * 删除目标：平时不存在，开始拖动悬浮窗时才在屏幕下方冒出一个小圆 × 按钮，
+     * 拖到它上面松手即删除；落入时放大变红提示。类似 dsh-go 宠物拖动时才出现 ×。
+     * 纯展示窗口：FLAG_NOT_TOUCHABLE 让点击穿透到底下应用，不抢焦点、不吃触摸。
      */
-    private val longPressRunnable = Runnable {
-        if (dragged || !prefs.longPressSync) return@Runnable
-        longPressed = true
-        val v = root ?: return@Runnable
-        if (prefs.haptic) {
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    private var deleteTarget: TextView? = null
+    private var deleteTargetParams: WindowManager.LayoutParams? = null
+    /** 删除目标在屏幕上的矩形，拖动时判断胶囊中心是否落入。 */
+    private var deleteTargetRect: android.graphics.Rect? = null
+    /** 拖动中已落入删除目标（用于放大/高亮反馈）。 */
+    private var overDeleteTarget = false
+    /** 上一帧写入视图的主文字，内容相同则跳过 setValue，减少逐帧重绘。 */
+    private var lastMainText: String? = null
+    /** 上一次 ✕ 定位时的文字，独立于文字更新判据，保证穿透模式每次文字变化都重新定位。 */
+    private var lastHandleText: String? = null
+
+    /** 目标中心坐标与直径（px），随高亮放大一起更新。 */
+    private fun applyDeleteTargetLayout(w: Int, h: Int) {
+        val p = deleteTargetParams ?: return
+        val margin = (DELETE_TARGET_MARGIN_DP * resources.displayMetrics.density).toInt()
+        val sh = resources.displayMetrics.heightPixels
+        val sw = resources.displayMetrics.widthPixels
+        p.width = w
+        p.height = h
+        p.x = (sw - w) / 2
+        p.y = sh - margin - h
+        deleteTargetRect = android.graphics.Rect(p.x, p.y, p.x + w, p.y + h)
+        deleteTarget?.let { runCatching { wm.updateViewLayout(it, p) } }
+    }
+
+    /** 开始拖动时才挂上删除按钮。 */
+    private fun showDeleteTarget() {
+        if (deleteTarget != null) return
+        if (!prefs.dragToDelete || !Settings.canDrawOverlays(this)) return
+        val dp = resources.displayMetrics.density
+        val size = (DELETE_TARGET_SIZE_DP * dp).toInt()
+        val label = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x99000000.toInt())
+                setStroke((1.5f * dp).toInt(), 0x66FFFFFF.toInt())
+            }
+            // 淡入：从透明渐变到半透明底
+            alpha = 0f
         }
-        OverlayController.syncNow(this)
+        val margin = (DELETE_TARGET_MARGIN_DP * dp).toInt()
+        val sh = resources.displayMetrics.heightPixels
+        val sw = resources.displayMetrics.widthPixels
+        val lp = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (sw - size) / 2
+            y = sh - margin - size
+        }
+        deleteTargetRect = android.graphics.Rect(lp.x, lp.y, lp.x + size, lp.y + size)
+        try {
+            wm.addView(label, lp)
+            deleteTarget = label
+            deleteTargetParams = lp
+            overDeleteTarget = false
+            label.animate().alpha(1f).setDuration(140L).start()
+        } catch (e: Exception) {
+            deleteTarget = null
+            deleteTargetParams = null
+            deleteTargetRect = null
+            com.preciseclock.lh.CrashReporter.note(this, "overlay/delete-target", e)
+        }
+    }
+
+    /** 落入删除按钮时放大、变红、换文案，作为「松手就删」反馈。 */
+    private fun highlightDeleteTarget(on: Boolean) {
+        if (overDeleteTarget == on) return
+        overDeleteTarget = on
+        // 落入时给一下震动，明确告诉用户松手就删
+        if (on && prefs.haptic) {
+            (deleteTarget ?: root)?.performHapticFeedback(
+                HapticFeedbackConstants.KEYBOARD_TAP
+            )
+        }
+        val v = deleteTarget ?: return
+        val dp = resources.displayMetrics.density
+        val size = ((if (on) DELETE_TARGET_SIZE_DP * 1.35f else DELETE_TARGET_SIZE_DP) * dp).toInt()
+        applyDeleteTargetLayout(size, size)
+        v.apply {
+            // 小圆按钮里只放 ✕，落入时靠放大变红反馈，不塞文字免得撑破圆形
+            text = "✕"
+            textSize = if (on) 24f else 22f
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(if (on) 0xFFD32F2F.toInt() else 0x99000000.toInt())
+                setStroke(((if (on) 2f else 1.5f) * dp).toInt(), 0xAAFFFFFF.toInt())
+            }
+        }
+    }
+
+    private fun hideDeleteTarget() {
+        deleteTarget?.let { v -> runCatching { wm.removeView(v) } }
+        deleteTarget = null
+        deleteTargetParams = null
+        deleteTargetRect = null
+        overDeleteTarget = false
+    }
+
+    /** 松手时胶囊中心是否落入删除目标。 */
+    private fun droppedOnDeleteTarget(p: WindowManager.LayoutParams, v: View): Boolean {
+        val r = deleteTargetRect ?: return false
+        val cx = p.x + v.width / 2
+        val cy = p.y + v.height / 2
+        return cx in r.left..r.right && cy in r.top..r.bottom
     }
 
     override fun onCreate() {
@@ -259,6 +359,8 @@ class OverlayService : Service() {
                     applyStyle()
                     // 「毫秒」开关会改变刷新频率：从 33ms 切到整秒（或反过来）需要重建 ticker
                     restartTickerIfNeeded()
+                    // 拖动中若关掉「拖到底部删除」，立即撤掉目标
+                    if (!prefs.dragToDelete && deleteTarget != null) hideDeleteTarget()
                 }
             }
         }
@@ -297,10 +399,8 @@ class OverlayService : Service() {
 
     /** 悬浮窗自身的关闭：只摘掉悬浮窗视图，超级岛不受影响。 */
     private fun closeWindowOnly() {
-        // 持久化关闭：把「悬浮窗窗口」开关置否，避免下次前后台切换时
-        // OverlayController.apply 见 wantOverlay 仍为 true 又把 ✕ 掉的窗重建回来。
-        // 只动 overlayWindow，不动 master/overlayOn 与 islandOn，岛照常显示。
-        com.preciseclock.lh.data.Prefs.get(applicationContext).overlayWindow = false
+        // 只临时收起当前悬浮窗视图，不修改「显示 → 悬浮窗」功能开关；超级岛不受影响。
+        com.preciseclock.lh.data.Prefs.get(applicationContext).overlayWindowDismissed = true
         detachViews()
         stopSelf()
     }
@@ -320,9 +420,8 @@ class OverlayService : Service() {
      * 置空，旧窗口就会残留且引用丢失，反复开关后越积越多。无条件 removeView，异常吞掉即可。
      */
     private fun detachViews() {
-        // 视图没了，长按回调不能继续挂着：否则到点会对着已摘掉的窗口触发一次校时
-        handler.removeCallbacks(longPressRunnable)
-        longPressed = false
+        // 悬浮窗收起时把底部常驻删除目标一起摘掉
+        hideDeleteTarget()
         root?.let { v -> runCatching { wm.removeView(v) } }
         closeHandle?.let { v ->
             v.visibility = View.INVISIBLE
@@ -336,6 +435,8 @@ class OverlayService : Service() {
         closeBtn = null
         timeText = null
         subText = null
+        lastMainText = null
+        lastHandleText = null
         dotView = null
         syncDot = null
         borderFlow?.stopAnimation()
@@ -347,9 +448,9 @@ class OverlayService : Service() {
     private fun windowFlags(): Int {
         var f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        // 「透明穿透」样式：锁定时所有点击直接落到底下的抢购 App，这行字只是看时间；
-        // 未锁定（可拖动）时放开触摸，方便直接挪动悬浮窗
-        if (prefs.overlayStyle == "pill" && prefs.lockPosition) {
+        // 穿透模式开启时整窗不可触摸：所有点击落到底下 App，这行字只是看时间。
+        // 关闭时正常接收触摸，可拖动、可点击。
+        if (prefs.pierceMode) {
             f = f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
         if (prefs.keepScreenOn) {
@@ -555,10 +656,14 @@ class OverlayService : Service() {
 
         when (style) {
             "pill" -> {
-                // 透明穿透胶囊：没有实心底，只有一圈极淡描边，点击穿透到下层应用
-                // 右侧多留一点空间给 ✕，别让时间压到它身上
-                val padEnd = (10 * dp).toInt() + if (prefs.showCloseButton) (26 * dp).toInt() else 0
-                container.setPadding((10 * dp).toInt(), (6 * dp).toInt(), padEnd, (6 * dp).toInt())
+                // 透明胶囊：没有实心底，只有一圈极淡描边。
+                // 穿透模式的 ✕ 是独立小窗，紧贴时间文字右侧摆放。右侧留白只需容纳
+                // ✕ 框（18dp）+ 2dp 间隙，别再按字形宽度多留，否则胶囊被拉长、出现两个数字的空隙。
+                val padEnd = (10 * dp).toInt() +
+                    if (prefs.pierceMode) (10 * dp).toInt() else 0
+                container.setPadding(
+                    (10 * dp).toInt(), (6 * dp).toInt(), padEnd, (6 * dp).toInt()
+                )
                 container.background = GradientDrawable().apply {
                     cornerRadius = 22 * dp
                     setColor(resolvedBg)
@@ -587,7 +692,7 @@ class OverlayService : Service() {
                         (prefs.fontSize * 3.2f * dp).toInt()
                     )
                 }
-                closeBtn?.visibility = if (prefs.showCloseButton) android.view.View.VISIBLE else android.view.View.GONE
+                closeBtn?.visibility = android.view.View.GONE
             }
             else -> {
                 // 磨砂玻璃卡片：20dp 大圆角，顶部轻微提亮做出玻璃高光，细白描边收边。
@@ -603,7 +708,7 @@ class OverlayService : Service() {
                 }
                 timeText?.visibility = android.view.View.VISIBLE
                 dotView?.visibility = android.view.View.GONE
-                closeBtn?.visibility = if (prefs.showCloseButton) android.view.View.VISIBLE else android.view.View.GONE
+                closeBtn?.visibility = android.view.View.GONE
             }
         }
 
@@ -707,14 +812,14 @@ class OverlayService : Service() {
     }.getOrDefault(0xFF3B7DF5.toInt())
 
     /**
-     * 「透明穿透」样式的关闭按钮。
+     * 穿透模式的关闭按钮。
      *
      * 该样式整个窗口都是 FLAG_NOT_TOUCHABLE（点击必须落到底下的抢购 App），
      * 所以胶囊里的 ✕ 收不到触摸。这里另挂一个极小的透明窗口，
      * 位置正好压在胶囊内部右侧 ✕ 的那块区域上，看上去就是胶囊里的一个 ✕。
      */
     private fun syncCloseHandle(style: String) {
-        val need = style == "pill" && prefs.showCloseButton
+        val need = prefs.pierceMode
         if (!need) {
             closeHandle?.let {
                 runCatching { wm.removeView(it) }
@@ -725,12 +830,13 @@ class OverlayService : Service() {
             return
         }
         val dp = resources.displayMetrics.density
-        val size = (30 * dp).toInt()
+        // ✕ 框尽量小（18dp），字形居中，减少两侧多余留白
+        val size = (18 * dp).toInt()
         if (closeHandle == null) {
             closeHandle = TextView(this).apply {
                 text = "✕"
                 setTextColor(Color.argb(160, 255, 255, 255))
-                textSize = 12f
+                textSize = 13f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 // 先隐藏：等胶囊测量完、坐标对准到胶囊右侧后再显示，
@@ -763,6 +869,8 @@ class OverlayService : Service() {
             } catch (e: Exception) {
                 com.preciseclock.lh.CrashReporter.note(this@OverlayService, "overlay/layout-close", e)
             }
+            // 穿透模式切换会改胶囊右侧留白，宽度下一帧才更新；布局完成后再对准一次 ✕
+            root?.post { placeCloseHandle() }
         } else {
             try {
                 wm.addView(view, p)
@@ -795,7 +903,19 @@ class OverlayService : Service() {
         val h = root?.height ?: 0
         if (w <= 0 || h <= 0) return
         val dp = resources.displayMetrics.density
-        cp.x = main.x + w - cp.width - (6 * dp).toInt()
+        // 按时间文字的实际右边缘放 ✕（而非胶囊边缘），留 2dp 间隙，紧贴毫秒不拉长胶囊。
+        // 用同一窗口内两个 view 的屏幕坐标差求文字相对 root 的位移；宽度未就绪时退回胶囊右缘。
+        val tv = timeText
+        val textRight = if (tv != null && tv.width > 0 && root != null) {
+            val tvLoc = IntArray(2)
+            val rootLoc = IntArray(2)
+            tv.getLocationOnScreen(tvLoc)
+            root!!.getLocationOnScreen(rootLoc)
+            (tvLoc[0] - rootLoc[0]) + tv.width
+        } else {
+            w - (12 * dp).toInt()
+        }
+        cp.x = main.x + textRight + (2 * dp).toInt()
         cp.y = main.y + (h - cp.height) / 2
         closeHandle?.let {
             it.visibility = View.VISIBLE
@@ -825,8 +945,18 @@ class OverlayService : Service() {
         } else {
             TimeFmt.format(now, prefs.format)
         }
-        timeText?.text = styledMainText(mainText)
-        dotView?.text = mainText
+        // 逐帧回调下只有文本真正变化才 setValue，避免相同内容触发 TextView 重绘与请求布局。
+        if (mainText != lastMainText) {
+            timeText?.text = styledMainText(mainText)
+            dotView?.text = mainText
+            lastMainText = mainText
+        }
+        // 穿透模式下文字变化会改变宽度（位数相同字宽也可能不同，如 .7→.10），
+        // ✕ 跟着贴到新右缘。只在内容变化时重定位，避免逐帧 getLocationOnScreen 的开销。
+        if (prefs.pierceMode && closeHandle != null && mainText != lastHandleText) {
+            lastHandleText = mainText
+            placeCloseHandle()
+        }
 
         val subTextLine = if (activeEvent != null) {
             // 倒计时进行时副行只留事件名，收起时间源与 RTT；标题留空用默认名兜底。
@@ -906,6 +1036,8 @@ class OverlayService : Service() {
         if (r.visibility != vis) r.visibility = vis
         RuntimeState.overlayVisible = vis == View.VISIBLE
         closeHandle?.let { if (it.visibility != vis) it.visibility = vis }
+        // 底部删除目标随胶囊一起隐现：应用在前台时不该留一个 × 在屏幕上
+        deleteTarget?.let { if (it.visibility != vis) it.visibility = vis }
         val p = params ?: return
         val wantFlags = gatedFlags()
         if (p.flags != wantFlags) {
@@ -999,10 +1131,6 @@ class OverlayService : Service() {
                 downX = ev.rawX
                 downY = ev.rawY
                 dragged = false
-                longPressed = false
-                // 长按 = 立即校时（设置里可关）；按满 500ms 且期间没拖动才触发
-                handler.removeCallbacks(longPressRunnable)
-                if (prefs.longPressSync) handler.postDelayed(longPressRunnable, LONG_PRESS_MS)
                 return true
             }
 
@@ -1011,13 +1139,18 @@ class OverlayService : Service() {
                 val dy = ev.rawY - downY
                 if (!dragged && (abs(dx) > slop || abs(dy) > slop)) {
                     dragged = true
-                    // 一开始拖动就取消长按，避免「想挪位置却被判成长按」
-                    handler.removeCallbacks(longPressRunnable)
+                    // 真正开始拖动才弹出删除按钮；单纯点击不会出现
+                    // 穿透模式收不到触摸，这里再守一道
+                    if (prefs.dragToDelete && !prefs.pierceMode) showDeleteTarget()
                 }
                 // 通知栏「移动位置」触发后临时解除锁定，解锁窗口内可拖动。
                 val moveUnlocked =
                     moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
-                if (dragged && (!prefs.lockPosition || moveUnlocked)) {
+                // 开了「拖到底部删除」后，即使锁定了也允许拖动（拖到 × 松手即删），
+                // 否则锁定时根本没法把胶囊拖到删除目标。若松手时没落在删除目标，UP 里会回弹。
+                val canDrag = !prefs.lockPosition || moveUnlocked ||
+                    (prefs.dragToDelete && !prefs.pierceMode)
+                if (dragged && canDrag) {
                     p.x = startX + dx.toInt()
                     p.y = startY + dy.toInt()
                     clampPosition(p, v)
@@ -1027,14 +1160,31 @@ class OverlayService : Service() {
                         com.preciseclock.lh.CrashReporter.note(this@OverlayService, "overlay/layout-drag", e)
                     }
                     syncCloseHandlePosition()
+                    if (prefs.dragToDelete && !prefs.pierceMode) {
+                        highlightDeleteTarget(droppedOnDeleteTarget(p, v))
+                    }
                 }
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                handler.removeCallbacks(longPressRunnable)
-                // 长按已触发校时：这次抬手不再是「点击」，不打开应用
-                if (longPressed) return true
+                val drop = ev.action == MotionEvent.ACTION_UP && dragged &&
+                    prefs.dragToDelete && !prefs.pierceMode && droppedOnDeleteTarget(p, v)
+                // 松手即撤掉删除按钮（拖到上面删除时也会一并收掉）
+                hideDeleteTarget()
+                if (drop) {
+                    closeWindowOnly()
+                    return true
+                }
+                // 锁定状态下刚才允许拖动只是为了让「拖到 × 删除」可行；
+                // 没落在删除目标就弹回按下时的位置，保持锁定语义。
+                val moveUnlockedNow = moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
+                if (dragged && prefs.lockPosition && !moveUnlockedNow && !drop) {
+                    p.x = startX
+                    p.y = startY
+                    runCatching { wm.updateViewLayout(v, p) }
+                    syncCloseHandlePosition()
+                }
                 if (!dragged) {
                     // 抬手未拖动算一次点击：先走 performClick，无障碍服务才能把这次点击识别成 click 动作
                     v.performClick()
@@ -1236,7 +1386,8 @@ object OverlayController {
     fun apply(ctx: Context, reposition: Boolean = false) {
         val prefs = Prefs.get(ctx.applicationContext)
         val master = prefs.overlayOn
-        val wantOverlay = master && prefs.overlayWindow
+        val wantOverlay = master && prefs.overlayWindow && !prefs.overlayWindowDismissed &&
+            android.provider.Settings.canDrawOverlays(ctx)
         val wantIsland = master && prefs.islandOn
 
         if (wantOverlay) {
@@ -1276,12 +1427,16 @@ object OverlayController {
     }
 
     fun show(ctx: Context) {
-        Prefs.get(ctx.applicationContext).overlayOn = true
+        val prefs = Prefs.get(ctx.applicationContext)
+        prefs.overlayOn = true
+        prefs.overlayWindowDismissed = false
         apply(ctx)
     }
 
     fun hide(ctx: Context) {
-        Prefs.get(ctx.applicationContext).overlayOn = false
+        val prefs = Prefs.get(ctx.applicationContext)
+        prefs.overlayOn = false
+        prefs.overlayWindowDismissed = false
         OverlayService.detachNow()
         OverlayService.stop(ctx)
         if (IslandService.alive) IslandService.stop(ctx)

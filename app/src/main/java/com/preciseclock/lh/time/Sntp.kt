@@ -74,27 +74,35 @@ object Sntp {
     }
 
     /**
-     * 串行查询多个主机；复用同一 socket，末尾统一关闭。
-     * [gapMs] 保留相邻采样的间隔，避免多次请求挤进同一无线突发队列失去抗抖动意义。
+     * 并发查询多个主机：UDP 无连接，5 次采样并行发出，整体耗时约等于单次 RTT，
+     * 而不再是最坏 5×超时串行叠加（这是之前 NTP 校时明显偏慢的根因）。
+     *
+     * 每个请求用独立 socket：共享 socket 时多个线程竞争 receive，会把别人的回包
+     * 当串包丢掉、让真正的等待者白等到超时；独立 socket + nonce 校验保证各自匹配。
+     * [gapMs] 保留为兼容参数：并发下不再 sleep（否则只是把总时长又拉回去）。
      */
     fun queryBatch(
         hosts: List<String>,
         timeoutMs: Int = 3000,
         gapMs: Long = 0L
     ): List<Pair<String, Pair<Long, Long>>> {
-        val socket = runCatching { DatagramSocket().apply { soTimeout = timeoutMs } }.getOrNull()
-            ?: return emptyList()
-        val out = ArrayList<Pair<String, Pair<Long, Long>>>(hosts.size)
+        if (hosts.isEmpty()) return emptyList()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(
+            minOf(hosts.size, 8)
+        ) { r -> Thread(r, "sntp-query").apply { isDaemon = true } }
         try {
-            hosts.forEachIndexed { index, host ->
-                query(host, timeoutMs, socket)?.let { out += host to it }
-                if (gapMs > 0 && index < hosts.size - 1) Thread.sleep(gapMs)
+            val futures = hosts.map { host ->
+                pool.submit<Pair<String, Pair<Long, Long>>?> { query(host, timeoutMs)?.let { host to it } }
             }
-        } catch (_: Exception) {
+            val out = ArrayList<Pair<String, Pair<Long, Long>>>(hosts.size)
+            for (future in futures) {
+                runCatching { future.get(timeoutMs + 1000L, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                    .getOrNull()?.let { out += it }
+            }
+            return out
         } finally {
-            runCatching { socket.close() }
+            pool.shutdownNow()
         }
-        return out
     }
 
     /** NTP 时间戳（1900 起算的 64 位定点数）→ 毫秒。 */

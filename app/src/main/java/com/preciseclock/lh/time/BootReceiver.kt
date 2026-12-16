@@ -66,7 +66,7 @@ class BootReceiver : BroadcastReceiver() {
     private fun postRecoverHint(ctx: Context) {
         val prefs = Prefs.get(ctx)
         // 总开关关着，或者悬浮窗和岛都没开，就没必要提示
-        if (!prefs.overlayOn || (!prefs.overlayWindow && !prefs.islandOn)) return
+        if (!prefs.overlayOn || ((!prefs.overlayWindow || prefs.overlayWindowDismissed) && !prefs.islandOn)) return
 
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

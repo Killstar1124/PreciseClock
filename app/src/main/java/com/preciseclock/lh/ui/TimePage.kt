@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -43,6 +46,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Events
@@ -56,12 +60,17 @@ import com.preciseclock.lh.time.ReminderAlarms
 import com.preciseclock.lh.time.Sources
 import com.preciseclock.lh.time.labelText
 import com.preciseclock.lh.time.TimeFmt
+import com.preciseclock.lh.time.SyncHistoryEntry
+import com.preciseclock.lh.time.SyncQuality
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Icon
 import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.core.net.toUri
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val TICK_MILLIS_NANOS = 16_000_000L   // 毫秒显示：稳定 16ms 一刷，不逐帧闪
 private const val TICK_SECOND_NANOS = 500_000_000L  // 只显示到秒时，半秒检查一次即可
@@ -105,6 +114,7 @@ fun TimePage(
             return@LaunchedEffect
         }
         var lastTick = 0L
+        var lastSecondTick = 0L
         while (true) {
             withFrameNanos { frame ->
                 // 毫秒模式用固定 16ms 稳定节拍，不跟屏幕帧逐帧闪；
@@ -114,9 +124,15 @@ fun TimePage(
                 if (frame - lastTick >= interval) {
                     lastTick = frame
                     val now = Clock.now
-                    nowState = now
                     val next = TimeFmt.format(now, prefs.format)
                     if (next != timeText) timeText = next
+                    // nowState 只被秒级语义读取（事件 / 校准时效 / 倒计时文本），
+                    // 没必要跟着毫秒每 16ms 写一次，否则整页高频重组、掉帧。
+                    // 降为每半秒一次：既覆盖「校准时效」的精度，又大幅减少重组。
+                    if (frame - lastSecondTick >= TICK_SECOND_NANOS) {
+                        lastSecondTick = frame
+                        nowState = now
+                    }
                 }
             }
         }
@@ -124,6 +140,7 @@ fun TimePage(
 
     var syncing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var showSyncHistory by remember { mutableStateOf(false) }
     var permTick by remember { mutableIntStateOf(0) }
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -162,7 +179,9 @@ fun TimePage(
         top = contentPadding.calculateTopPadding(),
         bottom = contentPadding.calculateBottomPadding() + if (fabOff) 12.dp else 92.dp
     )
-    val overlayRunning = remember(prefsRev, overlayPermitted) { prefs.overlayOn && overlayPermitted }
+    val overlayRunning = remember(prefsRev, overlayPermitted) {
+        isOverlayEffectivelyRunning(prefs, overlayPermitted)
+    }
     // 首页诗词：按「设置 → 诗词」的来源加载；今日诗词 API 失败自动回退本地内置。
     var poem by remember { mutableStateOf(PoetryRepo.local()) }
     var poemTick by remember { mutableIntStateOf(0) }
@@ -274,7 +293,10 @@ fun TimePage(
                                     it.isNotBlank() && (Clock.lastErrorSourceId == null ||
                                         Clock.lastErrorSourceId == Clock.currentId)
                                 }.orEmpty()
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier.clickable { showSyncHistory = true },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
                                     val statusColor = when {
                                         visibleError.isNotBlank() -> Color(0xFFE53935)
@@ -398,8 +420,11 @@ fun TimePage(
                             if (overlayRunning) R.string.home_launch_running
                             else R.string.home_launch_title
                         ),
-                        summary = if (!overlayPermitted) stringResource(R.string.home_launch_perm)
-                        else stringResource(R.string.home_launch_hint),
+                        summary = if (prefs.overlayWindow && !overlayPermitted) {
+                            stringResource(R.string.home_launch_perm)
+                        } else {
+                            stringResource(R.string.home_launch_hint)
+                        },
                         startAction = {
                             LeadingIcon(if (overlayRunning) AppIcons.stop else AppIcons.play)
                         },
@@ -437,7 +462,7 @@ fun TimePage(
                     onClick = doSync
                 )
             }
-            if (prefs.overlayOn && !batteryOk) {
+            if (overlayRunning && !batteryOk) {
                 add {
                     ArrowPreference(
                         title = stringResource(R.string.about_battery_title),
@@ -461,6 +486,101 @@ fun TimePage(
             }
         }
         groupCardRows(*actionRows.toTypedArray())
+    }
+
+    SyncHistoryDialog(
+        show = showSyncHistory,
+        entries = Clock.recentSyncHistory,
+        onDismiss = { showSyncHistory = false }
+    )
+}
+
+@Composable
+private fun syncQualityLabel(quality: SyncQuality): String = stringResource(
+    when (quality) {
+        SyncQuality.Unknown -> R.string.sync_quality_unknown
+        SyncQuality.Stable -> R.string.sync_quality_stable
+        SyncQuality.Fair -> R.string.sync_quality_fair
+        SyncQuality.Unstable -> R.string.sync_quality_unstable
+        SyncQuality.FewSamples -> R.string.sync_quality_few_samples
+    }
+)
+
+@Composable
+private fun SyncHistoryDialog(
+    show: Boolean,
+    entries: List<SyncHistoryEntry>,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
+    AppDialog(
+        show = show,
+        title = stringResource(R.string.sync_history_title),
+        summary = stringResource(R.string.sync_quality_explainer),
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (entries.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.sync_history_empty),
+                    style = appTextStyles().body2,
+                    color = appColors().onSurfaceVariantSummary
+                )
+            } else {
+                entries.forEachIndexed { index, entry ->
+                    SyncHistoryRow(entry, dateFormat, index)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncHistoryRow(entry: SyncHistoryEntry, dateFormat: SimpleDateFormat, index: Int) {
+    val styles = appTextStyles()
+    val colors = appColors()
+    val ctx = LocalContext.current
+    val sourceLabel = if (entry.sourceId.startsWith("custom_")) {
+        entry.sourceLabel
+    } else {
+        Sources.byId(entry.sourceId).labelText(ctx)
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text(
+            text = "${dateFormat.format(Date(entry.at))} · $sourceLabel",
+            style = styles.body2,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(3.dp))
+        val detail = if (entry.success) {
+            stringResource(
+                R.string.sync_history_success_detail,
+                TimeFmt.signed(entry.offsetMs), entry.rttMs, syncQualityLabel(entry.quality),
+                entry.offsetRangeMs, entry.sampleCount
+            )
+        } else {
+            stringResource(
+                R.string.sync_history_failure_detail,
+                entry.failure?.let { stringResource(it.labelRes) }
+                    ?: stringResource(R.string.sync_fail_unknown)
+            )
+        }
+        Text(
+            text = detail,
+            style = styles.footnote2,
+            color = if (entry.success) colors.onSurfaceVariantSummary else colors.error
+        )
+    }
+    if (index < 19) {
+        androidx.compose.material3.HorizontalDivider(color = colors.outline.copy(alpha = 0.25f))
     }
 }
 

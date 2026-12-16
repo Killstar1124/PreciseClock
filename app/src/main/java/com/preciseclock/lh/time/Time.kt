@@ -398,6 +398,20 @@ data class SyncResult(
     val failure: SyncFailure? = null
 )
 
+/** 一条已完成的校时记录；只在本机保存，最多保留最近 20 条。 */
+data class SyncHistoryEntry(
+    val at: Long,
+    val sourceId: String,
+    val sourceLabel: String,
+    val success: Boolean,
+    val offsetMs: Long,
+    val rttMs: Long,
+    val offsetRangeMs: Long,
+    val sampleCount: Int,
+    val quality: SyncQuality,
+    val failure: SyncFailure? = null
+)
+
 /**
  * 全局时钟：now = 系统时间 + offset。
  * 单次同步采样 3 次，取网络延迟最小的那次，减小抖动。
@@ -406,6 +420,70 @@ enum class SourceHealth { Unknown, Healthy, Degraded, Unhealthy }
 
 @android.annotation.SuppressLint("StaticFieldLeak")
 object Clock {
+
+    private const val SYNC_HISTORY_PREFS = "precise_clock_sync_history"
+    private const val SYNC_HISTORY_KEY = "entries"
+    private const val MAX_SYNC_HISTORY = 20
+    private val syncHistory = ArrayDeque<SyncHistoryEntry>()
+
+    /** 最近校时记录，最新在前。 */
+    val recentSyncHistory: List<SyncHistoryEntry>
+        get() = synchronized(syncHistory) { syncHistory.toList() }
+
+    private fun loadSyncHistory(ctx: Context) {
+        val raw = ctx.getSharedPreferences(SYNC_HISTORY_PREFS, Context.MODE_PRIVATE)
+            .getString(SYNC_HISTORY_KEY, null) ?: return
+        val loaded = runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val quality = runCatching { SyncQuality.valueOf(item.optString("quality")) }
+                    .getOrDefault(SyncQuality.Unknown)
+                val failure = runCatching { SyncFailure.valueOf(item.optString("failure")) }.getOrNull()
+                SyncHistoryEntry(
+                    at = item.optLong("at"),
+                    sourceId = item.optString("sourceId"),
+                    sourceLabel = item.optString("sourceLabel"),
+                    success = item.optBoolean("success"),
+                    offsetMs = item.optLong("offsetMs"),
+                    rttMs = item.optLong("rttMs"),
+                    offsetRangeMs = item.optLong("offsetRangeMs"),
+                    sampleCount = item.optInt("sampleCount"),
+                    quality = quality,
+                    failure = failure
+                ).takeIf { it.at > 0L && it.sourceId.isNotBlank() }
+            }.take(MAX_SYNC_HISTORY)
+        }.getOrDefault(emptyList())
+        synchronized(syncHistory) {
+            syncHistory.clear()
+            syncHistory.addAll(loaded)
+        }
+    }
+
+    private fun appendSyncHistory(entry: SyncHistoryEntry) {
+        synchronized(syncHistory) {
+            syncHistory.addFirst(entry)
+            while (syncHistory.size > MAX_SYNC_HISTORY) syncHistory.removeLast()
+            val array = JSONArray()
+            syncHistory.forEach { item ->
+                array.put(JSONObject().apply {
+                    put("at", item.at)
+                    put("sourceId", item.sourceId)
+                    put("sourceLabel", item.sourceLabel)
+                    put("success", item.success)
+                    put("offsetMs", item.offsetMs)
+                    put("rttMs", item.rttMs)
+                    put("offsetRangeMs", item.offsetRangeMs)
+                    put("sampleCount", item.sampleCount)
+                    put("quality", item.quality.name)
+                    put("failure", item.failure?.name ?: "")
+                })
+            }
+            appCtx?.getSharedPreferences(SYNC_HISTORY_PREFS, Context.MODE_PRIVATE)
+                ?.edit { putString(SYNC_HISTORY_KEY, array.toString()) }
+        }
+        bump()
+    }
 
     /**
      * 每个源各自的校准结果，互不干扰：id -> 偏移 / 往返延迟 / 校准时刻。
@@ -546,6 +624,7 @@ object Clock {
      */
     fun init(ctx: Context, selectedId: String) {
         appCtx = ctx.applicationContext
+        loadSyncHistory(ctx.applicationContext)
         load()
         select(selectedId)
         // 必须在 select 之后读设置：补偿开关等要影响 extraMs，
@@ -953,6 +1032,11 @@ object Clock {
                 reanchorFromSystem()
             }
             save()
+            appendSyncHistory(SyncHistoryEntry(
+                at = at, sourceId = endpoint.id, sourceLabel = endpoint.label,
+                success = true, offsetMs = 0L, rttMs = 0L, offsetRangeMs = 0L,
+                sampleCount = 1, quality = SyncQuality.Stable
+            ))
             bump()
             return@withContext SyncResult(true, 0L, 0L, endpoint.label, "")
         }
@@ -983,6 +1067,12 @@ object Clock {
 
             if (samples.isEmpty()) {
                 markSourceFailure(endpoint.id)
+                appendSyncHistory(SyncHistoryEntry(
+                    at = System.currentTimeMillis(), sourceId = endpoint.id,
+                    sourceLabel = endpoint.label, success = false, offsetMs = offsetMs,
+                    rttMs = rttMs, offsetRangeMs = 0L, sampleCount = 0,
+                    quality = SyncQuality.Unknown, failure = SyncFailure.NtpNoResponse
+                ))
                 if (endpoint.id == currentId) {
                     recordFailure(endpoint.id, "NTP no response", SyncFailure.NtpNoResponse)
                     syncOffsetRangeMs = 0L
@@ -1024,6 +1114,12 @@ object Clock {
                 reanchorFromSystem()
             }
             save()
+            appendSyncHistory(SyncHistoryEntry(
+                at = at, sourceId = hitEndpoint.id, sourceLabel = hitEndpoint.label,
+                success = true, offsetMs = median.offset, rttMs = medianRtt,
+                offsetRangeMs = stability.offsetRangeMs, sampleCount = stability.count,
+                quality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
+            ))
             bump()
             val note = if (!primaryUsable && primary.isNotEmpty()) {
                 "Primary samples low; fallback-assisted"
@@ -1040,6 +1136,12 @@ object Clock {
         if (endpoint.url.startsWith("http://", ignoreCase = true) && endpoint.id != "pdd") {
             markSourceFailure(endpoint.id)
             recordFailure(endpoint.id, "cleartext blocked", SyncFailure.CleartextBlocked)
+            appendSyncHistory(SyncHistoryEntry(
+                at = System.currentTimeMillis(), sourceId = endpoint.id,
+                sourceLabel = endpoint.label, success = false, offsetMs = offsetMs,
+                rttMs = rttMs, offsetRangeMs = 0L, sampleCount = 0,
+                quality = SyncQuality.Unknown, failure = SyncFailure.CleartextBlocked
+            ))
             bump()
             return@withContext SyncResult(
                 false, offsetMs, rttMs, endpoint.label, "cleartext blocked", SyncFailure.CleartextBlocked
@@ -1141,6 +1243,12 @@ object Clock {
         if (!found) {
             markSourceFailure(endpoint.id)
             val reason = parseFailure ?: netFailure ?: SyncFailure.ConnectFailed
+            appendSyncHistory(SyncHistoryEntry(
+                at = System.currentTimeMillis(), sourceId = endpoint.id,
+                sourceLabel = endpoint.label, success = false, offsetMs = offsetMs,
+                rttMs = rttMs, offsetRangeMs = 0L, sampleCount = 0,
+                quality = SyncQuality.Unknown, failure = reason
+            ))
             if (endpoint.id == currentId) {
                 recordFailure(endpoint.id, error.ifBlank { "sync failed" }, reason)
                 syncOffsetRangeMs = 0L
@@ -1175,6 +1283,12 @@ object Clock {
             reanchorFromSystem()
         }
         save()
+        appendSyncHistory(SyncHistoryEntry(
+            at = at, sourceId = endpoint.id, sourceLabel = endpoint.label,
+            success = true, offsetMs = bestOffset, rttMs = bestRtt,
+            offsetRangeMs = stability.offsetRangeMs, sampleCount = stability.count,
+            quality = SyncSupport.syncQuality(stability, SYNC_SAMPLE_COUNT)
+        ))
         bump()
         android.util.Log.i(
             "PreciseClock",

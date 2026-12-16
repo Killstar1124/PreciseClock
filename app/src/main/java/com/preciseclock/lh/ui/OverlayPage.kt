@@ -118,15 +118,6 @@ fun OverlayPage(
                 onCheckedChange = { prefs.showRtt = it }
             )
             },
-            {
-            SwitchPreference(
-                title = stringResource(R.string.overlay_long_press_sync_title),
-                summary = stringResource(R.string.overlay_long_press_sync_summary),
-                checked = prefs.longPressSync,
-                startAction = { LeadingIcon(AppIcons.refresh) },
-                onCheckedChange = { prefs.longPressSync = it }
-            )
-            },
         )
 
         groupTitle(tScreen)

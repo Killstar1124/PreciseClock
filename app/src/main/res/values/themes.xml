@@ -4,10 +4,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <!-- 与启动遮罩同色，遮罩退场到首屏时无色差、不闪白 -->
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
     <style name="Theme.PreciseClock.Splash" parent="Theme.SplashScreen">
-        <!-- 启动窗用纯白，跟应用首屏一致，切换时看不出接缝 -->
+        <!-- 进程启动到 splash 绘制之间也保持不透明，避免启动瞬间透出桌面显得发虚 -->
+        <item name="android:windowBackground">@color/splash_background</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@style/Theme.PreciseClock</item>

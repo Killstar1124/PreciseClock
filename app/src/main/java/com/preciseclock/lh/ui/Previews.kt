@@ -169,8 +169,8 @@ fun OverlayPreview(prefs: Prefs) {
         Sources.byId(prefs.sourceId).labelText(ctx).takeIf { prefs.showSourceName },
         "201ms".takeIf { prefs.showRtt }
     ).joinToString("  ")
-    // 真机里 ✕ 只挂在点阵与玻璃样式上，穿透胶囊那支是 GONE
-    val showClose = prefs.showCloseButton && style != "pill"
+    // 真机里内嵌 ✕ 已取消：关闭统一走「拖到底部 ×」，穿透模式另挂独立 ✕ 小窗，预览不再画内嵌 ✕
+    val showClose = false
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val availDp = maxWidth.value - 40f - if (showClose) 26f else 0f

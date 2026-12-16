@@ -31,6 +31,95 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.11", "2026-12-16", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "校时历史：本机保存最近 20 条同步记录（时差／RTT／波动／样本数／成败原因），点首页时间源行查看",
+                "New: sync history keeps the last 20 records (offset / RTT / spread / samples / outcome) on device, viewable from the home time-source row",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "校时质量体系：按采样一致性判定稳定／一般／不稳定／样本少，在时间源行直接显示",
+                "New: sync quality rated by sample consistency (stable / fair / unstable / few samples), shown on the time-source row",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗拖动到下方 × 临时收起；穿透模式点击落到底下 App，用独立 ✕ 小窗关闭",
+                "New: drag the overlay onto the × below to temporarily dismiss it; pierce mode passes taps through, closed via a separate ✕ window",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "首页「启动显示」入口：浮钮可关，关掉后回到操作组；启动后留在应用内",
+                "New: a home Start-display entry; the floating button can be turned off and falls back to the actions group, staying in the app",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "关于页「支持作者」赞赏弹窗，赞赏码随主题／Monet 配色着色",
+                "New: a Support-author donate dialog in About, with the code tinted to the theme / Monet colors",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "首页流畅度：毫秒显示不再驱动整页重组，秒级状态降为每半秒更新，时钟文字独立刷新",
+                "Improved: home smoothness — milliseconds no longer recompose the whole page, second-level state updates every half second, clock text refreshes on its own",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "悬浮窗流畅度：逐帧跳过相同文字赋值与窗口重排，90/120Hz 屏不再空转",
+                "Improved: overlay smoothness — skips identical text writes and window relayouts each frame, no idle spinning on 90/120Hz screens",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "版本号简化为「2.11」，去掉括号里的日期序号与 V 前缀；日期序号只留在内部版本码用于递增",
+                "Improved: version name simplified to 2.11, dropping the date sequence and V prefix; the sequence stays only in the internal version code",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "穿透 ✕ 与毫秒间距错位：按文字实际右缘定位，位数变化（.7→.10、切倒计时）同步跟随",
+                "Fix: pierce ✕ no longer drifts from the milliseconds — it tracks the text's real right edge as digits change (.7→.10, countdown)",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "校时质量与「时差」语义混淆：改为「稳定 · 波动Xms」，区分精密度与准确度",
+                "Fix: quality vs. offset confusion — now shown as Stable · spread Xms, separating precision from accuracy",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "开机／进程恢复误拉起已临时收起的悬浮窗；浮钮关闭后回退到操作组启动入口",
+                "Fix: boot / process restore no longer revives a temporarily dismissed overlay, and the actions-group entry returns after turning off the button",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "启动瞬间透出桌面闪白：启动窗与遮罩统一背景色并保持不透明",
+                "Fix: startup no longer flashes the desktop — the window and splash share one opaque background",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "NTP 校时改为并发查询多个时间源，取平均更快完成，不再逐个等待超时",
+                "Improved: NTP sync now queries multiple time sources in parallel and averages them, finishing quickly instead of waiting on each timeout",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "同步入口精简：删掉时间源页重复的自动同步开关，间隔统一在「同步设置」里调整；路由名改为「同步设置」",
+                "Improved: simplified sync entries — removed the duplicate auto-sync switch on the time-source page; interval is set only in Sync Settings, which is also the new route name",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "全面精简一级、二级页面文案：悬浮窗、超级岛、外观、启动浮钮及时间／显示／设置／关于页的标题与介绍更易读；去掉首页时间源后的小箭头",
+                "Improved: wording across primary and secondary screens — overlay, island, appearance, launch button and Time/Display/Settings/About pages are easier to read; removed the small arrow after the home time source",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "启动浮钮提示文案不再别扭，「已启动已启用的显示方式」等改为「显示已启动／已停止」",
+                "Fix: rewrote awkward launch-button toasts — the old enabled-channel wording is now simply Display started / stopped",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "悬浮窗关闭统一为「临时收起」（主页按钮可重启，开关不变）；立即校时集中在通知栏与首页",
+                "Changed: closing the overlay now means temporarily dismissing it (restartable, setting unchanged); immediate sync lives in the notification and home page",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "2.1", "2026-12-15", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
