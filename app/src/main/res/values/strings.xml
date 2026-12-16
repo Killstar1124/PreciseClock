@@ -291,8 +291,6 @@
     <string name="time_syncing_simple">同步中…</string>
     <string name="time_synced">已同步 · %1$dms</string>
     <string name="time_sync_failed">同步失败：%1$s</string>
-    <string name="home_auto_sync_on">已开启 · 每 %1$d 秒自动校准</string>
-    <string name="home_auto_sync_off">已关闭 · 不会联网校时</string>
     <string name="sync_fail_ntp">NTP 服务器无响应</string>
     <string name="sync_fail_cleartext">该地址是 http 明文连接，系统已禁止。请把它改成 https 地址</string>
     <string name="sync_fail_parse">响应内容无法解析时间</string>

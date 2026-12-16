@@ -291,8 +291,6 @@
     <string name="time_syncing_simple">Syncing…</string>
     <string name="time_synced">Synced · %1$dms</string>
     <string name="time_sync_failed">Sync failed: %1$s</string>
-    <string name="home_auto_sync_on">On · recalibrates every %1$d s</string>
-    <string name="home_auto_sync_off">Off · no network calibration</string>
     <string name="sync_fail_ntp">NTP server did not respond</string>
     <string name="sync_fail_cleartext">This source uses plain http, which the system blocks. Please switch it to https</string>
     <string name="sync_fail_parse">Could not parse the time from the response</string>
