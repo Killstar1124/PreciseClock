@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.preciseclock.lh.R
+import com.preciseclock.lh.data.PoemStore
 import com.preciseclock.lh.data.PoetryRepo
 import com.preciseclock.lh.data.Prefs
 import kotlinx.coroutines.launch
@@ -53,9 +54,11 @@ fun PoetryPage(
                 summary = stringResource(R.string.poetry_source_summary),
                 startAction = { LeadingIcon(AppIcons.refresh) },
                 items = sourceLabels,
-                selectedIndex = if (prefs.poetrySource == "jinrishici") 0 else 1,
+                selectedIndex = if (prefs.poetrySource == "online") 0 else 1,
                 onSelectedIndexChange = {
-                    prefs.poetrySource = if (it == 0) "jinrishici" else "local"
+                    prefs.poetrySource = if (it == 0) "online" else "local"
+                    // 切源后清缓存，回到首页立刻用新源。
+                    PoemStore.invalidateNetworkCache()
                 }
             )
             SwitchPreference(
@@ -80,15 +83,15 @@ fun PoetryPage(
                 startAction = { LeadingIcon(AppIcons.refresh) },
                 onClick = {
                     scope.launch {
-                        val poem = if (prefs.poetrySource == "jinrishici") {
-                            PoetryRepo.fetch(prefs.poetryApi)
-                        } else PoetryRepo.local()
+                        // 走共享 store 强制换句：结果同时写回首页卡片（订阅 current）。
+                        val poem = PoemStore.refresh(
+                            online = prefs.poetrySource == "online",
+                            apiUrl = prefs.poetryApi,
+                            force = true,
+                        )
                         val msg = if (poem != null) poem.content.take(40)
                         else fallbackText
                         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                        // 递增 revision 让首页诗词卡重新加载
-                        prefs.showHomePoetry = !prefs.showHomePoetry
-                        prefs.showHomePoetry = !prefs.showHomePoetry
                     }
                 }
             )
@@ -100,12 +103,18 @@ fun PoetryPage(
         title = stringResource(R.string.poetry_api_title),
         initial = prefs.poetryApi,
         label = stringResource(R.string.poetry_api_title),
-        summary = stringResource(R.string.poetry_api_summary),
+        summary = stringResource(R.string.poetry_api_summary) + "\n" +
+            stringResource(R.string.poetry_api_formats),
+        presets = PoetryRepo.PRESETS.map { it.name to it.url },
         onDismiss = { showApiDialog = false },
         onConfirm = { text ->
             val v = text.trim()
             if (v.startsWith("http://") || v.startsWith("https://")) {
                 prefs.poetryApi = v
+                // 地址变了，联网缓存作废；同时切到联网来源。
+                PoemStore.invalidateNetworkCache()
+                // 改了地址就切到联网来源，省得还停在「本地内置」看不到效果。
+                prefs.poetrySource = "online"
                 true
             } else false
         }

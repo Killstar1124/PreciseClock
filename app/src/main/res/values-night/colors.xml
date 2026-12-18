@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色主题下启动遮罩图标反转为浅色，保证浅底深线/深底浅线 -->
+    <color name="splash_icon_tint">#FFE8EAF0</color>
+    <!-- 深色主题启动底色跟随系统深色，避免深底浅图标时突兀 -->
+    <color name="splash_background">#FF121317</color>
+</resources>

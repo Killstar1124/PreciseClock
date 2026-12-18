@@ -119,14 +119,21 @@
 
     <!-- Donate page -->
     <string name="donate_title">Support the Author</string>
-    <string name="donate_heading">Support the developer (｡•ω•｡)</string>
+    <string name="donate_heading">Support the author (｡•ω•｡)</string>
     <string name="donate_summary">Thank you for your support</string>
     <string name="donate_done">OK</string>
+    <string name="donation_list">Donors</string>
+    <string name="donation_list_entry_summary">Thanks to everyone who supported</string>
+    <string name="donation_list_thanks">Thanks to every supporter</string>
+    <string name="donation_list_summary">Supporters: %1$d · total %2$s</string>
+    <string name="donation_anonymous">Anonymous</string>
+    <string name="donation_empty">No donations yet</string>
 
     <!-- About page -->
     <string name="about_developer">Developer</string>
     <string name="about_project">Project</string>
     <string name="about_support">Support &amp; Feedback</string>
+    <string name="group_maintenance">Maintenance</string>
     <string name="about_changelog_summary">What changed in each release</string>
     <string name="about_onboarding_title">Quick tour</string>
     <string name="about_onboarding_summary">View the feature overview again</string>
@@ -165,14 +172,13 @@
     <string name="about_update_failed">Update check failed: %1$s</string>
     <string name="about_network_error">Network error</string>
     <string name="about_latest">You are on the latest version (%1$s)</string>
-    <string name="about_tap_to_check">Up to date · tap to check</string>
+    <string name="about_tap_to_check">Tap to check for updates</string>
+    <string name="auto_check_on">Auto-check enabled</string>
+    <string name="auto_check_off">Auto-check updates disabled</string>
     <string name="about_check_error">Update check error: %1$s</string>
-    <string name="settings_auto_update_title">Check on startup</string>
-    <string name="settings_auto_update_summary">Check for updates on launch</string>
 
     <!-- Group titles -->
     <string name="group_appearance">Appearance</string>
-    <string name="group_bar">Top &amp; Bottom Bar</string>
     <string name="group_data">Data &amp; Updates</string>
     <string name="group_time_source">Time Source</string>
     <string name="group_actions">Actions</string>
@@ -222,43 +228,59 @@
     <string tools:ignore="PluralsCandidate" name="group_dependencies">Dependencies · by organization (%1$d modules)</string>
 
     <!-- Settings -->
-    <!-- Four easily confused "theme" concepts: distinct titles (pain point 23). -->
-    <string name="settings_appearance_mode_title">Appearance Mode</string>
-    <string name="settings_appearance_mode_summary">Light / Dark / Follow system</string>
+    <!-- Theme-related concepts: theme appearance now lives in its own "Theme" page. -->
     <string name="settings_wallpaper_color_title">Wallpaper colors</string>
     <string name="settings_wallpaper_color_summary">Generate colors from the wallpaper</string>
-    <string name="settings_wallpaper_style_title">Wallpaper Style</string>
-    <string name="settings_wallpaper_style_summary">Changes only the in-app background, not the floating window</string>
     <string name="settings_ui_style_title">Interface style</string>
-    <string name="settings_ui_style_summary">Choose the interface style</string>
+    <string name="settings_ui_style_summary">Choose the app interface style</string>
     <string name="settings_ui_style_miuix">Miuix</string>
     <string name="settings_ui_style_material">Material</string>
     <string name="settings_amoled_title">Pure black background</string>
     <string name="settings_amoled_summary">Pure black in dark mode, saves power</string>
     <string name="settings_accent_title">Accent color</string>
-    <string name="settings_accent_summary">Primary color, follows wallpaper by default</string>
     <string name="settings_accent_default">Follow wallpaper</string>
     <string name="settings_color_spec_title">Color theme</string>
-    <string name="settings_color_spec_summary">How colors are generated</string>
     <string name="settings_palette_title">Palette style</string>
-    <string name="settings_palette_summary">Color vibrancy</string>
-    <string name="settings_accent_blue">Blue</string>
-    <string name="settings_accent_sky">Sky</string>
-    <string name="settings_accent_purple">Purple</string>
-    <string name="settings_accent_teal">Teal</string>
-    <string name="settings_accent_orange">Orange</string>
-    <string name="settings_accent_red">Red</string>
     <string name="settings_palette_tonal">Tonal spot</string>
     <string name="settings_palette_vibrant">Vibrant</string>
     <string name="settings_palette_expressive">Expressive</string>
     <string name="settings_palette_neutral">Neutral</string>
+    <string name="settings_palette_rainbow">Rainbow</string>
+    <string name="settings_palette_fruit">Fruit salad</string>
+    <string name="settings_palette_fidelity">Fidelity</string>
+    <string name="settings_palette_content">Content</string>
     <string name="settings_palette_monochrome">Monochrome</string>
+    <string name="settings_theme">Theme settings</string>
+    <string name="settings_theme_entry_summary">Customize more theme options</string>
+    <string name="settings_theme_group_interface">Interface</string>
+    <string name="settings_theme_group_navigation">Navigation</string>
+    <string name="settings_enable_predictive_back">Predictive back</string>
+    <string name="settings_enable_predictive_back_summary">Preview the previous page while going back (Android 13+)</string>
+    <string name="settings_enable_swipe_dismiss">Swipe to go back</string>
+    <string name="settings_enable_swipe_dismiss_summary">Swipe from the screen edge to go back</string>
+    <string name="settings_pager_gesture_mode">Page switch gesture</string>
+    <string name="settings_pager_gesture_native">System native</string>
+    <string name="settings_pager_gesture_cross_axis">Cross axis</string>
+    <string name="color_red">Red</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_deep_purple">Deep purple</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_green">Green</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_brown">Brown</string>
+    <string name="color_blue_grey">Blue grey</string>
+    <string name="color_sakura">Sakura</string>
     <string name="settings_scale_title">UI Scale</string>
     <string name="settings_scale_summary">Too large? Scale down; each step is 5%</string>
-    <string name="settings_floating_bar_title">Floating Bottom Bar</string>
-    <string name="settings_floating_bar_summary">Bottom bar floats above content with a glass look</string>
-    <string name="settings_glass_title">Glass Look</string>
-    <string name="settings_glass_summary">Glass refraction effect on the bottom bar</string>
+    <string name="settings_nav_style_title">Bottom bar style</string>
+    <string name="settings_nav_style_default">Default</string>
+    <string name="settings_nav_style_ios">iOS</string>
     <string name="settings_blur_title">Blur</string>
     <string name="settings_blur_summary">Frosted top and bottom bars; turn off to save power</string>
     <string name="settings_backup_summary">Export to text, or restore from text</string>
@@ -304,6 +326,9 @@
     <string name="home_launch_closed">Display stopped</string>
     <string name="home_launch_opened">Display started</string>
     <string name="home_launch_hint">Start the enabled floating window or island</string>
+    <string name="tile_label">Precise Time</string>
+    <string name="tile_state_on">Precise Time is running, tap to stop</string>
+    <string name="tile_state_off">Tap to start Precise Time</string>
     <string name="home_launch_perm">Grant the overlay permission first</string>
 
     <!-- Display overview -->
@@ -320,23 +345,24 @@
     <string name="overlay_keep_on_summary">Keep the screen on while displayed</string>
     <string name="overlay_drag_delete_title">Drag onto × to Delete</string>
     <string name="overlay_drag_delete_summary">An × appears below while dragging; drop the clock on it to close</string>
-    <string name="home_poetry_title">Poetry</string>
-    <string name="home_poetry_summary">Poem and display settings on the home page</string>
+    <string name="home_poetry_title">Quote</string>
+    <string name="home_poetry_summary">Home quote and display settings</string>
 
-    <!-- Poetry settings -->
-    <string name="route_poetry">Poetry settings</string>
-    <string name="poetry_show_title">Show poetry on home</string>
-    <string name="poetry_show_summary">Show a verse on top of the home page; tap to shuffle</string>
-    <string name="poetry_source_title">Poetry source</string>
-    <string name="poetry_source_summary">Choose where verses come from</string>
-    <string name="poetry_source_jinrishici">JinRiShiCi (online)</string>
+    <!-- Quote settings -->
+    <string name="route_poetry">Quote settings</string>
+    <string name="poetry_show_title">Show quote on home</string>
+    <string name="poetry_show_summary">Show a quote on top of the home page; tap to shuffle</string>
+    <string name="poetry_source_title">Quote source</string>
+    <string name="poetry_source_summary">Choose where quotes come from</string>
+    <string name="poetry_source_jinrishici">Fetch online</string>
     <string name="poetry_source_local">Built-in (offline)</string>
     <string name="poetry_api_title">API address</string>
-    <string name="poetry_api_summary">JinRiShiCi endpoint; usually no need to change</string>
+    <string name="poetry_api_summary">Quote endpoint; tap a tag below to fill it in, then save</string>
+    <string name="poetry_api_formats">Auto-detects Jinrishici v1/v2, Hitokoto and similar formats</string>
     <string name="poetry_origin_title">Show origin</string>
-    <string name="poetry_origin_summary">Show dynasty · author · title below the verse</string>
+    <string name="poetry_origin_summary">Show dynasty · author · title below the quote</string>
     <string name="poetry_refresh_title">Next verse</string>
-    <string name="poetry_refresh_summary">Fetch a new verse right now</string>
+    <string name="poetry_refresh_summary">Fetch a new quote right now</string>
     <string name="overlay_reset_pos_title">Reset Floating Position</string>
     <string name="overlay_reset_pos_summary">Move back to the default position</string>
     <string name="overlay_action_sync">Sync now</string>
@@ -438,6 +464,7 @@
     <!-- Backup page -->
     <string name="backup_imported_file">Settings imported from file</string>
     <string name="backup_parse_failed">Failed to parse the file</string>
+    <string name="backup_import_failed">Import incomplete; some settings may not be restored</string>
     <string name="backup_export_title">Export Settings</string>
     <string name="backup_export_summary">Copy current settings to the clipboard</string>
     <string name="backup_copied">Settings copied to clipboard</string>
@@ -521,10 +548,6 @@
     <string name="font_browse_summary">Recommended; the system grants read access</string>
 
     <!-- Option labels: wallpaper -->
-    <string name="wallpaper_theme">Follow Theme</string>
-    <string name="wallpaper_gray">Light Gray</string>
-    <string name="wallpaper_dark">Dark Gray</string>
-    <string name="wallpaper_gradient">Gradient</string>
 
     <!-- Option labels: island icon -->
     <string name="island_icon_name_clock">Clock</string>

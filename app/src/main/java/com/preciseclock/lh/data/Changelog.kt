@@ -31,6 +31,100 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.20", "2026-12-18", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "一言支持多数据源：今日诗词 v1／v2、Hitokoto 及其文学／诗词分类，按返回格式自动识别，设置里可一键切换",
+                "New: multiple quote sources — Jinrishici v1/v2 and Hitokoto (literature / poetry), auto-detected with one-tap switching in settings",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "捐赠名单改为每次打开自动刷新，从仓库拉取最新数据，断网时回退内置；人数和金额随名单更新",
+                "New: the donor list refreshes on every open from the repository, falling back to bundled data offline; count and total update with it",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "新增快捷设置磁贴，一键开关悬浮窗和超级岛，状态与 App 实时同步",
+                "New: a Quick Settings tile toggles the overlay and island, kept in sync with the app",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "新增主题页与深色夜间配色；补齐首次启动引导、预测返回手势和后台保活设置",
+                "New: a theme page with night colors, plus onboarding, predictive-back gestures and background-survival settings",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复「换一句」只弹提示、首页却不更新的问题；一言改为本地持久化，冷启动不再先显示随机句再跳变",
+                "Fix: Next quote now updates the home card; quotes are saved locally so cold starts no longer jump from a random line",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复切回首页时浮钮光晕闪出方角：去掉淡入时的半透明合成层，光晕始终为圆形",
+                "Fix: the launch button's glow no longer flashes a square corner when returning home",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复月度事件月末漂移：1 月 31 日的重复事件不再永远停在 28 日，短月取月末、下月恢复原日",
+                "Fix: monthly events no longer drift — a 31st clamps to month-end but returns to the 31st afterwards",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复修改系统时间后闹钟不重排的问题，事件提醒按新的系统时间正常触发",
+                "Fix: changing the system time now re-schedules event alarms correctly",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复备份导入的三个问题：语言被系统覆盖、任意 JSON 被当成有效备份、失败时误报成功",
+                "Fix: backup import no longer loses the imported language, accepts random JSON, or reports false success",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复切换液态玻璃模糊档位时偶发的界面错乱和崩溃",
+                "Fix: switching the liquid-glass blur tier no longer causes glitches or crashes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复超级岛切换自定义格式时秒数回退、切换图标后内存不释放、倒计时状态变化时刷新频率不跟随",
+                "Fix: island time no longer jumps on format switch, recycled icons free memory, and tick rate follows countdowns",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复悬浮窗校时过期提示被历史错误遮住、切前后台偶发闪窗、拖到删除按钮时动画跳变或松手卡顿",
+                "Fix: stale-calibration yellow shows again, window no longer flickers on app switches, and drag-to-delete animates smoothly",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复提醒闹钟与自动同步的边界问题：稍后提醒跨重启残留、删除事件后仍会响、通知冲突与并发重复请求",
+                "Fix: stale snooze alarms, post-delete reminders, notification collisions and duplicate sync requests are all cleared",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复取色器自动模式状态残留、崩溃日志中文截断乱码、后台页面用错语言、网络请求异常时连接未释放",
+                "Fix: color-picker reset, Chinese crash-log truncation, background locale and leaked network connections",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "更新检查改为三路并行，最长等待由约 18 秒缩短到 6 秒，取消后不再继续请求",
+                "Improved: update checks run in parallel, cutting the worst-case wait from ~18s to 6s and honoring cancellation",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "一言结果持久化并延长缓存时间，减少联网请求；并发刷新串行化，避免内容错乱和重复请求",
+                "Improved: quotes are cached on disk with a longer window, and concurrent refreshes are serialized",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "启动图标缩小约 22%；磁贴和浮钮状态主动刷新；模糊强度备份范围统一",
+                "Improved: a smaller startup icon, proactive tile/button state refresh and consistent blur-radius backup",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "联网一言来源标识统一为 online（兼容旧备份）；隐私协议按当前功能重写，开关提示文案统一",
+                "Changed: the online quote source key is now online (old backups still work); privacy policy and toggle wording updated",
+            ),
+        )
+    ),
+    ChangelogVersion(
         "2.11", "2026-12-16", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,
@@ -661,35 +755,6 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
                 ChangelogCategory.Added,
                 "首次启动引导的「选择展示方式」页新增「首页启动浮钮」开关：引导里即可决定是否保留首页右下角的玻璃启动钮，默认开启；该开关与悬浮窗 / 超级岛 / 两者都要三个互斥选项互不干扰",
                 "The display-mode step of the first-launch tour adds a Home-page launch button switch: decide right in the tour whether to keep the glass button at the bottom right, on by default; it works independently of the floating window / super island / both choices",
-            ),
-        )
-    ),
-    ChangelogVersion(
-        "1.51", "2026-12-06", listOf(
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "各页面按语义重排：显示页把悬浮窗/超级岛/浮钮并为「显示方式」一组，其下依次是显示内容、屏幕、后台保活；时间源并入「操作」组；悬浮窗页的权限行移到启用开关正下方；超级岛页把单行分组合并为一组",
-                "Pages regrouped by meaning: the Display page folds window, island and button into one Display Mode group, followed by content, screen and background survival; the time source joins the Actions group; the overlay permission row sits right under its enable switch; the island page merges its single-row groups",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "设置页外观组把语言移到壁纸之后（主题、Mount、壁纸、语言、缩放），缩放滑杆去掉档位圆点；关于页拆成「项目」与「支持与反馈」两组",
-                "In Settings the language row follows the wallpaper row (theme, Mount, wallpaper, language, scale) and the scale slider loses its tick dots; the About page splits into Project and Support & Feedback groups",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "浮钮页图标语义修正（样式→字形、颜色→调色板），液态玻璃开关在浮钮隐藏时一并变灰；首页浮钮与「操作」组那一行改用同一套开关逻辑，行为完全一致",
-                "Button page icons now match their rows (style uses the type glyph, color the palette) and the glass switch greys out while the button is hidden; the home FAB and the Actions row now share one toggle implementation, so they behave identically",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Improved,
-                "文案订正：引导页补上浮钮说明，「启动时自动检查更新」写明冷启动检查一次、手动检查仍可随时进行，浮钮开关的说明句与当前行为对齐",
-                "Copy fixes: the tour mentions the launch button, Check for Updates on Launch states it runs once per cold launch with manual checks still available, and the button toggle descriptions match actual behaviour",
-            ),
-            ChangelogEntry(
-                ChangelogCategory.Changed,
-                "代码质量：SharedPreferences 全部改用 KTX 写法、资源引用改 toUri/createBitmap、静态上下文加注说明、重复的开关逻辑收敛为一处，lint 告警清零并在构建中开启告警即失败",
-                "Code quality: SharedPreferences writes and URI/bitmap helpers now use the KTX forms, static context fields are documented, duplicated toggle logic is unified, and lint is warning-free with warnings failing the build",
             ),
         )
     ),

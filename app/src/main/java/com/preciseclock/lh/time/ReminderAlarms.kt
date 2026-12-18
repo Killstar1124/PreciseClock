@@ -48,9 +48,6 @@ object ReminderAlarms {
     /** 没有精确闹钟权限时的兜底窗口：到点后一分钟内必定触发。 */
     private const val INEXACT_WINDOW_MS = 60_000L
 
-    /** 提前量已经落在过去、但目标还在未来时，立刻补响一次，别让这次提醒彻底错过。 */
-    private const val SOON_MS = 3_000L
-
     /**
      * 已排闹钟清单，单独存一份。
      *
@@ -80,9 +77,9 @@ object ReminderAlarms {
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
 
-        // 只清主提醒，保留已排的 snooze：延后闹钟是按「稍后提醒」那一刻绝对时刻排的，
-        // 不随事件重排而移动；重启/增删事件后仍应按原时刻响一次，不能被无声取消。
-        // snooze 响过由 forgetSnooze 从清单摘除，不会重复响。
+        // 只清主提醒，保留本次进程内已排的 snooze：延后闹钟是按「稍后提醒」那一刻的
+        // 绝对时刻排的，不随事件重排而移动；snooze 响过由 forgetSnooze 从清单摘除。
+        // 注意：系统闹钟不跨重启，开机时由 clearSnoozeOnBoot 清掉这份清单，避免僵尸 id。
         cancelScheduled(app, am, cancelSnooze = false)
         if (!Prefs.get(app).eventRemind) return
 
@@ -93,13 +90,32 @@ object ReminderAlarms {
         val scheduled = LinkedHashSet<String>()
         Events.upcoming(now).forEach { event ->
             val at = nextTrigger(event, now) ?: return@forEach
-            val fireAtCorrected = if (at <= now) now + SOON_MS else at
-            val fireAt = Clock.correctedToSystem(fireAtCorrected)
+            // nextTrigger 只会返回 > now 的时刻，无需再对 <= now 兜底（原 SOON_MS 分支不可达）。
+            val fireAt = Clock.correctedToSystem(at)
             // 只记真的排成功的：排失败（权限被撤、系统拒绝）的 id 留在清单里，
             // 下次重排会去 cancel 一颗并不存在的闹钟，清单也会越攒越脏
             if (schedule(app, am, event.id, fireAt, event.targetMillis)) scheduled += event.id
         }
         saveScheduled(app, scheduled)
+    }
+
+    /**
+     * 开机/应用更新后清掉 snooze 清单。
+     * 系统闹钟不跨重启，之前点的「稍后提醒」到点不会再响；清单若留着就是僵尸 id，
+     * 之后重排会反复 cancel 一颗不存在的闹钟。这里直接清空（承认 snooze 不跨重启）。
+     */
+    fun clearSnoozeOnBoot(ctx: Context) {
+        val app = ctx.applicationContext
+        saveSnooze(app, emptySet())
+    }
+
+    /** 删除/取消某条事件时，连它已排的稍后提醒一起撤掉，避免白跑一次流程。 */
+    fun cancelSnoozeFor(ctx: Context, eventId: String?) {
+        if (eventId.isNullOrBlank()) return
+        val app = ctx.applicationContext
+        val am = app.getSystemService(AlarmManager::class.java) ?: return
+        runCatching { am.cancel(snoozePending(app, eventId)) }
+        forgetSnooze(app, eventId)
     }
 
     /** 只取消不重排（关闭提醒开关、或事件数据被整体替换时用）。 */

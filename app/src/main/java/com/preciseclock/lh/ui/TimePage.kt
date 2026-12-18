@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.withFrameNanos
@@ -52,7 +53,7 @@ import com.preciseclock.lh.R
 import com.preciseclock.lh.data.Events
 import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.data.QuotesData
-import com.preciseclock.lh.data.PoetryRepo
+import com.preciseclock.lh.data.PoemStore
 import java.time.LocalDate
 import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import com.preciseclock.lh.time.Clock
@@ -105,6 +106,10 @@ fun TimePage(
     // 只在用户正看着这一页时才逐帧刷新：相邻页也会被组合保留，
     // 不停的话哪怕停在设置页，毫秒格式也会一直在后台按 16ms 空转。
     val pageActive = LocalPageActive.current
+    // tick 循环里要读 showCountdown，但它不在 effect key 里（加进去会重启循环、丢掉
+    // lastTick/lastSecondTick 节拍）。用 rememberUpdatedState 让循环始终读到最新值，
+    // 避免闭包捕获启动那一刻的旧值导致切回「看当前时间」后毫秒仍半秒一跳。
+    val showCountdownUpdated by rememberUpdatedState(showCountdown)
     LaunchedEffect(prefs.format, pageActive) {
         if (!pageActive) {
             // 切回来时先把时间对齐一次，再继续跑循环
@@ -119,7 +124,7 @@ fun TimePage(
             withFrameNanos { frame ->
                 // 毫秒模式用固定 16ms 稳定节拍，不跟屏幕帧逐帧闪；
                 // 只显示到秒或正在倒计时仍用半秒检查，最终只在文本变更时触发重组。
-                val counting = Events.active(Clock.now) != null && showCountdown
+                val counting = Events.active(Clock.now) != null && showCountdownUpdated
                 val interval = if (hasMillis && !counting) TICK_MILLIS_NANOS else TICK_SECOND_NANOS
                 if (frame - lastTick >= interval) {
                     lastTick = frame
@@ -182,18 +187,21 @@ fun TimePage(
     val overlayRunning = remember(prefsRev, overlayPermitted) {
         isOverlayEffectivelyRunning(prefs, overlayPermitted)
     }
-    // 首页诗词：按「设置 → 诗词」的来源加载；今日诗词 API 失败自动回退本地内置。
-    var poem by remember { mutableStateOf(PoetryRepo.local()) }
-    var poemTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(poemTick, prefs.poetrySource, prefs.poetryApi, pageActive) {
+    // 首页一言：订阅 PoemStore，设置页「换一句」会同步到这里；
+    // 联网源带 60s 缓存，切页回来不会反复打 API。
+    val poemFlow by PoemStore.current.collectAsState()
+    val poem = poemFlow ?: remember { PoemStore.display() }
+    val today = LocalDate.now()
+    LaunchedEffect(today, pageActive, prefs.poetrySource, prefs.poetryApi) {
         if (!prefs.showHomePoetry || !pageActive) return@LaunchedEffect
-        val result = when (prefs.poetrySource) {
-            "jinrishici" -> PoetryRepo.fetch(prefs.poetryApi)
-            else -> null
-        }
-        poem = result ?: PoetryRepo.local()
+        PoemStore.refresh(
+            online = prefs.poetrySource == "online",
+            apiUrl = prefs.poetryApi,
+            force = false,
+        )
     }
-    val dateQuote = remember { QuotesData.quoteFor(LocalDate.now()) }
+    // 纪念句按天刷新：App 跨零点常驻时不会停在昨天的纪念语。
+    val dateQuote = remember(today) { QuotesData.quoteFor(today) }
 
     PageList(contentPadding = listPadding, scrollBehavior = scrollBehavior) {
         if (prefs.showHomePoetry) {
@@ -204,7 +212,15 @@ fun TimePage(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { poemTick++ }
+                        .clickable {
+                            scope.launch {
+                                PoemStore.refresh(
+                                    online = prefs.poetrySource == "online",
+                                    apiUrl = prefs.poetryApi,
+                                    force = true,
+                                )
+                            }
+                        }
                         .padding(horizontal = if (isMaterial) 16.dp else 20.dp,
                             vertical = if (isMaterial) 14.dp else 16.dp)
                 ) {

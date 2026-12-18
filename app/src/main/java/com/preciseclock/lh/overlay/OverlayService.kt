@@ -133,6 +133,13 @@ class OverlayService : Service() {
     }
 
     private var root: View? = null
+    /**
+     * addView 后、attach 回调到达前的窗口处于"已挂上但 isAttachedToWindow 仍为 false"的窗口期。
+     * syncGate 的掉挂载重建必须跳过这段窗口期，否则前后台切换会在刚建窗的瞬间误判掉挂载，
+     * detach + addView 重建整窗、闪屏。attach 回调到达即清；超时兜底防止回调异常丢失后永不重建。
+     */
+    private var attachPending = false
+    private val attachClear = Runnable { attachPending = false }
     /** 内容层：文字 / 点阵 / 关闭按钮所在的横向布局，背景与内边距都挂在它上面 */
     private var content: LinearLayout? = null
     private var dotView: DotClockView? = null
@@ -220,6 +227,9 @@ class OverlayService : Service() {
     private var deleteTargetRect: android.graphics.Rect? = null
     /** 拖动中已落入删除目标（用于放大/高亮反馈）。 */
     private var overDeleteTarget = false
+    /** 删除目标的落入动画进度 0..1：0=默认，1=放大变红。用动画器平滑推进，避免大小瞬间跳变。 */
+    private var deleteHighlightProgress = 0f
+    private var deleteHighlightAnim: android.animation.ValueAnimator? = null
     /** 上一帧写入视图的主文字，内容相同则跳过 setValue，减少逐帧重绘。 */
     private var lastMainText: String? = null
     /** 上一次 ✕ 定位时的文字，独立于文字更新判据，保证穿透模式每次文字变化都重新定位。 */
@@ -279,7 +289,12 @@ class OverlayService : Service() {
             deleteTarget = label
             deleteTargetParams = lp
             overDeleteTarget = false
-            label.animate().alpha(1f).setDuration(140L).start()
+            deleteHighlightProgress = 0f
+            // 淡入：从透明渐显 + 从小到大，出现更连贯
+            label.scaleX = 0.7f
+            label.scaleY = 0.7f
+            label.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         } catch (e: Exception) {
             deleteTarget = null
             deleteTargetParams = null
@@ -288,7 +303,11 @@ class OverlayService : Service() {
         }
     }
 
-    /** 落入删除按钮时放大、变红、换文案，作为「松手就删」反馈。 */
+    /**
+     * 落入删除按钮时放大、变红，作为「松手就删」反馈。
+     * 用 ValueAnimator 平滑推进 [deleteHighlightProgress]，每帧同步尺寸与颜色，
+     * 避免原来直接 updateViewLayout 换背景造成的瞬间跳变。
+     */
     private fun highlightDeleteTarget(on: Boolean) {
         if (overDeleteTarget == on) return
         overDeleteTarget = on
@@ -298,28 +317,76 @@ class OverlayService : Service() {
                 HapticFeedbackConstants.KEYBOARD_TAP
             )
         }
-        val v = deleteTarget ?: return
-        val dp = resources.displayMetrics.density
-        val size = ((if (on) DELETE_TARGET_SIZE_DP * 1.35f else DELETE_TARGET_SIZE_DP) * dp).toInt()
-        applyDeleteTargetLayout(size, size)
-        v.apply {
-            // 小圆按钮里只放 ✕，落入时靠放大变红反馈，不塞文字免得撑破圆形
-            text = "✕"
-            textSize = if (on) 24f else 22f
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(if (on) 0xFFD32F2F.toInt() else 0x99000000.toInt())
-                setStroke(((if (on) 2f else 1.5f) * dp).toInt(), 0xAAFFFFFF.toInt())
+        deleteHighlightAnim?.cancel()
+        val target = if (on) 1f else 0f
+        android.animation.ValueAnimator.ofFloat(deleteHighlightProgress, target).apply {
+            duration = 180L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { anim ->
+                deleteHighlightProgress = anim.animatedValue as Float
+                applyDeleteTargetStyle(deleteHighlightProgress)
             }
+            deleteHighlightAnim = this
+            start()
         }
     }
 
+    /** 按落入进度 0..1 更新删除目标的大小、颜色与描边，供动画逐帧调用。 */
+    private fun applyDeleteTargetStyle(p: Float) {
+        val v = deleteTarget ?: return
+        val dp = resources.displayMetrics.density
+        val size = (DELETE_TARGET_SIZE_DP * (1f + 0.35f * p) * dp).toInt()
+        applyDeleteTargetLayout(size, size)
+        val bg = v.background as? GradientDrawable ?: return
+        // 底色：0x99000000（半透明黑）→ 0xFFD32F2F（不透明红）
+        bg.setColor(blendArgb(0x99000000.toInt(), 0xFFD32F2F.toInt(), p))
+        bg.setStroke(((1.5f + 0.5f * p) * dp).toInt(), blendArgb(0x66FFFFFF.toInt(), 0xAAFFFFFF.toInt(), p))
+        v.textSize = 22f + 2f * p
+    }
+
+    /** 两个 ARGB 颜色按 t 线性插值。 */
+    private fun blendArgb(from: Int, to: Int, t: Float): Int {
+        val a = (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t).toInt()
+        val r = (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt()
+        val g = (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt()
+        val b = (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt()
+        return Color.argb(a, r, g, b)
+    }
+
     private fun hideDeleteTarget() {
+        deleteHighlightAnim?.cancel()
+        deleteHighlightAnim = null
         deleteTarget?.let { v -> runCatching { wm.removeView(v) } }
         deleteTarget = null
         deleteTargetParams = null
         deleteTargetRect = null
         overDeleteTarget = false
+        deleteHighlightProgress = 0f
+    }
+
+    /**
+     * 落入删除目标后的退场：让 ✕ 从当前（放大变红）状态再放大一点并淡出，
+     * 动画结束才真正移除窗口并收起悬浮窗。这样"松手→删除"有连续反馈，不会卡一下。
+     */
+    private fun animateDeleteThenClose(onEnd: () -> Unit) {
+        val v = deleteTarget
+        if (v == null) {
+            hideDeleteTarget()
+            onEnd()
+            return
+        }
+        deleteHighlightAnim?.cancel()
+        v.animate().cancel()
+        v.animate()
+            .scaleX(1.35f).scaleY(1.35f)
+            .alpha(0f)
+            .setDuration(160L)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            .withEndAction {
+                hideDeleteTarget()
+                onEnd()
+            }
+            .start()
     }
 
     /** 松手时胶囊中心是否落入删除目标。 */
@@ -420,6 +487,8 @@ class OverlayService : Service() {
      * 置空，旧窗口就会残留且引用丢失，反复开关后越积越多。无条件 removeView，异常吞掉即可。
      */
     private fun detachViews() {
+        attachPending = false
+        handler.removeCallbacks(attachClear)
         // 悬浮窗收起时把底部常驻删除目标一起摘掉
         hideDeleteTarget()
         root?.let { v -> runCatching { wm.removeView(v) } }
@@ -607,9 +676,23 @@ class OverlayService : Service() {
 
         val p = initialParams()
         params = p
+        // 挂上窗口到 attach 回调之间标记为 pending，syncGate 据此跳过掉挂载重建判断。
+        attachPending = true
+        frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                handler.removeCallbacks(attachClear)
+                attachPending = false
+            }
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
         try {
             wm.addView(frame, p)
+            // 兜底：某些 ROM 的 attach 回调可能迟到或不来，1s 后无论如何清掉 pending，
+            // 保证真掉挂载时 syncGate 仍能重建。
+            handler.removeCallbacks(attachClear)
+            handler.postDelayed(attachClear, 1_000L)
         } catch (e: Exception) {
+            attachPending = false
             stopSelf()
             return
         }
@@ -937,7 +1020,12 @@ class OverlayService : Service() {
         if (hadActiveEvent && activeEvent == null && compactUntilElapsed == 0L) {
             compactUntilElapsed = elapsed + COMPACT_DURATION_MS
         }
+        val eventStateChanged = hadActiveEvent != (activeEvent != null)
         hadActiveEvent = activeEvent != null
+        // 事件激活/结束会改变 needsMillisecondTick()（倒计时走整秒、毫秒时钟走 16ms）。
+        // 原来只在 prefs 变化时 restart，事件状态变了却没重置节拍：激活时毫秒逐帧空转、
+        // 结束后又停在整秒刷新，毫秒时钟要等下次改设置才恢复。这里主动跟随事件状态切换。
+        if (eventStateChanged) restartTickerIfNeeded()
         val inCompact = compactUntilElapsed > elapsed && activeEvent == null
 
         val mainText = if (activeEvent != null) {
@@ -985,9 +1073,14 @@ class OverlayService : Service() {
     /** 米粒状态点：校时中白闪、失败红、过期黄，正常隐藏。只在可见时刷新。 */
     private fun updateSyncDot(now: Long) {
         val v = syncDot ?: return
+        // 失败红只在时效内有效：一次失败后若长期没成功、lastError 一直不清，
+        // 旧逻辑会让红点永久压制「过期黄」。超过校准时效的失败按过期处理。
+        val errAt = com.preciseclock.lh.time.Clock.lastErrorAt
+        val hasRecentError = com.preciseclock.lh.time.Clock.lastError.isNotBlank() &&
+            com.preciseclock.lh.time.SyncSupport.errorStillFresh(errAt, now)
         val state = com.preciseclock.lh.time.SyncSupport.dotState(
             syncing = com.preciseclock.lh.time.Clock.syncing,
-            hasError = com.preciseclock.lh.time.Clock.lastError.isNotBlank(),
+            hasError = hasRecentError,
             lastSyncAt = com.preciseclock.lh.time.Clock.lastSyncAt,
             nowMs = now
         )
@@ -1021,7 +1114,9 @@ class OverlayService : Service() {
      */
     private fun syncGate(rebuild: Boolean) {
         val r = root ?: return
-        if (rebuild && !r.isAttachedToWindow) {
+        // 只有「确实已挂上过、现在掉挂载」才重建。刚 addView 还没走完 attach 的窗口期
+        // （attachPending=true）isAttachedToWindow 也是 false，但不是掉挂载，重建只会闪屏。
+        if (rebuild && !attachPending && !r.isAttachedToWindow) {
             showOverlay()
             return
         }
@@ -1170,12 +1265,14 @@ class OverlayService : Service() {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val drop = ev.action == MotionEvent.ACTION_UP && dragged &&
                     prefs.dragToDelete && !prefs.pierceMode && droppedOnDeleteTarget(p, v)
-                // 松手即撤掉删除按钮（拖到上面删除时也会一并收掉）
-                hideDeleteTarget()
                 if (drop) {
-                    closeWindowOnly()
+                    // 落入删除：先给 ✕ 一个放大淡出的确认动画，动画结束再收窗，
+                    // 避免瞬间 removeView 造成"卡一下"的突兀感。
+                    animateDeleteThenClose { closeWindowOnly() }
                     return true
                 }
+                // 没落进删除目标：立即撤掉删除按钮
+                hideDeleteTarget()
                 // 锁定状态下刚才允许拖动只是为了让「拖到 × 删除」可行；
                 // 没落在删除目标就弹回按下时的位置，保持锁定语义。
                 val moveUnlockedNow = moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
@@ -1423,6 +1520,14 @@ object OverlayController {
             // 没跑就别 stopService：对一个「刚被请求拉起、还没真正 onCreate」的服务发停止，
             // 会和系统的前台服务超时检查撞在一起，白白多出一条崩溃路径。
             if (IslandService.alive) IslandService.stop(ctx)
+        }
+        // 开关变化后主动让磁贴重新取状态：面板展开期间外部改状态也能即时反映，
+        // 不必等下次下拉触发 onStartListening。
+        runCatching {
+            android.service.quicksettings.TileService.requestListeningState(
+                ctx,
+                android.content.ComponentName(ctx, ClockTileService::class.java)
+            )
         }
     }
 

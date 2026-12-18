@@ -29,6 +29,19 @@ object LocaleHelper {
     @Volatile
     var appLocale: Locale? = null
 
+    /**
+     * 仅设置 [appLocale]，不创建 Configuration Context。
+     * 供 Application / Receiver / Service 等无 Activity.attachBaseContext 的入口调用：
+     * 进程被这些组件冷启动时，TimeFmt/倒计时等格式化器也要用应用语言而非系统语言。
+     */
+    fun initAppLocale(lang: String) {
+        appLocale = when (lang) {
+            "zh" -> Locale.forLanguageTag("zh-CN")
+            "en" -> Locale.forLanguageTag("en")
+            else -> null
+        }
+    }
+
     fun wrap(ctx: Context, lang: String): Context {
         val locale = when (lang) {
             // 用语言标签构造：Locale(String, String) 在 Java 19 起已弃用

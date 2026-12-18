@@ -50,10 +50,6 @@ val MainNav = listOf(
     NavItem(R.string.nav_about) { AppIcons.error2 }
 )
 
-
-/** 背景样式（prefs.wallpaper）的内部键；显示名由资源按顺序映射 */
-internal val WALLPAPER_KEYS = listOf("theme", "gray", "dark", "gradient")
-
 /**
  * 页面唯一的纵向滚动容器。
  *

@@ -39,6 +39,10 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
+            // 系统改时间发的是 "android.intent.action.TIME_SET"，与 Manifest 注册的一致。
+            // 之前写的 ACTION_TIME_CHANGED 是另一个 action，receiver 被唤起却匹配不到分支，
+            // 改时间后闹钟不重排、锚点不重算。用字面量以兼容低版本 SDK。
+            "android.intent.action.TIME_SET",
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             -> {
@@ -51,6 +55,8 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             -> {
+                // 系统闹钟不跨重启：先清掉 snooze 僵尸清单，再重排主提醒。
+                ReminderAlarms.clearSnoozeOnBoot(ctx.applicationContext)
                 ReminderAlarms.reschedule(ctx.applicationContext)
                 runCatching { postRecoverHint(ctx.applicationContext) }
                     .onFailure { com.preciseclock.lh.CrashReporter.note(ctx, "boot/recover", it) }

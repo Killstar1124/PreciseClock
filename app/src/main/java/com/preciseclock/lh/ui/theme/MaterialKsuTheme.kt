@@ -21,15 +21,18 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.SchemeExpressive
+import com.materialkolor.scheme.SchemeContent
+import com.materialkolor.scheme.SchemeFidelity
+import com.materialkolor.scheme.SchemeFruitSalad
 import com.materialkolor.scheme.SchemeMonochrome
 import com.materialkolor.scheme.SchemeNeutral
 import com.materialkolor.scheme.SchemeRainbow
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.SchemeVibrant
 
-/** 与 KSU PaletteStyle 一致（我们实际用到的几档）。 */
+/** 与 KernelSU / miuix ThemePaletteStyle 完整对齐的 9 种色彩风格。 */
 enum class KsuPaletteStyle {
-    TonalSpot, Neutral, Vibrant, Expressive, Rainbow, Monochrome;
+    TonalSpot, Neutral, Vibrant, Expressive, Rainbow, FruitSalad, Fidelity, Content, Monochrome;
 
     companion object {
         fun fromKey(key: String): KsuPaletteStyle = when (key) {
@@ -38,6 +41,9 @@ enum class KsuPaletteStyle {
             "neutral" -> Neutral
             "monochrome" -> Monochrome
             "rainbow" -> Rainbow
+            "fruitSalad" -> FruitSalad
+            "fidelity" -> Fidelity
+            "content" -> Content
             else -> TonalSpot
         }
     }
@@ -63,6 +69,9 @@ private fun createDynamicScheme(
         KsuPaletteStyle.Vibrant -> SchemeVibrant(seedArgb(seedColor), isDark, 0.0, spec)
         KsuPaletteStyle.Expressive -> SchemeExpressive(seedArgb(seedColor), isDark, 0.0, spec)
         KsuPaletteStyle.Rainbow -> SchemeRainbow(seedArgb(seedColor), isDark, 0.0, spec)
+        KsuPaletteStyle.FruitSalad -> SchemeFruitSalad(seedArgb(seedColor), isDark, 0.0, spec)
+        KsuPaletteStyle.Fidelity -> SchemeFidelity(seedArgb(seedColor), isDark, 0.0, spec)
+        KsuPaletteStyle.Content -> SchemeContent(seedArgb(seedColor), isDark, 0.0, spec)
         KsuPaletteStyle.Monochrome -> SchemeMonochrome(seedArgb(seedColor), isDark, 0.0, spec)
     }
 }

@@ -52,9 +52,9 @@ android {
         applicationId = "com.preciseclock.lh"
         minSdk = 26
         targetSdk = 37
-        // 版本名只显示主版本，形如 2.11；日期序号只留在 versionCode 里用于递增，不再对外展示。
-        versionCode = 26121602
-        versionName = "2.11"
+        // 版本名只显示主版本，形如 2.20；日期序号只留在 versionCode 里用于递增，不再对外展示。
+        versionCode = 26122001
+        versionName = "2.20"
     }
 
     signingConfigs {
@@ -142,6 +142,10 @@ dependencies {
     implementation(libs.miuix.blur)
     // 上游示例用到的 EdgeStroke / 倾斜传感器 / RuntimeShader 工具
     implementation(libs.miuix.material)
+    // squircle：主题预览卡连续曲率圆角与描边（KSU 原版 squircleBorder/squircleClip）
+    implementation(libs.miuix.squircle)
+    // hiddenapibypass：预测返回开关动态切换 ApplicationInfo.setEnableOnBackInvokedCallback（KSU 同款）
+    implementation(libs.hiddenapibypass)
 
     implementation(libs.androidx.activity.compose)
     // 列表拖拽排序（长按整行起拖），Apache-2.0
@@ -161,4 +165,6 @@ dependencies {
 
     // JVM 单测：事件重复顺延、备份字段钳制等纯逻辑
     testImplementation(libs.junit)
+    // 一言解析单测需要真实 org.json（android.jar 里的 org.json 在 JVM 单测是 stub）
+    testImplementation(files("libs-orgjson.jar"))
 }

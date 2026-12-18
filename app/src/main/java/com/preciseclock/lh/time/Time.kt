@@ -541,6 +541,15 @@ object Clock {
     var lastError: String = ""
         private set
 
+    /**
+     * 最近一次失败发生的时刻（校正域，与 lastSyncAt/界面 now 同域）。
+     * 用于让「失败红」在超过校准时效后让位给「过期黄」——
+     * 否则一次失败后 lastError 长期不清，红点永久压制过期黄点。
+     */
+    @Volatile
+    var lastErrorAt: Long = 0L
+        private set
+
     /** 最近一次失败的归类原因，界面层据此取本地化文案。 */
     @Volatile
     var lastFailure: SyncFailure? = null
@@ -666,6 +675,7 @@ object Clock {
     /** 清掉当前显示的错误状态（换源 / 当前源同步成功时调用）。 */
     private fun clearCurrentError() {
         lastError = ""
+        lastErrorAt = 0L
         lastFailure = null
         lastErrorSourceId = null
     }
@@ -674,6 +684,7 @@ object Clock {
     private fun recordFailure(id: String, message: String, failure: SyncFailure) {
         if (id == currentId) {
             lastError = message
+            lastErrorAt = now
             lastFailure = failure
             lastErrorSourceId = id
         }

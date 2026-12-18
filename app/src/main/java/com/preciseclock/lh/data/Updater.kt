@@ -8,6 +8,9 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -55,19 +58,41 @@ object Updater {
         val apkSha256: String? = null
     )
 
+    /**
+     * 三路并行竞速：API（信息最全，带 APK 直链/哈希）、网页重定向、jsDelivr 镜像同时发。
+     * 等待时间从串行的 ~18s 降到最慢一路 ~6s；结果按质量优先挑选，而不是谁快用谁：
+     * API 成功用 API，否则网页，否则镜像。任一路成功就不算失败。
+     */
     suspend fun latest(): Result<Release> = withContext(Dispatchers.IO) {
-        val api = runCatching { apiLatest() }
-        api.getOrNull()?.let { return@withContext it }
-
-        // API 不可用（限流 / 网络异常等）时走网页重定向兜底
-        val web = runCatching { webLatest() }
-        web.getOrNull()?.let { return@withContext it }
-
-        // GitHub 整条链路都到不了时，最后走 jsDelivr 镜像读 version.json
-        runCatching { mirrorLatest() }.getOrElse { e ->
-            Log.w("PreciseClock", "update check fail: ${e.message}")
-            Result.failure(e)
+        // runCatching 会把取消异常吞成普通失败，导致取消后网络还在跑；显式重抛 CancellationException。
+        fun <T> guard(block: () -> T): Result<T> = runCatching {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            }
         }
+        val results = coroutineScope {
+            awaitAll(
+                async { guard { apiLatest() } },
+                async { guard { webLatest() } },
+                async { guard { mirrorLatest() } },
+            )
+        }
+        val api = results[0].getOrNull()
+        if (api != null) return@withContext api
+        val web = results[1].getOrNull()
+        if (web != null) return@withContext web
+        val mirror = results[2].getOrNull()
+        if (mirror != null) return@withContext mirror
+
+        // apiLatest() 等内部用 Result.failure(...) 表达失败（不是抛异常），
+        // 所以异常既可能在 runCatching 的外层，也可能在内层 Result 里，两处都要找。
+        val err = listOf(results[0], results[1], results[2]).firstNotNullOfOrNull { outer ->
+            outer.getOrNull()?.exceptionOrNull() ?: outer.exceptionOrNull()
+        } ?: IllegalStateException("All update sources failed")
+        Log.w("PreciseClock", "update check fail: ${err.message}")
+        Result.failure(err)
     }
 
     private fun apiLatest(): Result<Release> {
@@ -260,13 +285,14 @@ object Updater {
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", UA)
         }
-        conn.connect()
-        if (conn.responseCode !in 200..299) {
-            conn.disconnect()
-            throw IllegalStateException("HTTP ${conn.responseCode}")
-        }
-        val total = conn.contentLengthLong.coerceAtLeast(0)
+        // connect / responseCode 也纳入 try：抛异常时同样要 disconnect 并删半成品，
+        // 否则 socket 泄漏、残缺 APK 留到下次下载才被清。
+        var total = 0L
         try {
+            conn.connect()
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            total = conn.contentLengthLong.coerceAtLeast(0)
             conn.inputStream.use { input ->
                 FileOutputStream(target).use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -286,6 +312,9 @@ object Updater {
                     }
                 }
             }
+        } catch (e: Exception) {
+            target.delete()
+            throw e
         } finally {
             conn.disconnect()
         }

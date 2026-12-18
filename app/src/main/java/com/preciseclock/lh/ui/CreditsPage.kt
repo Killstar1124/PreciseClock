@@ -34,6 +34,8 @@ private val REFERENCED = listOf(
     "Miuix" to "https://github.com/compose-miuix-ui/miuix",
     "AndroidLiquidGlass" to "https://github.com/Kyant0/AndroidLiquidGlass",
     "KernelSU" to "https://github.com/tiann/KernelSU",
+    "HyperIsland" to "https://github.com/1812z/HyperIsland",
+    "HyperLyric" to "https://github.com/limczhh/HyperLyric",
     "AboutLibraries" to "https://github.com/mikepenz/AboutLibraries",
     "Lucide Icons" to "https://github.com/lucide-icons/lucide",
 )

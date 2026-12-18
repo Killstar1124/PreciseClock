@@ -25,6 +25,8 @@ class PreciseClockApp : Application() {
         // 首启时 Clock 尚未 init，事件目标存的是校准域时刻，此时不能归一化，
         // 否则会用系统墙钟误判过期；延后到 clock 之后由 normalizeAfterClock 补做。
         step("events") { com.preciseclock.lh.data.Events.load(this, normalize = false) }
+        // 读回上次的一言：首页冷启动直接显示缓存句，缓存期内不再联网，避免几秒后跳变。
+        step("poem") { com.preciseclock.lh.data.PoemStore.init(this) }
         // 系统「应用 → 语言」优先：用户在系统里显式选过语言就采用它。
         // 系统里没有显式选择时 systemLang 返回空串，此时绝不能回写 prefs——
         // 老版本用户的站内设置会被静默清成「跟随系统」。
@@ -34,6 +36,9 @@ class PreciseClockApp : Application() {
                 val prefs = Prefs.get(this)
                 if (sys.isNotEmpty() && sys != prefs.appLang) prefs.appLang = sys
             }
+            // 后台组件（开机/定时提醒/磁贴）冷启动时不会走 Activity.attachBaseContext，
+            // appLocale 会停在 null，通知/倒计时回退系统语言。这里按最终 appLang 初始化一次。
+            LocaleHelper.initAppLocale(Prefs.get(this).appLang)
         }
         // 读回各时间源的校准结果，并把显示切到设置里选中的那个源
         step("clock") { Clock.init(this, Prefs.get(this).sourceId) }

@@ -40,7 +40,12 @@ fun SettingsPageMaterial(
     prefs: Prefs,
     onOpenBackup: () -> Unit,
     onOpenPoetry: () -> Unit,
+    onOpenTheme: () -> Unit,
     onLanguageChanged: () -> Unit,
+    onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit,
+    pendingRelease: com.preciseclock.lh.data.Updater.Release?,
+    onAutoCheckChange: (Boolean) -> Unit,
+    autoCheckUpdate: Boolean,
     contentPadding: PaddingValues,
     /** 切风格前的滚动偏移，回来时原位恢复（痛点 22）。默认 0 保持其它调用方不变。 */
     initialScroll: Float = 0f,
@@ -58,47 +63,10 @@ fun SettingsPageMaterial(
             scrollState.scrollTo(initialScroll.toInt().coerceAtMost(scrollState.maxValue))
         }
     }
-    val themeLabels = listOf(
-        stringResource(R.string.theme_system),
-        stringResource(R.string.theme_light),
-        stringResource(R.string.theme_dark),
-    )
-    val uiStyleLabels = listOf(
-        stringResource(R.string.settings_ui_style_miuix),
-        stringResource(R.string.settings_ui_style_material),
-    )
-    val accentValues = listOf(
-        0, 0xFF8AADF4.toInt(), 0xFF3B7DF5.toInt(), 0xFF9C27B0.toInt(),
-        0xFF00897B.toInt(), 0xFFE65100.toInt(), 0xFFC62828.toInt(),
-    )
-    val accentLabels = listOf(
-        stringResource(R.string.settings_accent_default),
-        stringResource(R.string.settings_accent_blue),
-        stringResource(R.string.settings_accent_sky),
-        stringResource(R.string.settings_accent_purple),
-        stringResource(R.string.settings_accent_teal),
-        stringResource(R.string.settings_accent_orange),
-        stringResource(R.string.settings_accent_red),
-    )
-    val specLabels = listOf("2025", "2021")
-    val paletteKeys = listOf("tonalSpot", "vibrant", "expressive", "neutral", "monochrome")
-    val paletteLabels = listOf(
-        stringResource(R.string.settings_palette_tonal),
-        stringResource(R.string.settings_palette_vibrant),
-        stringResource(R.string.settings_palette_expressive),
-        stringResource(R.string.settings_palette_neutral),
-        stringResource(R.string.settings_palette_monochrome),
-    )
     val languageLabels = listOf(
         stringResource(R.string.language_system),
         stringResource(R.string.language_zh),
         stringResource(R.string.language_en),
-    )
-    val wallpaperLabels = listOf(
-        stringResource(R.string.wallpaper_theme),
-        stringResource(R.string.wallpaper_gray),
-        stringResource(R.string.wallpaper_dark),
-        stringResource(R.string.wallpaper_gradient),
     )
 
     // 与 KSU SettingsMaterial 一致：Column 挂折叠顶栏的 nestedScroll，上滑时大标题收起居中。
@@ -114,15 +82,21 @@ fun SettingsPageMaterial(
         // 外观：主题 / 界面风格 / Mount 主题（下面按需展开配色选项）
         SegmentedColumn(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+            title = stringResource(R.string.group_appearance),
             content = buildList {
                 add {
-                    SegmentedDropdownItem(
-                        icon = AppIcons.sun,
-                        title = stringResource(R.string.settings_appearance_mode_title),
-                        summary = stringResource(R.string.settings_appearance_mode_summary),
-                        items = themeLabels,
-                        selectedIndex = THEME_KEYS.indexOf(prefs.themeMode).coerceAtLeast(0),
-                        onItemSelected = { prefs.themeMode = THEME_KEYS[it] },
+                    SegmentedListItem(
+                        onClick = onOpenTheme,
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.settings_theme),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                        supportingContent = { Text(stringResource(R.string.settings_theme_entry_summary)) },
+                        leadingContent = { Icon(AppIcons.palette, null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                     )
                 }
                 add {
@@ -130,69 +104,12 @@ fun SettingsPageMaterial(
                         icon = AppIcons.layout,
                         title = stringResource(R.string.settings_ui_style_title),
                         summary = stringResource(R.string.settings_ui_style_summary),
-                        items = uiStyleLabels,
+                        items = listOf(
+                            stringResource(R.string.settings_ui_style_miuix),
+                            stringResource(R.string.settings_ui_style_material),
+                        ),
                         selectedIndex = if (prefs.uiStyle == "material") 1 else 0,
                         onItemSelected = { prefs.uiStyle = if (it == 1) "material" else "miuix" },
-                    )
-                }
-                add {
-                    SegmentedSwitchItem(
-                        icon = AppIcons.palette,
-                        title = stringResource(R.string.settings_wallpaper_color_title),
-                        summary = stringResource(R.string.settings_wallpaper_color_summary),
-                        checked = prefs.monet,
-                        onCheckedChange = { prefs.monet = it },
-                    )
-                }
-                if (prefs.monet) {
-                    add {
-                        SegmentedSwitchItem(
-                            icon = AppIcons.brightness,
-                            title = stringResource(R.string.settings_amoled_title),
-                            summary = stringResource(R.string.settings_amoled_summary),
-                            checked = prefs.amoled,
-                            onCheckedChange = { prefs.amoled = it },
-                        )
-                    }
-                    add {
-                        SegmentedDropdownItem(
-                            icon = AppIcons.palette,
-                            title = stringResource(R.string.settings_accent_title),
-                            summary = stringResource(R.string.settings_accent_summary),
-                            items = accentLabels,
-                            selectedIndex = accentValues.indexOf(prefs.accentSeed).coerceAtLeast(0),
-                            onItemSelected = { prefs.accentSeed = accentValues[it] },
-                        )
-                    }
-                    add {
-                        SegmentedDropdownItem(
-                            icon = AppIcons.tune,
-                            title = stringResource(R.string.settings_color_spec_title),
-                            summary = stringResource(R.string.settings_color_spec_summary),
-                            items = specLabels,
-                            selectedIndex = specLabels.indexOf(prefs.colorSpec).coerceAtLeast(0),
-                            onItemSelected = { prefs.colorSpec = specLabels[it] },
-                        )
-                    }
-                    add {
-                        SegmentedDropdownItem(
-                            icon = AppIcons.palette,
-                            title = stringResource(R.string.settings_palette_title),
-                            summary = stringResource(R.string.settings_palette_summary),
-                            items = paletteLabels,
-                            selectedIndex = paletteKeys.indexOf(prefs.paletteStyle).coerceAtLeast(0),
-                            onItemSelected = { prefs.paletteStyle = paletteKeys[it] },
-                        )
-                    }
-                }
-                add {
-                    SegmentedDropdownItem(
-                        icon = AppIcons.image,
-                        title = stringResource(R.string.settings_wallpaper_style_title),
-                        summary = stringResource(R.string.settings_wallpaper_style_summary),
-                        items = wallpaperLabels,
-                        selectedIndex = WALLPAPER_KEYS.indexOf(prefs.wallpaper).coerceAtLeast(0),
-                        onItemSelected = { prefs.wallpaper = WALLPAPER_KEYS[it] },
                     )
                 }
                 add {
@@ -209,26 +126,22 @@ fun SettingsPageMaterial(
                         },
                     )
                 }
-                // 界面缩放：KSU 没有对应项，用分段下拉承载我们的独有档位设置
-                add {
-                    val scaleIdx = scaleIndexOf(prefs.uiScale)
-                    SegmentedDropdownItem(
-                        icon = AppIcons.textScale,
-                        title = stringResource(R.string.settings_scale_title),
-                        summary = stringResource(R.string.settings_scale_summary),
-                        items = UI_SCALES.map { "${(it * 100).toInt()}%" },
-                        selectedIndex = scaleIdx,
-                        onItemSelected = { prefs.uiScale = UI_SCALES[it] },
-                    )
-                }
             },
         )
 
-        // 数据与更新
+        // 数据：检查更新（含启动时自动检查开关）+ 一言 + 备份，同属一张分段卡片。
         SegmentedColumn(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-            // 自动更新开关已合并到关于页的检查更新处（痛点 26），这里不再重复。
+            title = stringResource(R.string.group_data),
             content = listOf(
+                {
+                    UpdateCheckRow(
+                        knownRelease = pendingRelease,
+                        onNewRelease = onNewRelease,
+                        autoCheckUpdate = autoCheckUpdate,
+                        onAutoCheckChange = onAutoCheckChange,
+                    )
+                },
                 {
                     SegmentedListItem(
                         onClick = onOpenPoetry,
@@ -259,6 +172,15 @@ fun SettingsPageMaterial(
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                     )
                 },
+            ),
+        )
+
+        // 运行：后台保活（电池优化 / 自启动），从「显示」页移来。
+        SegmentedColumn(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+            title = stringResource(R.string.group_survival),
+            content = listOf(
+                { SurvivalRowsMaterial() },
             ),
         )
     }

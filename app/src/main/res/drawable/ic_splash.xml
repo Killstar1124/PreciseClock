@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  启动窗专用图标：Tabler stopwatch SVG（stopwatch.svg，桌面图标同款）。
+  原始 SVG: viewBox 0 0 24 24, stroke-width 2
+    M5 13a7 7 0 1 0 14 0a7 7 0 0 0 -14 0
+    M14.5 10.5l-2.5 2.5 / M17 8l1 -1 / M14 3h-4
+
+  108dp 视口（桌面自适应图标同规格）。内容中心约 (12, 11.5)，
+  scale 1.65 → 直径 14×1.65≈23，占视口 21%（比之前的 27% 收拢约 22%，启动不再显大）。
+  translate = 54 − 1.65×12 = 34.2 (x)，54 − 1.65×11.5 = 35.03 (y)，使内容精确居中。
+  缩放后内容包围盒完全落在 [0,108] 内，不会裁剪。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.65"
+        android:scaleY="1.65"
+        android:translateX="34.2"
+        android:translateY="35.03">
+        <path
+            android:pathData="M5,13 a7,7 0 1,0 14,0 a7,7 0 0,0 -14,0 M14.5,10.5 l-2.5,2.5 M17,8 l1,-1 M14,3 h-4"
+            android:fillColor="@android:color/transparent"
+            android:strokeColor="@color/splash_icon_tint"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

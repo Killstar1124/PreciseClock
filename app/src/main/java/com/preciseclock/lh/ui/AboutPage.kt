@@ -25,12 +25,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,11 +79,7 @@ fun AboutPage(
     onOpenCredits: () -> Unit,
     onOpenChangelog: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit,
-    pendingRelease: com.preciseclock.lh.data.Updater.Release?,
-    /** 自动检查开关与手动检查合并到关于页（痛点 26）：默认值在调用处给，避免破坏其它调用方。 */
-    onAutoCheckChange: (Boolean) -> Unit = {},
-    autoCheckUpdate: Boolean = true,
+    onOpenDonors: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -86,7 +87,21 @@ fun AboutPage(
     val scheme = appColors()
     val styles = appTextStyles()
     val density = LocalDensity.current
-    val listState = rememberLazyListState()
+    // 滚动位置保存：进隐私/更新日志/捐赠名单等二级页再返回，仍停在原处（与设置页一致）。
+    var savedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedOffset by rememberSaveable { mutableIntStateOf(0) }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = savedIndex,
+        initialFirstVisibleItemScrollOffset = savedOffset,
+    )
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .collect { (index, offset) ->
+                savedIndex = index
+                savedOffset = offset
+            }
+    }
 
     // 顶栏高度由 Scaffold 布局测量后回写 contentPadding：首帧还是 0，量完才是真实高度。
     // 这里必须每次组合实时读取，不能 remember 冻结——否则首帧取到 0，Hero 会被钉在最顶、压住大标题。
@@ -97,6 +112,7 @@ fun AboutPage(
     val developerTitle = stringResource(R.string.about_developer)
     val projectTitle = stringResource(R.string.about_project)
     val supportTitle = stringResource(R.string.about_support)
+    val maintenanceTitle = stringResource(R.string.group_maintenance)
 
     // 与 HyperNavBar 同一套算法：占位项还在第一个位置时，用它的滚动偏移算进度；
     // 占位项一旦滚出第一个位置，进度就封顶 1（Hero 已经彻底退场）。
@@ -237,15 +253,6 @@ fun AboutPage(
             groupTitle(projectTitle)
             groupCardRows(
                 {
-                // 隐私入口提前到项目组第一项，不必再往下翻（痛点 28）。
-                ArrowPreference(
-                    title = stringResource(R.string.route_privacy),
-                    summary = stringResource(R.string.about_privacy_summary),
-                    startAction = { LeadingIcon(AppIcons.shieldCheck) },
-                    onClick = onOpenPrivacy
-                )
-                },
-                {
                 BasicComponent(
                     title = "GitHub",
                     summary = "Killstar1124/PreciseClock",
@@ -272,14 +279,6 @@ fun AboutPage(
                 )
                 },
                 {
-                CheckUpdateRow(
-                    knownRelease = pendingRelease,
-                    onNewRelease = onNewRelease,
-                    autoCheckUpdate = autoCheckUpdate,
-                    onAutoCheckChange = onAutoCheckChange
-                )
-                },
-                {
                 ArrowPreference(
                     title = stringResource(R.string.route_changelog),
                     summary = stringResource(R.string.about_changelog_summary),
@@ -293,6 +292,14 @@ fun AboutPage(
                     summary = stringResource(R.string.about_credits_summary),
                     startAction = { LeadingIcon(AppIcons.notes) },
                     onClick = onOpenCredits
+                )
+                },
+                {
+                ArrowPreference(
+                    title = stringResource(R.string.route_privacy),
+                    summary = stringResource(R.string.about_privacy_summary),
+                    startAction = { LeadingIcon(AppIcons.shieldCheck) },
+                    onClick = onOpenPrivacy
                 )
                 },
             )
@@ -309,18 +316,10 @@ fun AboutPage(
                 },
                 {
                 ArrowPreference(
-                    title = stringResource(R.string.about_onboarding_title),
-                    summary = stringResource(R.string.about_onboarding_summary),
-                    startAction = { LeadingIcon(AppIcons.bookmark) },
-                    onClick = { prefs.onboardingShown = false }
-                )
-                },
-                {
-                ArrowPreference(
-                    title = stringResource(R.string.about_log_title),
-                    summary = stringResource(R.string.about_log_summary),
-                    startAction = { LeadingIcon(AppIcons.report) },
-                    onClick = { showLogDialog = true }
+                    title = stringResource(R.string.donation_list),
+                    summary = stringResource(R.string.donation_list_entry_summary),
+                    startAction = { LeadingIcon(AppIcons.heart) },
+                    onClick = onOpenDonors
                 )
                 },
                 {
@@ -351,6 +350,27 @@ fun AboutPage(
                 },
             )
 
+            // 维护：重看引导、诊断日志——调试维护类，和支持/反馈分开。
+            groupTitle(maintenanceTitle)
+            groupCardRows(
+                {
+                ArrowPreference(
+                    title = stringResource(R.string.about_onboarding_title),
+                    summary = stringResource(R.string.about_onboarding_summary),
+                    startAction = { LeadingIcon(AppIcons.bookmark) },
+                    onClick = { prefs.onboardingShown = false }
+                )
+                },
+                {
+                ArrowPreference(
+                    title = stringResource(R.string.about_log_title),
+                    summary = stringResource(R.string.about_log_summary),
+                    startAction = { LeadingIcon(AppIcons.report) },
+                    onClick = { showLogDialog = true }
+                )
+                },
+            )
+
             item {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
                     Text(
@@ -369,92 +389,4 @@ fun AboutPage(
         )
         LogDialog(show = showLogDialog, onDismiss = { showLogDialog = false })
     }
-}
-
-/**
- * 检查更新：本应用是版本信息的家，这一行放在这里比塞进设置的「数据」组更像话。
- * 逻辑与之前一致：查 GitHub Releases 最新一条，比当前 versionName 新就提示。
- */
-@Composable
-private fun CheckUpdateRow(
-    knownRelease: com.preciseclock.lh.data.Updater.Release?,
-    onNewRelease: (com.preciseclock.lh.data.Updater.Release) -> Unit,
-    autoCheckUpdate: Boolean,
-    onAutoCheckChange: (Boolean) -> Unit
-) {
-    val ctx = LocalContext.current
-    val strRes = LocalResources.current
-    val scheme = appColors()
-    var checking by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val summary = when {
-        checking -> stringResource(R.string.about_checking)
-        knownRelease != null -> stringResource(R.string.about_update_available, knownRelease.tag)
-        else -> stringResource(R.string.about_tap_to_check) // 「已是最新」时明确提示可点（痛点 26）
-    }
-    // 开关与手动检查相邻：都放在关于页这一张卡片里。
-    SwitchPreference(
-        title = stringResource(R.string.settings_auto_update_title),
-        summary = stringResource(R.string.settings_auto_update_summary),
-        checked = autoCheckUpdate,
-        startAction = { LeadingIcon(AppIcons.refresh) },
-        onCheckedChange = onAutoCheckChange
-    )
-    ArrowPreference(
-        title = stringResource(R.string.about_check_update),
-        summary = summary,
-        startAction = { LeadingIcon(AppIcons.refresh) },
-        endActions = {
-            // 有未处理的新版本时，行尾标一个红点。
-            if (knownRelease != null) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(scheme.error)
-                )
-            }
-        },
-        onClick = {
-            if (checking) return@ArrowPreference
-            checking = true
-            scope.launch {
-                try {
-                    val res = com.preciseclock.lh.data.Updater.latest()
-                    checking = false
-                    val rel = res.getOrNull()
-                    if (rel == null) {
-                        Toast.makeText(
-                            ctx,
-                            strRes.getString(
-                                R.string.about_update_failed,
-                                res.exceptionOrNull()?.message
-                                    ?: strRes.getString(R.string.about_network_error)
-                            ),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    } else if (com.preciseclock.lh.data.Updater.isNewer(rel.tag, BuildConfig.VERSION_NAME)) {
-                        // 有新版本：直接走规范更新对话框，不再叠“发现新版本”Toast（与弹窗重复）。
-                        onNewRelease(rel)
-                    } else {
-                        Toast.makeText(
-                            ctx,
-                            strRes.getString(R.string.about_latest, rel.tag),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                } catch (t: Throwable) {
-                    checking = false
-                    Toast.makeText(
-                        ctx,
-                        strRes.getString(
-                            R.string.about_check_error,
-                            "${t.javaClass.simpleName}: ${t.message}"
-                        ),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    )
 }

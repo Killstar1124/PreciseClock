@@ -119,14 +119,21 @@
 
     <!-- 赞赏页 -->
     <string name="donate_title">支持作者</string>
-    <string name="donate_heading">支持开发者 (｡•ω•｡)</string>
+    <string name="donate_heading">支持作者 (｡•ω•｡)</string>
     <string name="donate_summary">感谢您的支持</string>
     <string name="donate_done">好的</string>
+    <string name="donation_list">捐赠名单</string>
+    <string name="donation_list_entry_summary">感谢每一位支持的你</string>
+    <string name="donation_list_thanks">感谢每一位支持者</string>
+    <string name="donation_list_summary">共 %1$d 位支持者 · 累计 %2$s</string>
+    <string name="donation_anonymous">匿名支持者</string>
+    <string name="donation_empty">还没有捐赠记录</string>
 
     <!-- 关于页 -->
     <string name="about_developer">开发者</string>
     <string name="about_project">项目</string>
     <string name="about_support">支持与反馈</string>
+    <string name="group_maintenance">维护</string>
     <string name="about_changelog_summary">每个版本的变化</string>
     <string name="about_onboarding_title">新手引导</string>
     <string name="about_onboarding_summary">重新查看功能介绍</string>
@@ -165,14 +172,13 @@
     <string name="about_update_failed">检查更新失败：%1$s</string>
     <string name="about_network_error">网络异常</string>
     <string name="about_latest">已是最新版本（%1$s）</string>
-    <string name="about_tap_to_check">已是最新 · 点击检查更新</string>
+    <string name="about_tap_to_check">点击检查更新</string>
+    <string name="auto_check_on">自动检查更新已打开</string>
+    <string name="auto_check_off">自动检查更新已关闭</string>
     <string name="about_check_error">检查更新出错：%1$s</string>
-    <string name="settings_auto_update_title">启动时检查更新</string>
-    <string name="settings_auto_update_summary">启动时检查一次新版本</string>
 
     <!-- 分组标题 -->
     <string name="group_appearance">外观</string>
-    <string name="group_bar">顶栏与底栏</string>
     <string name="group_data">数据与更新</string>
     <string name="group_time_source">时间源</string>
     <string name="group_actions">操作</string>
@@ -222,43 +228,59 @@
     <string name="group_dependencies">依赖 · 按组织合并（%1$d 个模块）</string>
 
     <!-- 设置页 -->
-    <!-- 四个容易混淆的「主题」概念：用明确标题区分（痛点 23）。旧键保留兼容备份/老代码。 -->
-    <string name="settings_appearance_mode_title">外观模式</string>
-    <string name="settings_appearance_mode_summary">浅色 / 深色 / 跟随系统</string>
+    <!-- 主题相关概念：主题外观已收进独立「主题」页；这里保留壁纸取色等悬浮窗相关项。 -->
     <string name="settings_wallpaper_color_title">壁纸取色</string>
     <string name="settings_wallpaper_color_summary">用壁纸颜色生成界面配色</string>
-    <string name="settings_wallpaper_style_title">壁纸样式</string>
-    <string name="settings_wallpaper_style_summary">只改应用内背景，不影响悬浮窗</string>
     <string name="settings_ui_style_title">界面风格</string>
-    <string name="settings_ui_style_summary">选择界面风格</string>
+    <string name="settings_ui_style_summary">选择应用的界面风格</string>
     <string name="settings_ui_style_miuix">Miuix</string>
     <string name="settings_ui_style_material">Material</string>
     <string name="settings_amoled_title">纯黑背景</string>
     <string name="settings_amoled_summary">深色下背景用纯黑，更省电</string>
     <string name="settings_accent_title">强调色</string>
-    <string name="settings_accent_summary">界面主色，默认跟随壁纸</string>
     <string name="settings_accent_default">跟随壁纸</string>
     <string name="settings_color_spec_title">色彩主题</string>
-    <string name="settings_color_spec_summary">配色的生成规范</string>
     <string name="settings_palette_title">色彩风格</string>
-    <string name="settings_palette_summary">配色的鲜艳程度</string>
-    <string name="settings_accent_blue">蓝</string>
-    <string name="settings_accent_sky">亮蓝</string>
-    <string name="settings_accent_purple">紫</string>
-    <string name="settings_accent_teal">青</string>
-    <string name="settings_accent_orange">橙</string>
-    <string name="settings_accent_red">红</string>
     <string name="settings_palette_tonal">标准</string>
     <string name="settings_palette_vibrant">鲜艳</string>
     <string name="settings_palette_expressive">表现</string>
     <string name="settings_palette_neutral">中性</string>
+    <string name="settings_palette_rainbow">彩虹</string>
+    <string name="settings_palette_fruit">果盘</string>
+    <string name="settings_palette_fidelity">保真</string>
+    <string name="settings_palette_content">内容</string>
     <string name="settings_palette_monochrome">单色</string>
+    <string name="settings_theme">主题设置</string>
+    <string name="settings_theme_entry_summary">自定义更多主题选项</string>
+    <string name="settings_theme_group_interface">界面</string>
+    <string name="settings_theme_group_navigation">导航</string>
+    <string name="settings_enable_predictive_back">预测返回手势</string>
+    <string name="settings_enable_predictive_back_summary">返回时实时预览上一页（Android 13+）</string>
+    <string name="settings_enable_swipe_dismiss">横移返回手势</string>
+    <string name="settings_enable_swipe_dismiss_summary">从屏幕边缘滑动返回上一页</string>
+    <string name="settings_pager_gesture_mode">页面切换手势</string>
+    <string name="settings_pager_gesture_native">系统原生</string>
+    <string name="settings_pager_gesture_cross_axis">跨轴切换</string>
+    <string name="color_red">红</string>
+    <string name="color_pink">粉</string>
+    <string name="color_purple">紫</string>
+    <string name="color_deep_purple">深紫</string>
+    <string name="color_indigo">靛蓝</string>
+    <string name="color_blue">蓝</string>
+    <string name="color_cyan">青</string>
+    <string name="color_teal">青绿</string>
+    <string name="color_green">绿</string>
+    <string name="color_yellow">黄</string>
+    <string name="color_amber">琥珀</string>
+    <string name="color_orange">橙</string>
+    <string name="color_brown">棕</string>
+    <string name="color_blue_grey">蓝灰</string>
+    <string name="color_sakura">樱粉</string>
     <string name="settings_scale_title">界面缩放</string>
     <string name="settings_scale_summary">界面太大可调小，每格 5%</string>
-    <string name="settings_floating_bar_title">悬浮底栏</string>
-    <string name="settings_floating_bar_summary">底栏浮在内容上方，有玻璃质感</string>
-    <string name="settings_glass_title">玻璃质感</string>
-    <string name="settings_glass_summary">底栏的玻璃折射效果</string>
+    <string name="settings_nav_style_title">底栏样式</string>
+    <string name="settings_nav_style_default">默认</string>
+    <string name="settings_nav_style_ios">iOS</string>
     <string name="settings_blur_title">模糊效果</string>
     <string name="settings_blur_summary">顶栏底栏的毛玻璃，关掉更省电</string>
     <string name="settings_backup_summary">导出为文本，或从文本恢复</string>
@@ -304,6 +326,9 @@
     <string name="home_launch_closed">显示已停止</string>
     <string name="home_launch_opened">显示已启动</string>
     <string name="home_launch_hint">启动已开启的悬浮窗或超级岛</string>
+    <string name="tile_label">精准时间</string>
+    <string name="tile_state_on">精准时间已运行，点击停止</string>
+    <string name="tile_state_off">点击启动精准时间</string>
     <string name="home_launch_perm">需要先授予悬浮窗权限</string>
 
     <!-- 显示总览页 -->
@@ -319,23 +344,24 @@
     <string name="overlay_keep_on_summary">显示时屏幕不自动熄灭</string>
     <string name="overlay_drag_delete_title">拖动到 × 删除</string>
     <string name="overlay_drag_delete_summary">拖动悬浮窗时下方出现 × 按钮，拖上去松手即关闭</string>
-    <string name="home_poetry_title">诗词</string>
-    <string name="home_poetry_summary">首页诗句与显示设置</string>
+    <string name="home_poetry_title">一言</string>
+    <string name="home_poetry_summary">首页一言与显示设置</string>
 
-    <!-- 诗词设置页 -->
-    <string name="route_poetry">诗词设置</string>
-    <string name="poetry_show_title">首页显示诗词</string>
-    <string name="poetry_show_summary">首页顶部显示一句诗词，点击可换一句</string>
-    <string name="poetry_source_title">诗词来源</string>
-    <string name="poetry_source_summary">选择诗句的获取方式</string>
-    <string name="poetry_source_jinrishici">今日诗词（联网）</string>
+    <!-- 一言设置页 -->
+    <string name="route_poetry">一言设置</string>
+    <string name="poetry_show_title">首页显示一言</string>
+    <string name="poetry_show_summary">首页顶部显示一句一言，点击可换一句</string>
+    <string name="poetry_source_title">一言来源</string>
+    <string name="poetry_source_summary">选择句子的获取方式</string>
+    <string name="poetry_source_jinrishici">联网获取</string>
     <string name="poetry_source_local">本地内置</string>
     <string name="poetry_api_title">API 地址</string>
-    <string name="poetry_api_summary">今日诗词接口地址，一般无需修改</string>
+    <string name="poetry_api_summary">一言接口地址，点下方标签填入后保存</string>
+    <string name="poetry_api_formats">支持今日诗词 v1/v2、一言 Hitokoto 等返回格式，自动识别</string>
     <string name="poetry_origin_title">显示出处</string>
-    <string name="poetry_origin_summary">在诗句下方显示「朝代 · 作者 · 标题」</string>
+    <string name="poetry_origin_summary">在句子下方显示「朝代 · 作者 · 标题」</string>
     <string name="poetry_refresh_title">换一句</string>
-    <string name="poetry_refresh_summary">立即重新获取一句诗词</string>
+    <string name="poetry_refresh_summary">立即重新获取一句一言</string>
     <string name="overlay_reset_pos_title">重置悬浮窗位置</string>
     <string name="overlay_reset_pos_summary">移回默认位置</string>
     <string name="overlay_action_sync">立即同步</string>
@@ -440,6 +466,7 @@
     <!-- 备份页 -->
     <string name="backup_imported_file">配置已从文件导入</string>
     <string name="backup_parse_failed">文件解析失败</string>
+    <string name="backup_import_failed">导入未完成，部分设置可能未恢复</string>
     <string name="backup_export_title">导出配置</string>
     <string name="backup_export_summary">把当前配置复制到剪贴板</string>
     <string name="backup_copied">配置已复制到剪贴板</string>
@@ -521,12 +548,6 @@
     <string name="font_path_example">例如 /storage/emulated/0/Download/font.ttf</string>
     <string name="font_browse_title">从文件选择</string>
     <string name="font_browse_summary">推荐此方式，系统会授予读取权限</string>
-
-    <!-- 选项预设名：壁纸 -->
-    <string name="wallpaper_theme">跟随主题</string>
-    <string name="wallpaper_gray">浅灰</string>
-    <string name="wallpaper_dark">深灰</string>
-    <string name="wallpaper_gradient">渐变</string>
 
     <!-- 选项预设名：岛图标 -->
     <string name="island_icon_name_clock">时钟</string>

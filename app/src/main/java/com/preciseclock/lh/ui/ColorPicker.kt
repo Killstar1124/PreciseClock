@@ -86,10 +86,15 @@ internal fun ColorPickerDialog(
     var mix by remember(show) { mutableStateOf<List<Int>>(prefs.borderFlowMix) }
 
     LaunchedEffect(show) {
+        if (!show) return@LaunchedEffect
         if (prefs.borderFlowColor != 0) {
             val tmp = FloatArray(3)
             AndroidColor.colorToHSV(prefs.borderFlowColor, tmp)
             hue = tmp[0]; sat = tmp[1]; valLight = tmp[2]
+        } else {
+            // 自动模式（颜色=0）没有可反推的 HSV，必须显式复位到默认，
+            // 否则上次拖出的色相/饱和度会残留，SV 指示点停在错误位置。
+            hue = 200f; sat = 0.75f; valLight = 1f
         }
     }
 

@@ -144,6 +144,9 @@ fun AppTheme(
         "neutral" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.Neutral
         "monochrome" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.Monochrome
         "rainbow" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.Rainbow
+        "fruitSalad" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.FruitSalad
+        "fidelity" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.Fidelity
+        "content" -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.Content
         else -> top.yukonga.miuix.kmp.theme.ThemePaletteStyle.TonalSpot
     }
     val customize = monet && (accentSeed != 0 || colorSpec != "2025" || paletteStyle != "tonalSpot")

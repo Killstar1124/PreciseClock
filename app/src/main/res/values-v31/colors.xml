@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 底色走莫奈动态浅色，跟随壁纸；前景改固定深色，保证任何主题下 logo 都清晰可见 -->
+    <!-- 桌面图标：底色走莫奈动态浅色，跟随壁纸；前景改固定深色，保证任何主题下 logo 都清晰可见 -->
     <color name="ic_launcher_background">@android:color/system_accent1_100</color>
     <color name="ic_launcher_foreground">#FF1A1D24</color>
+
+    <!-- Android 12+（Monet）：启动遮罩图标取系统强调色，与 Mount/Material 壁纸取色一致 -->
+    <color name="splash_icon_tint">@android:color/system_accent1_600</color>
 </resources>

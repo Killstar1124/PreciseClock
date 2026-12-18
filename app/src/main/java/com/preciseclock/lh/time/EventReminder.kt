@@ -30,8 +30,10 @@ object EventReminder {
 
     private const val CHANNEL_ID = "event_reminder"
 
-    /** 通知 id 前缀；后 8 位由事件 id 派生 */
-    private const val NOTIFY_BASE = 2000
+    /** 通知 id 起始值；映射到其上的一段正数空间 */
+    private const val NOTIFY_BASE = 2_000
+    /** 通知 id 取值范围（远小于其他通知 id 段，避免冲突）。 */
+    private const val NOTIFY_RANGE = 1_000_000
 
     /** 稍后提醒的档位（分钟） */
     private val SNOOZE_MINUTES = listOf(5, 10, 30)
@@ -137,7 +139,9 @@ object EventReminder {
     private fun snoozeIntent(ctx: Context, eventId: String, minutes: Int): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
-            notifyId(eventId) + minutes,
+            // 不用 notifyId + minutes（notifyId 可能接近 Int.MAX，加分钟会溢出成负数）。
+            // data Uri 已参与身份比对，requestCode 只要稳定区分分钟档即可。
+            NOTIFY_BASE + (eventId.hashCode() and 0x7FFFFFFF) % NOTIFY_RANGE + minutes,
             Intent(ctx, ReminderReceiver::class.java)
                 .setAction(ReminderAlarms.ACTION_SNOOZE)
                 // 与提醒闹钟同一套身份规则：data Uri 参与比对，两个事件的通知哈希
@@ -150,11 +154,11 @@ object EventReminder {
 
     /**
      * 每条事件独立的通知 id；同一事件重复提醒仍是同一条（覆盖而非堆叠）。
-     * 取哈希的 31 位正数空间，不再对 10 万取模；`and 0x7FFFFFFF` 也避开了
-     * `abs(Int.MIN_VALUE)` 溢出成负数的问题。
+     * 把哈希正数映射到 [NOTIFY_BASE, NOTIFY_BASE+NOTIFY_RANGE) 区间：
+     * 之前用 coerceAtLeast(2000) 让所有 hash<2000 的事件都塌成 2000 互相覆盖。
      */
     private fun notifyId(eventId: String): Int =
-        (eventId.hashCode() and 0x7FFFFFFF).coerceAtLeast(NOTIFY_BASE)
+        NOTIFY_BASE + (eventId.hashCode() and 0x7FFFFFFF) % NOTIFY_RANGE
 
     private fun createChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

@@ -78,6 +78,21 @@
                 android:value="dynamic_island_clock" />
         </service>
 
+        <!-- 快捷设置磁贴：下拉状态栏编辑磁贴时可添加，点击等同首页启动浮钮 -->
+        <service
+            android:name=".overlay.ClockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_clock"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
         <!-- 精确闹钟到点回调：显式广播，只有本应用能发，故不导出 -->
         <receiver
             android:name=".time.ReminderReceiver"

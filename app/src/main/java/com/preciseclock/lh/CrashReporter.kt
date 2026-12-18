@@ -26,11 +26,19 @@ object CrashReporter {
     /** 单份日志文件的硬上限（256 KB）：超长栈只保留开头一段，避免磁盘被一条栈写满 */
     private const val MAX_BYTES = 256 * 1024
 
-    private fun capSize(text: String): String {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        if (bytes.size <= MAX_BYTES) return text
-        val head = bytes.copyOfRange(0, MAX_BYTES)
-        return String(head, Charsets.UTF_8) + "\n[日志过长，已截断]"
+    internal fun capSize(text: String): String {
+        if (text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) return text
+        // 按字符累加字节数，停在不超过上限的完整码点处：
+        // 直接 copyOfRange(0, MAX_BYTES) 会把中文等多字节字符切断，重建出 U+FFFD 乱码。
+        val out = StringBuilder(text.length.coerceAtMost(MAX_BYTES))
+        var used = 0
+        for (ch in text) {
+            val n = ch.toString().toByteArray(Charsets.UTF_8).size
+            if (used + n > MAX_BYTES) break
+            out.append(ch)
+            used += n
+        }
+        return out.toString() + "\n[日志过长，已截断]"
     }
 
     fun install(ctx: Context) {

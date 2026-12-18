@@ -35,6 +35,11 @@ class Prefs private constructor(ctx: Context) {
     private val _revision = MutableStateFlow(0L)
     val revision: MutableStateFlow<Long> = _revision
 
+    /** 最近一次 import 是否完整成功；UI 据此提示，避免写了半截却报"导入成功"。 */
+    @Volatile
+    var lastImportOk: Boolean = true
+        private set
+
     fun bump() {
         tick.intValue = tick.intValue + 1
         _revision.value = _revision.value + 1
@@ -144,6 +149,21 @@ class Prefs private constructor(ctx: Context) {
         get() = b("monet", false)
         set(v) = put("monet", v)
 
+    /** 预测返回手势：对齐 KSU 的 enablePredictiveBack，靠系统 OnBackInvokedCallback 实现。 */
+    var enablePredictiveBack: Boolean
+        get() = b("enable_predictive_back", true)
+        set(v) = put("enable_predictive_back", v)
+
+    /** 横移返回手势：对齐 KSU 的 enableSwipeDismiss，决定 NavDisplay entry 的 swipeDismiss 方向。 */
+    var enableSwipeDismiss: Boolean
+        get() = b("enable_swipe_dismiss", true)
+        set(v) = put("enable_swipe_dismiss", v)
+
+    /** 页面切换手势：0 = Native（Pager 自己处理横滑），1 = CrossAxis（Pager 不拦截，交给子页面）。对齐 KSU pagerInterceptionMode。 */
+    var pagerInterceptionMode: Int
+        get() = i("pager_interception_mode", 1).coerceIn(0, 1)
+        set(v) = put("pager_interception_mode", v.coerceIn(0, 1))
+
     /**
      * 界面缩放：1.0 表示完全跟随系统（默认）。
      * 高 dpi 屏上如果觉得偏大，可以在「主题 → 界面缩放」里调小。
@@ -152,15 +172,10 @@ class Prefs private constructor(ctx: Context) {
         get() = f("ui_scale", 1.0f)
         set(v) = put("ui_scale", v)
 
-    /** 悬浮底栏：使用 Apple 风格的悬浮底栏（关闭则用系统风格的贴底导航栏） */
+    /** 底栏样式：false（默认）= OS4 贴底导航栏；true = iOS 悬浮胶囊底栏。 */
     var floatingBar: Boolean
-        get() = b("floating_bar", true)
+        get() = b("floating_bar", false)
         set(v) = put("floating_bar", v)
-
-    /** 液态玻璃：启用悬浮底栏的液态玻璃效果（需先打开悬浮底栏） */
-    var glassBar: Boolean
-        get() = b("glass_bar", true)
-        set(v) = put("glass_bar", v)
 
     // ---------- 首页启动浮钮 ----------
     /** 是否显示首页右下角的启动浮钮（关掉后仍可在「显示」页控制悬浮窗） */
@@ -173,9 +188,12 @@ class Prefs private constructor(ctx: Context) {
         get() = b("show_home_poetry", true)
         set(v) = put("show_home_poetry", v)
 
-    /** 诗词来源：jinrishici（今日诗词 API）/ local（本地内置） */
+    /** 一言来源：online（联网，地址由 poetryApi 决定）/ local（本地内置） */
     var poetrySource: String
-        get() = s("poetry_source", "jinrishici")
+        get() = s("poetry_source", "online").let {
+            // 兼容旧值：以前联网统一叫 jinrishici，现统一为 online。
+            if (it == "jinrishici") "online" else it
+        }
         set(v) = put("poetry_source", v)
 
     /** 今日诗词 API 地址（可自定义） */
@@ -277,10 +295,10 @@ class Prefs private constructor(ctx: Context) {
         get() = b("blur_enabled", true)
         set(v) = put("blur_enabled", v)
 
-    /** 模糊强度（dp） */
+    /** 模糊强度（dp），与备份导入同一区间，避免导出/导入值不一致。 */
     var blurRadius: Int
-        get() = i("blur_radius", 12)
-        set(v) = put("blur_radius", v)
+        get() = i("blur_radius", 12).coerceIn(0, 30)
+        set(v) = put("blur_radius", v.coerceIn(0, 30))
 
     /** 预测返回手势中页面的最大横移距离（屏幕宽度百分比） */
     var backDistance: Int
@@ -585,9 +603,11 @@ class Prefs private constructor(ctx: Context) {
         "palette_style" to paletteStyle,
         "app_lang" to appLang,
         "monet" to monet,
+        "enable_predictive_back" to enablePredictiveBack,
+        "enable_swipe_dismiss" to enableSwipeDismiss,
+        "pager_interception_mode" to pagerInterceptionMode,
         "ui_scale" to uiScale,
         "floating_bar" to floatingBar,
-        "glass_bar" to glassBar,
         "fab_enabled" to fabEnabled,
         "show_home_poetry" to showHomePoetry,
         "poetry_source" to poetrySource,
@@ -663,6 +683,14 @@ class Prefs private constructor(ctx: Context) {
     )
 
     fun import(map: Map<String, Any?>) {
+        lastImportOk = true
+        // 全量兜住：任一步抛异常都不能让 UI 报"导入成功"后留下半截配置。
+        runCatching { importBody(map) }
+            .onFailure { lastImportOk = false }
+    }
+
+    /** import 的实际字段恢复逻辑，由 [import] 包一层异常兜底。 */
+    private fun importBody(map: Map<String, Any?>) {
         // 备份格式版本：无 schema 视为 1。用于按版本解释历史字段语义。
         val backupSchema = (map["schema"] as? Number)?.toInt() ?: 1
         map["theme_mode"]?.let { themeMode = it.toString() }
@@ -672,14 +700,24 @@ class Prefs private constructor(ctx: Context) {
         (map["accent_seed"] as? Number)?.let { accentSeed = it.toInt() }
         map["color_spec"]?.let { colorSpec = it.toString() }
         map["palette_style"]?.let { paletteStyle = it.toString() }
-        map["app_lang"]?.let { appLang = it.toString() }
+        // 语言只接受站内支持的取值，挡住备份里夹带的非法值（如 "fr"）写进 prefs。
+        map["app_lang"]?.let { raw ->
+            val v = raw.toString()
+            appLang = if (v in com.preciseclock.lh.LocaleHelper.SUPPORTED) v else ""
+        }
         (map["monet"] as? Boolean)?.let { monet = it }
+        (map["enable_predictive_back"] as? Boolean)?.let { enablePredictiveBack = it }
+        (map["enable_swipe_dismiss"] as? Boolean)?.let { enableSwipeDismiss = it }
+        (map["pager_interception_mode"] as? Number)?.let { pagerInterceptionMode = it.toInt() }
         (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.75f, 1.1f) }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
-        (map["glass_bar"] as? Boolean)?.let { glassBar = it }
         (map["fab_enabled"] as? Boolean)?.let { fabEnabled = it }
         (map["show_home_poetry"] as? Boolean)?.let { showHomePoetry = it }
-        map["poetry_source"]?.let { poetrySource = it.toString() }
+        map["poetry_source"]?.let { raw ->
+            val v = raw.toString()
+            // 旧备份里的 jinrishici 归一到新的 online。
+            poetrySource = if (v == "jinrishici") "online" else v
+        }
         map["poetry_api"]?.let { poetryApi = it.toString() }
         (map["poetry_show_origin"] as? Boolean)?.let { poetryShowOrigin = it }
         (map["fab_size"] as? Number)?.let { fabSize = it.toInt().coerceIn(44, 72) }
@@ -776,7 +814,9 @@ class Prefs private constructor(ctx: Context) {
         (map["pos_x"] as? Number)?.let { v -> posX = v.toInt().let { if (it == -1) -1 else it.coerceIn(0, 10_000) } }
         (map["pos_y"] as? Number)?.let { v -> posY = v.toInt().let { if (it == -1) -1 else it.coerceIn(0, 10_000) } }
         (map["font_b64"] as? String)?.takeIf { it.isNotBlank() }?.let { b64 ->
-            writeB64(java.io.File(appCtx.filesDir, "fonts"), customFontFile, b64)
+            if (writeB64(java.io.File(appCtx.filesDir, "fonts"), customFontFile, b64) == null) {
+                lastImportOk = false
+            }
         }
         (map["island_icon_b64"] as? String)?.takeIf { it.isNotBlank() }?.let { b64 ->
             // 备份里的 path 是旧机绝对路径，不能直接用：文件落到新机目录后，
@@ -784,6 +824,7 @@ class Prefs private constructor(ctx: Context) {
             val dir = java.io.File(appCtx.filesDir, "island")
             val name = islandIconPath.substringAfterLast('/').ifBlank { "island.png" }
             val written = writeB64(dir, name, b64)
+            if (written == null) lastImportOk = false
             // 写盘失败（目录不可建 / base64 损坏 / 超上限）时把路径清空：
             // 留着旧机的绝对路径只会让岛一直按一个本机不存在的文件解码失败，界面上还显示「自定义」。
             islandIconPath = written?.absolutePath ?: ""

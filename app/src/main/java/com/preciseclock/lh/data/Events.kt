@@ -21,7 +21,9 @@ data class ClockEvent(
     val active: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val repeat: String = "none",
-    val leadMinutes: Int = 0
+    val leadMinutes: Int = 0,
+    /** 月度重复的原始日号（1-31），短月顺延时用它 clamp 到月末，下月才回原日号。0 = 未记录，回退用 target 的日号。 */
+    val monthAnchorDay: Int = 0
 )
 
 object Events {
@@ -82,7 +84,8 @@ object Events {
                     active = o.optBoolean("active", false),
                     createdAt = o.optLong("created", System.currentTimeMillis()),
                     repeat = normalizeRepeat(o.optString("repeat", REPEAT_NONE)),
-                    leadMinutes = clampLead(o.optInt("lead", 0))
+                    leadMinutes = clampLead(o.optInt("lead", 0)),
+                    monthAnchorDay = o.optInt("anchor", dayOfMonth(target))
                 )
             }
         }.getOrDefault(emptyList())
@@ -115,7 +118,7 @@ object Events {
         when {
             !e.active || e.targetMillis > now -> e
             e.repeat != REPEAT_NONE ->
-                e.copy(targetMillis = nextOccurrence(e.targetMillis, e.repeat, now))
+                e.copy(targetMillis = nextOccurrence(e.targetMillis, e.repeat, now, e.monthAnchorDay))
             else -> e.copy(active = false)
         }
     }
@@ -124,8 +127,8 @@ object Events {
      * 到点之后这条重复事件的新目标：按「被触发的那一次到点」顺延到下一个未来时刻；
      * 如果传进来的基准已经是未来时刻就直接沿用（防止重复调用一次跳两格）。纯函数，便于单测。
      */
-    internal fun nextAfterDue(base: Long, repeat: String, now: Long): Long =
-        if (base > now) base else nextOccurrence(base, repeat, now)
+    internal fun nextAfterDue(base: Long, repeat: String, now: Long, monthAnchorDay: Int = 0): Long =
+        if (base > now) base else nextOccurrence(base, repeat, now, monthAnchorDay)
 
     fun all(): List<ClockEvent> = cache
 
@@ -156,7 +159,8 @@ object Events {
             // 和 load/导入 同一把尺子：越界时刻钳到合法区间，别让非法值落库
             targetMillis = targetMillis.coerceIn(1L, MAX_TARGET),
             repeat = normalizeRepeat(repeat),
-            leadMinutes = clampLead(leadMinutes)
+            leadMinutes = clampLead(leadMinutes),
+            monthAnchorDay = dayOfMonth(targetMillis)
         )
         save(ctx, cache + event)
         return event
@@ -176,15 +180,20 @@ object Events {
             // 改到过去时刻就不再保持激活；改回未来才保留原激活态
             else e.copy(
                 title = title.trim().ifBlank { e.title },
-                targetMillis = targetMillis,
+                // 与 add/load 同一把尺子：别让非法时刻落库、到 load 才被丢弃。
+                targetMillis = targetMillis.coerceIn(1L, MAX_TARGET),
                 repeat = normalizeRepeat(repeat),
                 leadMinutes = clampLead(leadMinutes),
+                // 用户改了目标日就更新月度锚点；读到的是 clamp 后的时刻，取它的日号。
+                monthAnchorDay = dayOfMonth(targetMillis.coerceIn(1L, MAX_TARGET)),
                 active = e.active && future
             )
         })
     }
 
     fun remove(ctx: Context, id: String) {
+        // 删除事件时连它已排的稍后提醒一起撤掉，否则到点会白跑一次流程、snooze 清单残留。
+        ReminderAlarms.cancelSnoozeFor(ctx, id)
         save(ctx, cache.filterNot { it.id == id })
     }
 
@@ -210,7 +219,7 @@ object Events {
         // fromMillis 是"这次闹钟为哪一次到点排的"：冷启动时 load() 可能已经把目标顺延到下一周期，
         // 按原始时刻顺延才不会一次跳过两个周期；已经是未来时刻就直接沿用（防重复调用再跳一格）。
         val base = if (fromMillis > 0L) fromMillis else event.targetMillis
-        val nextTarget = nextAfterDue(base, event.repeat, now)
+        val nextTarget = nextAfterDue(base, event.repeat, now, event.monthAnchorDay)
         save(ctx, cache.map { e ->
             if (e.id != id) e
             else if (repeating) e.copy(targetMillis = nextTarget, active = true)
@@ -235,12 +244,37 @@ object Events {
      * 顺延一周期；若错过多个周期，一直加到未来时刻。纯函数，供单测直接调用。
      * 工作日会把落在周六、周日的目标推到下一个工作日；每月按自然月推（31 号遇到短月落到月末）。
      */
-    internal fun nextOccurrence(target: Long, repeat: String, now: Long): Long {
+    internal fun nextOccurrence(
+        target: Long,
+        repeat: String,
+        now: Long,
+        monthAnchorDay: Int = 0,
+    ): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = target
+        if (repeat == REPEAT_MONTHLY) {
+            // 月度必须用原始锚点日重算每个月的目标日，不能从上次结果递推：
+            // 1/31 递推会得到 2/28→3/28→…永久停在 28。用锚点日则 2/28、3/31 正确回位。
+            // anchorDay<=0 时回退用 target 自己的日号（老备份/单测兼容）。
+            val anchor = if (monthAnchorDay in 1..31) monthAnchorDay
+                         else cal.get(Calendar.DAY_OF_MONTH)
+            val hour = cal.get(Calendar.HOUR_OF_DAY)
+            val minute = cal.get(Calendar.MINUTE)
+            val second = cal.get(Calendar.SECOND)
+            val ms = cal.get(Calendar.MILLISECOND)
+            do {
+                cal.add(Calendar.MONTH, 1)
+                val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                cal.set(Calendar.DAY_OF_MONTH, anchor.coerceAtMost(maxDay))
+                cal.set(Calendar.HOUR_OF_DAY, hour)
+                cal.set(Calendar.MINUTE, minute)
+                cal.set(Calendar.SECOND, second)
+                cal.set(Calendar.MILLISECOND, ms)
+            } while (cal.timeInMillis <= now)
+            return cal.timeInMillis
+        }
         val field = when (repeat) {
             REPEAT_WEEKLY -> Calendar.WEEK_OF_YEAR
-            REPEAT_MONTHLY -> Calendar.MONTH
             else -> Calendar.DAY_OF_YEAR
         }
         do {
@@ -258,6 +292,10 @@ object Events {
 
     /** 这条事件该在什么时候叫醒用户：目标时刻减去提前量。 */
     fun remindAt(event: ClockEvent): Long = event.targetMillis - event.leadMinutes * 60_000L
+
+    /** 从 epoch 毫秒取本机时区的日号，作为月度重复的锚点。 */
+    private fun dayOfMonth(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.DAY_OF_MONTH)
 
     private fun save(ctx: Context, list: List<ClockEvent>) {
         cache = list
@@ -280,6 +318,7 @@ object Events {
                     put("created", e.createdAt)
                     put("repeat", e.repeat)
                     put("lead", e.leadMinutes)
+                    if (e.monthAnchorDay > 0) put("anchor", e.monthAnchorDay)
                 }
             )
         }
@@ -302,6 +341,7 @@ object Events {
                     put("created", e.createdAt)
                     put("repeat", e.repeat)
                     put("lead", e.leadMinutes)
+                    if (e.monthAnchorDay > 0) put("anchor", e.monthAnchorDay)
                 }
             )
         }
@@ -313,23 +353,28 @@ object Events {
         if (raw.isBlank()) return
         val incoming = runCatching {
             val arr = JSONArray(raw)
-            // 与本地已有 id 一起参与去重：备份里缺 id 的条目、或与本地撞 id 的条目，
-            // 都补随机后缀，避免同目标时刻两条互相覆盖、或覆盖掉本地事件。
-            val used = HashSet(cache.map { it.id })
+            // 幂等合并：备份里带 id 的条目按 id 覆盖本地同名项（保留 id），
+            // 只有「缺 id」或「备份内部自身重复 id」时才分配新 id。
+            // 旧实现把撞本地 id 的也改名，导致重复导入同一备份每次都追加副本、列表不断膨胀。
+            val localIds = HashSet(cache.map { it.id })
+            val assignedIds = HashSet<String>()
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val target = o.optLong("target", 0L)
                 if (!isValidTarget(target)) return@mapNotNull null
-                var id = o.optString("id").ifBlank {
+                val rawId = o.optString("id")
+                var id = rawId.ifBlank {
                     "evt_${target}_" +
                         java.util.UUID.randomUUID().toString().replace("-", "").take(6)
                 }
-                if (id in used) {
+                // 备份内部重复 id（含两条缺 id 恰好同名的极端情况）才需要改名；
+                // 与本地撞 id 不改名，交给下面的 byId 覆盖，保证重复导入幂等。
+                if (id in assignedIds) {
                     var n = 1
-                    while ("${id}_$n" in used) n++
+                    while ("${id}_$n" in localIds || "${id}_$n" in assignedIds) n++
                     id = "${id}_$n"
                 }
-                used += id
+                assignedIds += id
                 ClockEvent(
                     id = id,
                     title = o.optString("title").ifBlank { "" },
@@ -337,7 +382,8 @@ object Events {
                     active = o.optBoolean("active", false),
                     createdAt = o.optLong("created", System.currentTimeMillis()),
                     repeat = normalizeRepeat(o.optString("repeat", REPEAT_NONE)),
-                    leadMinutes = clampLead(o.optInt("lead", 0))
+                    leadMinutes = clampLead(o.optInt("lead", 0)),
+                    monthAnchorDay = o.optInt("anchor", dayOfMonth(target))
                 )
             }
         }.getOrDefault(null) ?: return

@@ -6,4 +6,7 @@
     <!-- 前景描边色：深灰蓝 -->
     <color name="ic_launcher_foreground">#FF2B3346</color>
     <color name="splash_background">#FFF2F3F6</color>
+
+    <!-- 启动遮罩图标描边色：浅色主题下用深色（低版本兜底） -->
+    <color name="splash_icon_tint">#FF2B3346</color>
 </resources>

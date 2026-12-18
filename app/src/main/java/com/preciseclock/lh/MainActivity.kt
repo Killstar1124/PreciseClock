@@ -20,6 +20,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +67,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.preciseclock.lh.R
 import com.preciseclock.lh.BuildConfig
 import com.preciseclock.lh.data.Prefs
@@ -90,9 +94,11 @@ import com.preciseclock.lh.ui.OnboardingOverlay
 import com.preciseclock.lh.ui.OverlayAppearancePage
 import com.preciseclock.lh.ui.OverlayPage
 import com.preciseclock.lh.ui.ChangelogPage
+import com.preciseclock.lh.ui.DonorsPage
 import com.preciseclock.lh.ui.OverlayWindowPage
 import com.preciseclock.lh.ui.IslandPage
 import com.preciseclock.lh.ui.SettingsPage
+import com.preciseclock.lh.ui.ThemePageHost
 import com.preciseclock.lh.ui.PoetryPage
 import com.preciseclock.lh.ui.SyncPage
 import com.preciseclock.lh.ui.TextInfoPage
@@ -116,6 +122,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import kotlinx.serialization.Serializable
@@ -311,8 +318,10 @@ class MainActivity : ComponentActivity() {
         // 回到前台：把可见性闸门打开（悬浮窗靠它决定显示/隐形），超级岛本身常驻不再停起
         com.preciseclock.lh.overlay.AppGate.visible = true
         com.preciseclock.lh.overlay.RuntimeState.appVisible = true
-        // 直接同步一次，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）
-        com.preciseclock.lh.overlay.OverlayService.syncGateNow()
+        // 直接同步一次可见性，别等服务的下一轮 tick（秒级 tick 会让收起慢半拍）。
+        // rebuild=false：前后台切换只改 VISIBLE/INVISIBLE，绝不重建窗口——
+        // 刚 addView 未 attach 时重建判断会误判掉挂载，导致切页闪屏。
+        com.preciseclock.lh.overlay.OverlayService.syncGateNow(rebuild = false)
         // 用户在系统设置里撤销/重新授予悬浮窗权限后返回，Compose 的 remember 不会重算；
         // 这里把最新权限回写进 Prefs 的 present 状态，浮钮与开关随即重组刷新。
         Prefs.get(this).overlayPermittedPresent.value = Settings.canDrawOverlays(this)
@@ -325,8 +334,8 @@ class MainActivity : ComponentActivity() {
         // 退到后台：关掉闸门让悬浮窗露出；超级岛服务已在跑，不需要在这里再拉
         com.preciseclock.lh.overlay.AppGate.visible = false
         com.preciseclock.lh.overlay.RuntimeState.appVisible = false
-        // 同样立刻把胶囊放出来，不等后台拉起服务的回调
-        com.preciseclock.lh.overlay.OverlayService.syncGateNow()
+        // 同样立刻把胶囊放出来，不等后台拉起服务的回调；只同步可见性，不重建窗口。
+        com.preciseclock.lh.overlay.OverlayService.syncGateNow(rebuild = false)
         OverlayController.apply(this)
         com.preciseclock.lh.overlay.IslandService.refreshGate()
         // 刚激活事件就立刻退出时，服务可能还没走完 onCreate，refreshGate 会静默跳过。
@@ -384,6 +393,7 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Island(R.string.route_island),
     OverlayAppearance(R.string.route_appearance),
     Settings(R.string.nav_settings),
+    Theme(R.string.settings_theme),
     About(R.string.nav_about),
     Sync(R.string.route_sync),
     CustomSource(R.string.route_custom_source),
@@ -392,6 +402,7 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Poetry(R.string.route_poetry),
     Credits(R.string.route_credits),
     Changelog(R.string.route_changelog),
+    Donors(R.string.donation_list),
     Privacy(R.string.route_privacy),
 }
 
@@ -411,6 +422,15 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
     val ctx = LocalContext.current
     val backStack: NavBackStack = rememberNavBackStack<AppRoute>(AppRoute.Shell)
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+    // 订阅 prefs：横移返回开关与手势模式改变时要重建 NavDisplay entry（KSU 同样在 builder 外读取）。
+    val navPrefsRev by prefs.revision.collectAsState()
+    val layoutDirection = LocalLayoutDirection.current
+    val swipeDismiss = remember(navPrefsRev, layoutDirection) {
+        if (prefs.enableSwipeDismiss) {
+            if (layoutDirection == LayoutDirection.Rtl) NavSwipeDirection.RightToLeft
+            else NavSwipeDirection.LeftToRight
+        } else NavSwipeDirection.None
+    }
     val open: (AppRoute) -> Unit = { destination ->
         if (destination in backStack) {
             // 已在栈中：退回到该页（移除它之上的页），不再重复压栈。
@@ -530,7 +550,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
             blockInputDuringTransition = true,
         ),
     ) {
-        entry<AppRoute> { route ->
+        entry<AppRoute>(swipeDismiss = swipeDismiss) { route ->
             val page: @Composable (AppRoute, androidx.compose.ui.unit.Dp) -> Unit = { entryRoute, bottomSpace ->
                 ClockPageFrame(
                     prefs = prefs,
@@ -571,6 +591,10 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     scrollBehavior = entryScrollBehavior,
                                 )
                                 AppRoute.Changelog -> ChangelogPage(
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
+                                AppRoute.Donors -> DonorsPage(
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -638,15 +662,8 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     prefs = prefs,
                                     onOpenBackup = { open(AppRoute.Backup) },
                                     onOpenPoetry = { open(AppRoute.Poetry) },
+                                    onOpenTheme = { open(AppRoute.Theme) },
                                     onLanguageChanged = onLanguageChanged,
-                                    contentPadding = pagePadding,
-                                    scrollBehavior = entryScrollBehavior
-                                )
-                                AppRoute.About -> AboutPage(
-                                    prefs = prefs,
-                                    onOpenChangelog = { open(AppRoute.Changelog) },
-                                    onOpenPrivacy = { open(AppRoute.Privacy) },
-                                    onOpenCredits = { open(AppRoute.Credits) },
                                     onNewRelease = { knownRelease = it; dialogRelease = it },
                                     pendingRelease = knownRelease,
                                     onAutoCheckChange = { prefs.autoCheckUpdate = it },
@@ -654,10 +671,28 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
+                                // 主题页自带顶栏，在 entry 分支单独渲染（见下方 route == AppRoute.Theme）。
+                                AppRoute.Theme -> error("Theme is rendered by its own host")
+                                AppRoute.About -> AboutPage(
+                                    prefs = prefs,
+                                    onOpenChangelog = { open(AppRoute.Changelog) },
+                                    onOpenPrivacy = { open(AppRoute.Privacy) },
+                                    onOpenCredits = { open(AppRoute.Credits) },
+                                    onOpenDonors = { open(AppRoute.Donors) },
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
                             }
                 }
             }
-            if (route == AppRoute.Shell) {
+            if (route == AppRoute.Theme) {
+                // KSU 的主题页自带顶栏（Miuix GlassTopAppBar / Material LargeFlexibleTopAppBar），
+                // 作为独立 entry 渲染，不再套 ClockPageFrame，避免两层顶栏叠加导致标题错位。
+                com.preciseclock.lh.ui.ThemePageHost(
+                    prefs = prefs, onBack = pop,
+                    onHome = { open(AppRoute.Shell) },
+                )
+            } else if (route == AppRoute.Shell) {
                 ClockShell(
                     prefs = prefs,
                     overlayPermitted = overlayPermitted,
@@ -731,18 +766,20 @@ private fun ClockShell(
             // Both presentations consume the exact same coordinator. LiquidGlass motion is unchanged.
             Box {
             if (com.preciseclock.lh.ui.LocalUiStyle.current == "material") {
+                // MD3（Mount）风格固定用 KSU 同款 MaterialBottomBar，不随底栏样式开关变化。
                 com.preciseclock.lh.ui.MaterialBottomBar(
                     items = MainNav,
                     selectedIndex = selection.selectedIndex,
                     onSelect = selection::select
                 )
             } else if (prefs.floatingBar) {
+                // iOS 悬浮胶囊：Miuix 风格专用液态玻璃底栏。
                 LiquidGlassBottomBar(
                     backdrop = barBackdrop,
                     selectedIndex = selection.selectedIndex,
                     onSelect = selection::select,
-                    // 总开关关闭时整条底栏退回实色玻璃，和 README 的约定一致。
-                    blurEnabled = prefs.glassBar && glassOn,
+                    // 底栏样式（iOS 悬浮 / OS4 贴底）共用独立的底栏模糊开关。
+                    blurEnabled = glassOn,
                     intensity = glassIntensity
                 )
             } else {
@@ -765,6 +802,9 @@ private fun ClockShell(
             HorizontalPager(
                 state = pager,
                 overscrollEffect = null,
+                // KSU pagerInterceptionMode：Native(0)=Pager 处理横滑切页；
+                // CrossAxis(1)=Pager 不拦截横滑（交给子页面/系统），只能点底栏切页。
+                userScrollEnabled = prefs.pagerInterceptionMode == 0,
                 modifier = Modifier.fillMaxSize(),
             ) { index ->
                 // 把这一页的捕获层注册给底栏（SideEffect 在 ClockPageFrame 里上报）。
@@ -784,28 +824,25 @@ private fun ClockShell(
             }
 
             // 首页右下角的液态玻璃启动钮（标准 FAB 尺寸与站位）：与底栏采样同一层捕获。
-            // 只在本页显示；切换页面时淡入淡出，不做位移。
-            androidx.compose.animation.AnimatedVisibility(
-                visible = selection.selectedIndex == 0 && prefs.fabEnabled,
-                enter = androidx.compose.animation.fadeIn(
-                    animationSpec = androidx.compose.animation.core.tween(220)
-                ),
-                exit = androidx.compose.animation.fadeOut(
-                    animationSpec = androidx.compose.animation.core.tween(160)
-                ),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = prefs.fabMarginEnd.dp,
-                        // Material 的 ShortNavigationBar 较高，FAB 额外抬高避免与底栏重叠
-                        bottom = inner.calculateBottomPadding() +
-                            if (com.preciseclock.lh.ui.LocalUiStyle.current == "material") 20.dp else 16.dp,
-                    )
-            ) {
+            // 只在本页显示。
+            //
+            // 这里刻意不做淡入淡出 / 缩放进出动画：只要动画期间给浮钮套上带 alpha
+            // 或 scale 的过渡层，Compose 就会把它录进一张离屏合成层，Miuix drawBackdrop
+            // 那圈 40dp 的矩形采样区在这张层里没被圆形 clip 兜住，切页瞬间光晕会
+            // 先露出方角、动画结束才收回圆形。直接显隐则始终静止，光晕恒为圆形。
+            if (selection.selectedIndex == 0 && prefs.fabEnabled) {
                 LaunchFab(
                     prefs = prefs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = prefs.fabMarginEnd.dp,
+                            // Material 的 ShortNavigationBar 较高，FAB 额外抬高避免与底栏重叠
+                            bottom = inner.calculateBottomPadding() +
+                                if (com.preciseclock.lh.ui.LocalUiStyle.current == "material") 20.dp else 16.dp,
+                        ),
                     backdrop = barBackdrop,
-                    blurEnabled = prefs.glassBar && glassOn,
+                    blurEnabled = glassOn,
                     intensity = glassIntensity,
                     active = overlayRunning,
                     onLongPress = onOpenAppearance,
@@ -880,9 +917,18 @@ private fun ClockPageFrame(
         }
     }
     // 子页顶栏右侧的「回首页」：深层链不用逐层返回，一键回到四个平级页。
+    // Material（Mount）风格下与左上角返回键同款：标准 M3 IconButton + M3 主页图标，
+    // 不用玻璃圆钮 / Miuix 图标，保持整条 MD3 顶栏风格一致。Miuix 风格保留原样式。
     val homeAction: @Composable () -> Unit = {
         if (onHome != null) {
-            if (glassBackdrop != null) GlassIconButton(onClick = onHome) {
+            if (materialStyle) {
+                androidx.compose.material3.IconButton(onClick = onHome) {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Filled.Home,
+                        contentDescription = stringResource(R.string.nav_home)
+                    )
+                }
+            } else if (glassBackdrop != null) GlassIconButton(onClick = onHome) {
                 Icon(imageVector = AppIcons.layout, contentDescription = stringResource(R.string.nav_home))
             } else IconButton(onClick = onHome) {
                 Icon(imageVector = AppIcons.layout, contentDescription = stringResource(R.string.nav_home))

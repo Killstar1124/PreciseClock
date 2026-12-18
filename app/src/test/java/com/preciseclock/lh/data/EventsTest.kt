@@ -176,6 +176,32 @@ class EventsTest {
     }
 
     @Test
+    fun nextOccurrence_monthly_restoresAnchorAfterShortMonth() {
+        // 1/31 月度重复：2 月落到 28/29，但 3 月必须回到 31，不能永久停在 28。
+        val target = Calendar.getInstance().apply {
+            timeInMillis = System.currentTimeMillis()
+            set(Calendar.MONTH, Calendar.JANUARY)
+            set(Calendar.DAY_OF_MONTH, 31)
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val anchor = 31
+        // 从「2/28」这天顺延，带 31 号锚点，应得 3/31
+        val febTarget = Calendar.getInstance().apply {
+            timeInMillis = target
+            set(Calendar.MONTH, Calendar.FEBRUARY)
+            set(Calendar.DAY_OF_MONTH, 28)
+        }.timeInMillis
+        val next = Calendar.getInstance().apply {
+            timeInMillis = Events.nextOccurrence(febTarget, Events.REPEAT_MONTHLY, febTarget + 1000L, anchor)
+        }
+        assertEquals(Calendar.MARCH, next.get(Calendar.MONTH))
+        assertEquals(31, next.get(Calendar.DAY_OF_MONTH))
+    }
+
+    @Test
     fun nextOccurrence_monthly_handlesShortMonth() {
         // 1 月 31 日按月重复，落到 2 月时必须是 2 月最后一天，而不是溢出到 3 月
         val target = Calendar.getInstance().apply {

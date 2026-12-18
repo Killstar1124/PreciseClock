@@ -115,6 +115,13 @@ internal object SyncSupport {
     ): Boolean = lastSyncAt > 0L && nowMs - lastSyncAt >= staleAfterMs
 
     /**
+     * 失败红是否仍在时效内。超过校准时效的失败要让位给「过期黄」，
+     * 否则一次失败后 lastError 长期不清，红点永久压制黄点（悬浮窗米粒状态点）。
+     */
+    internal fun errorStillFresh(lastErrorAt: Long, nowMs: Long): Boolean =
+        lastErrorAt > 0L && !isCalibrationStale(lastErrorAt, nowMs)
+
+    /**
      * 汇总一次同步中成功的样本：保留 RTT 最低的样本作为偏移结果，
      * 同时报告所有成功样本的偏移、RTT 波动范围。偏移范围大说明路径/服务器时间不稳定。
      */

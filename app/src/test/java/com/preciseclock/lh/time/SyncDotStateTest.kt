@@ -61,4 +61,17 @@ class SyncDotStateTest {
             )
         )
     }
+
+    @Test
+    fun errorStillFresh_withinThreshold() {
+        assertEquals(true, SyncSupport.errorStillFresh(now - 60_000L, now))
+        assertEquals(true, SyncSupport.errorStillFresh(now, now))
+    }
+
+    @Test
+    fun errorStillFresh_expiresAfterThreshold() {
+        // 失败超过校准时效后不再算 Failed，让位给「过期黄」。
+        assertEquals(false, SyncSupport.errorStillFresh(now - 7 * 60 * 60 * 1000L, now))
+        assertEquals(false, SyncSupport.errorStillFresh(0L, now))
+    }
 }

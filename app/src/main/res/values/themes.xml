@@ -11,7 +11,9 @@
         <!-- 进程启动到 splash 绘制之间也保持不透明，避免启动瞬间透出桌面显得发虚 -->
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <!-- 专用的紧凑启动图标：沿用桌面图标的深灰蓝钟面，但缩小到 48dp 框内，
+             不再套自适应图标那层偏大的外框，遮罩视觉面积明显收拢 -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.PreciseClock</item>
     </style>
 </resources>

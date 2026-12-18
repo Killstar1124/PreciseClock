@@ -205,6 +205,16 @@ private fun rememberGravityRotatedHighlight(
     }
 }
 
+/** 跟随设备重力的高光描边（液态档）。单独 composable，保证 remember 结构固定。 */
+@Composable
+private fun dynamicSpecular(extraDegrees: Float): State<EdgeStroke> =
+    rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = extraDegrees)
+
+/** 固定方向的高光描边（省电档，不注册传感器）。单独 composable，与动态档互不干扰 slot。 */
+@Composable
+private fun staticSpecular(extraDegrees: Float): State<EdgeStroke> =
+    remember(extraDegrees) { computedStateOf { iosIndicatorSpecular.rotated(extraDegrees) } }
+
 @Composable
 internal fun IosLiquidGlassNavigationBar(
     items: List<NavigationItem>,
@@ -339,16 +349,14 @@ internal fun IosLiquidGlassNavigationBar(
     // 液态玻璃档：高光跟随设备重力扫动；省电档（关闭液态 / intensity=0）：退回固定方向，
     // 不注册传感器，避免省电档还空跑重力回调
     val gravityHighlight = isBlurActive && intensity > 0f
-    val baseStroke = if (gravityHighlight) {
-        rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = -45f)
-    } else {
-        remember(-45f) { computedStateOf { iosIndicatorSpecular.rotated(-45f) } }
-    }
-    val pillStroke = if (gravityHighlight) {
-        rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = 90f)
-    } else {
-        remember(90f) { computedStateOf { iosIndicatorSpecular.rotated(90f) } }
-    }
+    // 两个分支各自封装成独立 composable：if/else 调用不同 @Composable 函数时，
+    // Compose 会为它们维护各自的 slot 表并正确 dispose/recompose。
+    // 之前在 if/else 里直接调 remember / rememberDeviceTilt，切换模糊档位会让同一
+    // slot 位置的 remember 调用数变化，违反「组合树 remember 数固定」契约，状态串位/崩溃。
+    val baseStroke = if (gravityHighlight) dynamicSpecular(extraDegrees = -45f)
+    else staticSpecular(extraDegrees = -45f)
+    val pillStroke = if (gravityHighlight) dynamicSpecular(extraDegrees = 90f)
+    else staticSpecular(extraDegrees = 90f)
 
     // 折射强度为 0（流畅优先）时：不做 lens 多 pass，也不做 tabs 第二层采样，
     // 只保留一次「页面捕获 + 模糊 + 振动感」。这两项是每帧最贵的两笔开销。

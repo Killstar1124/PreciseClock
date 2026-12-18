@@ -31,8 +31,8 @@ object AutoSync {
     private var scope: CoroutineScope? = null
     private var job: Job? = null
 
-    @Volatile
-    private var syncing = false
+    // compareAndSet 保证 check-then-set 原子：SCREEN_ON 补同步与循环同步并发时只会有一个进入。
+    private val syncing = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** 上一次生效的 interval / sourceId，用于判断是否需要重启循环 */
     private var appliedInterval = -1
@@ -162,8 +162,7 @@ object AutoSync {
      * 主源持续失败时退避就被反复打断，变成固定频率撞请求。
      */
     private suspend fun syncOnce(prefs: Prefs): Boolean? {
-        if (syncing) return null
-        syncing = true
+        if (!syncing.compareAndSet(false, true)) return null
         return try {
             Clock.applyPrefs(prefs)
             val ok = Clock.sync(Sources.byId(prefs.sourceId)).ok
@@ -172,7 +171,7 @@ object AutoSync {
         } catch (_: Exception) {
             false
         } finally {
-            syncing = false
+            syncing.set(false)
         }
     }
 

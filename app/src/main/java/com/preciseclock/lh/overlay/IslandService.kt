@@ -319,7 +319,10 @@ class IslandService : Service() {
         activeEvent()?.let { return Events.countdownText(it.targetMillis, Clock.now) }
         if (prefs.islandContentOn) {
             val pattern = stripMillis(prefs.islandRightPattern)
-            if (pattern.isNotBlank()) return TimeFmt.format(Clock.now, pattern)
+            // 与普通时间 islandTime() 用同一基准：推送被安排在整秒前 ISLAND_LEAD_MS，
+            // 这里也要 +ISLAND_LEAD_MS 才显示目标整秒。裸 Clock.now 会慢一拍、
+            // 在切到自定义右格式时看到秒数回退一格。
+            if (pattern.isNotBlank()) return TimeFmt.format(Clock.now + ISLAND_LEAD_MS, pattern)
         }
         return islandTime()
     }
@@ -329,14 +332,17 @@ class IslandService : Service() {
         // 对照 Live Clock：没有「应用在前台就收起岛」的闸门，岛始终按真实状态推送。
         // 之前用 AppGate 收起 + 退后台恢复，状态切换慢半拍时会出现「慢几十秒才出来」。
         val text = islandText()
+        val label = islandLeft()
         // 事件名在 title 位、倒计时在 shortCriticalText 位，任一变化都要触发刷新
-        val signature = (activeEvent()?.title ?: "") + "|" + islandLeft() + "|" + subtitle() + "|" + text
+        val signature = (activeEvent()?.title ?: "") + "|" + label + "|" + subtitle() + "|" + text
         if (signature == lastSub) return@synchronized
         lastSub = signature
         // 岛通知实际推到 SystemUI 才算可见（进程被回收时通知也会一起消失）。
         RuntimeState.islandVisible = true
         runCatching {
-            getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, build())
+            // 复用 signature 已算好的 text/label，避免 build() 再取一次 Clock.now
+            // 跨越整秒时推的文本与 signature 不一致（signature 挡掉本该跳的那一秒）。
+            getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, build(text, label))
         }.onFailure { com.preciseclock.lh.CrashReporter.note(this, "island/notify", it) }
     }
 
@@ -418,6 +424,10 @@ class IslandService : Service() {
         val sig = "$icon|$frac|$path|$stamp"
         if (sig == iconSig) return iconBmp
         iconSig = sig
+        // sig 变化（换图标 / 拖大小滑杆 / 文件更新）会丢弃旧图；不 recycle 的话
+        // 拖一次滑杆生成几十张 64×64 位图，低内存机型会抖动。替换前先回收旧的。
+        iconBmp?.let { if (!it.isRecycled) it.recycle() }
+        iconBmp = null
         val bmp = if (icon == "custom" && stamp == -1L) null
         else runCatching { renderIcon(icon, path, frac) }.getOrNull()
         if (bmp == null) {
@@ -427,7 +437,6 @@ class IslandService : Service() {
                 com.preciseclock.lh.CrashReporter.note(this, "island/icon-fallback",
                     IllegalStateException("icon render failed $iconFailures times, fall back to resource"))
             }
-            iconBmp = null
         } else {
             iconFailures = 0
             iconBmp = bmp
@@ -575,12 +584,11 @@ class IslandService : Service() {
 
     // ---------- 通知组装 ----------
 
-    private fun build(): Notification {
+    /** 文本由 push() 算好后传入，保证 signature 与实际推送内容完全一致。 */
+    private fun build(text: String, label: String): Notification {
         // 左右两个独立文本位，绝不拼接：
         //   左侧 contentTitle / android.title    = 事件名 或 自定义左文字 或 时间源名
         //   右侧 shortCriticalText / contentText = 倒计时 或 时间
-        val text = islandText()
-        val label = islandLeft()
         val contentText = text
         val hyperMode = prefs.islandMode == "hyperisland"
 
@@ -647,6 +655,8 @@ class IslandService : Service() {
         RuntimeState.islandServiceAlive = false
         RuntimeState.islandVisible = false
         instanceRef = null
+        iconBmp?.let { if (!it.isRecycled) it.recycle() }
+        iconBmp = null
         stopTicker()
         updateThread?.quitSafely()
         updateThread = null

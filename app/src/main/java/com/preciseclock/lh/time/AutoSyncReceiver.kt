@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Doze 期间保底校时。
@@ -29,13 +30,17 @@ class AutoSyncReceiver : BroadcastReceiver() {
         val pending = goAsync()
         RECEIVER_SCOPE.launch {
             try {
-                // 自动同步关闭时不做后台补同步，尊重设置
-                val prefs = com.preciseclock.lh.data.Prefs.get(app)
-                if (prefs.autoIntervalSec > 0) {
-                    Clock.applyPrefs(prefs)
-                    Clock.sync(Sources.byId(prefs.sourceId))
-                } else {
-                    cancel(app)
+                // goAsync 给 receiver 的宽限期约 10s；网络慢/进程回收时若 finish 迟到会 ANR。
+                // 用超时把同步限制在 9s 内，到点直接放弃、照常重排并 finish。
+                withTimeoutOrNull(9_000L) {
+                    // 自动同步关闭时不做后台补同步，尊重设置
+                    val prefs = com.preciseclock.lh.data.Prefs.get(app)
+                    if (prefs.autoIntervalSec > 0) {
+                        Clock.applyPrefs(prefs)
+                        Clock.sync(Sources.byId(prefs.sourceId))
+                    } else {
+                        cancel(app)
+                    }
                 }
             } catch (_: Exception) {
             } finally {

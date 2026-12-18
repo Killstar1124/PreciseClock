@@ -148,7 +148,7 @@ fun BackupPage(
                 ?.bufferedReader()?.use { it.readText() }
                 ?: return@rememberLauncherForActivityResult
             val obj = JSONObject(text)
-            if (obj.length() == 0) return@rememberLauncherForActivityResult
+            if (!isBackupJson(obj)) return@rememberLauncherForActivityResult
             val map = HashMap<String, Any?>()
             val keys = obj.keys()
             while (keys.hasNext()) {
@@ -287,8 +287,9 @@ fun BackupPage(
         onConfirm = { text ->
             runCatching {
                 val obj = JSONObject(text)
-                // 空对象当坏备份处理：以前这种「合法 JSON、但没有一个字段」会静默成功
-                if (obj.length() == 0) return@runCatching false
+                // 必须是本应用的备份：空对象或 {"foo":1} 这类合法但无关的 JSON 一律拒绝，
+                // 以前只判 length()==0，随手粘贴的 JSON 也会"导入成功"却什么都没恢复。
+                if (!isBackupJson(obj)) return@runCatching false
                 val map = HashMap<String, Any?>()
                 val keys = obj.keys()
                 while (keys.hasNext()) {
@@ -344,9 +345,21 @@ fun BackupPage(
                         pendingImportMap = emptyMap()
                         if (map.isNotEmpty()) {
                             prefs.import(map)
-                            toast(ctx, res.getString(R.string.backup_imported_file))
-                            // 语言被导入改动时重建，避免 Activity 的 base context 仍是旧语言
-                            if (map["app_lang"] != null) (ctx as? android.app.Activity)?.recreate()
+                            val ok = prefs.lastImportOk
+                            if (ok) {
+                                toast(ctx, res.getString(R.string.backup_imported_file))
+                                // 语言被导入改动时：站内切语言走 pushToSystem 写回系统，导入也要同步，
+                                // 否则 App 启动又用旧的 systemLang 覆盖回旧语言。非法值归一成""。
+                                if (map["app_lang"] != null) {
+                                    val lang = map["app_lang"]?.toString().orEmpty()
+                                        .takeIf { it in com.preciseclock.lh.LocaleHelper.SUPPORTED } ?: ""
+                                    com.preciseclock.lh.LocaleHelper.pushToSystem(ctx, lang)
+                                    com.preciseclock.lh.LocaleHelper.initAppLocale(lang)
+                                    (ctx as? android.app.Activity)?.recreate()
+                                }
+                            } else {
+                                toast(ctx, res.getString(R.string.backup_import_failed))
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColorsPrimary(),
@@ -369,6 +382,19 @@ private val IMPORT_LABELS = mapOf(
     "auto_check_update" to "自动检查更新", "event_remind" to "到点提醒",
     "time_format" to "时间格式", "font_size" to "字号", "clock_font" to "时钟字体"
 )
+
+/**
+ * 判断一段 JSON 是否是本应用的备份：必须带 schema 或 app_version 之一，
+ * 且要能解析出至少一个已知设置键。挡住 {"foo":1} 这类合法但无关的 JSON。
+ */
+private fun isBackupJson(obj: JSONObject): Boolean {
+    if (obj.length() == 0) return false
+    if (!obj.has("schema") && !obj.has("app_version")) return false
+    // 只有版本标记、没有任何真实设置也可疑：再要求命中至少一个已知键
+    return IMPORT_LABELS.keys.any { obj.has(it) } ||
+        obj.has("events") || obj.has("source_state") || obj.has("calib") ||
+        obj.has("theme_mode") || obj.has("poetry_api") || obj.has("island_mode")
+}
 
 /** 把待导入的键值拼成可读预览，值做了截断，避免一段 base64 把弹窗撑爆。 */
 private fun importPreview(map: Map<String, Any?>): String = buildString {
