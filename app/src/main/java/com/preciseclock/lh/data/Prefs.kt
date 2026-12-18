@@ -590,8 +590,12 @@ class Prefs private constructor(ctx: Context) {
      * 导出成 JSON 用的扁平表。
      * schema 用来标记备份格式版本：以后字段增删可以按它决定怎么读，
      * 老备份里没有这个键（当作 schema = 1）也不会炸。
+     *
+     * [embedFiles]：是否把自定义字体/图标文件内容做 Base64 塞进备份。
+     * 复制到剪贴板时传 false——文件可达数 MB，Base64 后更大，写进系统剪贴板会明显卡顿，
+     * 而且剪贴板本就不适合传大块数据；保存到文件时传 true，换机后字体/图标才能跟着备份走。
      */
-    fun export(): Map<String, Any?> = mapOf(
+    fun export(embedFiles: Boolean = true): Map<String, Any?> = mapOf(
         "schema" to SCHEMA,
         "app_version" to com.preciseclock.lh.BuildConfig.VERSION_NAME,
         "theme_mode" to themeMode,
@@ -678,8 +682,8 @@ class Prefs private constructor(ctx: Context) {
         "calib" to com.preciseclock.lh.time.Clock.exportCalib(),
         "pos_x" to posX,
         "pos_y" to posY,
-        "font_b64" to readFileB64(java.io.File(java.io.File(appCtx.filesDir, "fonts"), customFontFile)),
-        "island_icon_b64" to readFileB64(java.io.File(islandIconPath.ifBlank { "" }))
+        "font_b64" to if (embedFiles) readFileB64(java.io.File(java.io.File(appCtx.filesDir, "fonts"), customFontFile)) else null,
+        "island_icon_b64" to if (embedFiles) readFileB64(java.io.File(islandIconPath.ifBlank { "" })) else null
     )
 
     fun import(map: Map<String, Any?>) {

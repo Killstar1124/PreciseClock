@@ -163,7 +163,7 @@ fun BackupPage(
             // 不直接覆盖：先弹确认，预览将覆盖的字段。
             pendingImportMap = map
             pendingImportSource = "file"
-        }.onFailure { toast(ctx, res.getString(R.string.backup_parse_failed)) }
+        }.onFailure { toast(ctx, res.getString(R.string.backup_parse_failed), useSystem = true) }
     }
 
     // 导出为文件：走系统文件保存选择器（SAF），让用户自选保存位置落盘，不拉起分享面板。
@@ -195,12 +195,22 @@ fun BackupPage(
                 onClick = {
                     // schema/app_version 也写进备份：以后字段变了能按版本决定怎么读，
                     // 用户拿着备份也能看出这是哪个版本导出的。
-                    // 同保存到文件：export() 读文件 + Base64 + JSON 格式化放 IO 线程，避免点击卡顿。
+                    // 剪贴板导出用 embedFiles=false：不塞字体/图标的 Base64（可达数 MB），
+                    // 否则写进系统剪贴板会明显卡顿；要连字体一起备份请用「保存到文件」。
                     scope.launch {
-                        val json = withContext(Dispatchers.IO) { JSONObject(prefs.export()).toString(2) }
-                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("precise_clock_config", json))
-                        toast(ctx, res.getString(R.string.backup_copied))
+                        val ok = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val json = JSONObject(prefs.export(embedFiles = false)).toString(2)
+                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("precise_clock_config", json))
+                                true
+                            }.getOrDefault(false)
+                        }
+                        // 明确切回主线程、强制系统 Toast 再提示一次：Snackbar 宿主在子页
+                        // 可能被遮住，系统 Toast 一定浮在最上层，用户能确实看到导出结果。
+                        withContext(Dispatchers.Main) {
+                            toast(ctx, res.getString(if (ok) R.string.backup_copied else R.string.backup_export_failed), useSystem = true)
+                        }
                     }
                 }
             )
@@ -304,7 +314,10 @@ fun BackupPage(
                 val obj = JSONObject(text)
                 // 必须是本应用的备份：空对象或 {"foo":1} 这类合法但无关的 JSON 一律拒绝，
                 // 以前只判 length()==0，随手粘贴的 JSON 也会"导入成功"却什么都没恢复。
-                if (!isBackupJson(obj)) return@runCatching false
+                if (!isBackupJson(obj)) {
+                    toast(ctx, res.getString(R.string.backup_parse_failed), useSystem = true)
+                    return@runCatching false
+                }
                 val map = HashMap<String, Any?>()
                 val keys = obj.keys()
                 while (keys.hasNext()) {
@@ -315,7 +328,8 @@ fun BackupPage(
                 pendingImportMap = map
                 pendingImportSource = "clipboard"
                 true // 已转入确认弹窗，关闭输入弹窗
-            }.getOrDefault(false)
+            }.onFailure { toast(ctx, res.getString(R.string.backup_parse_failed), useSystem = true) }
+                .getOrDefault(false)
         }
     )
 
@@ -362,7 +376,7 @@ fun BackupPage(
                             prefs.import(map)
                             val ok = prefs.lastImportOk
                             if (ok) {
-                                toast(ctx, res.getString(R.string.backup_imported_file))
+                                toast(ctx, res.getString(R.string.backup_imported_file), useSystem = true)
                                 // 语言被导入改动时：站内切语言走 pushToSystem 写回系统，导入也要同步，
                                 // 否则 App 启动又用旧的 systemLang 覆盖回旧语言。非法值归一成""。
                                 if (map["app_lang"] != null) {
@@ -373,7 +387,7 @@ fun BackupPage(
                                     (ctx as? android.app.Activity)?.recreate()
                                 }
                             } else {
-                                toast(ctx, res.getString(R.string.backup_import_failed))
+                                toast(ctx, res.getString(R.string.backup_import_failed), useSystem = true)
                             }
                         }
                     },
@@ -526,8 +540,10 @@ fun ChangelogPage(
     }
 }
 
-internal fun toast(ctx: Context, msg: String) {
-    if (AppSnackbar.attached) {
+internal fun toast(ctx: Context, msg: String, useSystem: Boolean = false) {
+    // useSystem=true 时强制走系统 Toast：Snackbar 宿主在某些子页/弹窗时序下可能不可见，
+    // 而系统 Toast 一定浮在最上层，适合「导出完成」这类必须看到的确认。
+    if (!useSystem && AppSnackbar.attached) {
         AppSnackbar.show(msg)
     } else {
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()

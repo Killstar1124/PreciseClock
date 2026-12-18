@@ -34,8 +34,13 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
         "2.22", "2026-12-18", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
-                "修复备份导出卡顿：序列化、字体/图标编码与写盘改为后台执行，点击不再卡住界面",
-                "Fix: moved backup export off the main thread so serializing, font/icon encoding and file writing no longer freeze the UI",
+                "修复备份导出卡顿：导出改到后台线程执行；复制到剪贴板时不再嵌入字体/图标的大体积 Base64，改为只带路径的精简备份，瞬间完成；需要连字体一起备份请用「保存到文件」",
+                "Fix: backup export now runs off the main thread; copying to clipboard no longer embeds large font/icon Base64 — it uses a compact backup with paths only, so it completes instantly. Use \"Save to file\" to include fonts",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复备份导出与导入没有提示：导出成功、导入成功/失败、解析失败均改用系统 Toast 明确提示",
+                "Fix: backup export/import now give clear feedback — success, failure and parse errors all show a system toast",
             ),
             ChangelogEntry(
                 ChangelogCategory.Improved,
@@ -44,8 +49,8 @@ val CHANGELOG: List<ChangelogVersion> = listOf(
             ),
             ChangelogEntry(
                 ChangelogCategory.Changed,
-                "版本代码回归日期标准：2.22 为 26121801（2026-12-18 第 1 次编译），此前 2.20/2.21 将版本号误填入日期位。因新代码低于 2.21，无法直接覆盖安装，请先导出配置备份并卸载旧版",
-                "Changed: versionCode returns to the date format — 2.22 is 26121801 (2026-12-18, 1st build); 2.20/2.21 had the version number in the date field. As this code is lower than 2.21, overwrite updates won't work — export a backup and uninstall the old version first",
+                "版本代码回归日期标准：2.22 为 26121802（2026-12-18 第 2 次编译），此前 2.20/2.21 将版本号误填入日期位。因新代码低于 2.21，无法直接覆盖安装，请先导出配置备份并卸载旧版",
+                "Changed: versionCode returns to the date format — 2.22 is 26121802 (2026-12-18, 2nd build); 2.20/2.21 had the version number in the date field. As this code is lower than 2.21, overwrite updates won't work — export a backup and uninstall the old version first",
             ),
         ),
     ),
