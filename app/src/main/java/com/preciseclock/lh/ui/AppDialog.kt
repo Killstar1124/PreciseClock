@@ -16,9 +16,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
@@ -27,13 +29,18 @@ fun AppDialog(
     title: String,
     onDismissRequest: () -> Unit,
     summary: String? = null,
+    // 调用方可覆盖标题/摘要颜色（如赞赏弹窗开启壁纸取色时用 primary）；null 走主题默认。
+    titleColor: Color? = null,
+    summaryColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     if (LocalUiStyle.current != "material") {
         OverlayDialog(
             show = show,
             title = title,
+            titleColor = titleColor ?: DialogDefaults.titleColor(),
             summary = summary,
+            summaryColor = summaryColor ?: DialogDefaults.summaryColor(),
             onDismissRequest = onDismissRequest,
             content = content,
         )
@@ -56,7 +63,7 @@ fun AppDialog(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = androidx.compose.material3.AlertDialogDefaults.titleContentColor,
+                    color = titleColor ?: androidx.compose.material3.AlertDialogDefaults.titleContentColor,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
                 if (summary != null) {
@@ -64,7 +71,7 @@ fun AppDialog(
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = androidx.compose.material3.AlertDialogDefaults.textContentColor,
+                        color = summaryColor ?: androidx.compose.material3.AlertDialogDefaults.textContentColor,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }

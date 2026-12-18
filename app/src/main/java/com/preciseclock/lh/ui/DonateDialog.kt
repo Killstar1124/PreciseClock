@@ -43,6 +43,9 @@ fun DonateDialog(show: Boolean, monet: Boolean, onDismiss: () -> Unit) {
         show = show,
         title = stringResource(R.string.donate_heading),
         summary = stringResource(R.string.donate_summary),
+        // 开壁纸取色时，标题与「感谢您的支持」一起跟随 primary，和赞赏码同色。
+        titleColor = if (monet) markColor else null,
+        summaryColor = if (monet) markColor else null,
         onDismissRequest = onDismiss
     ) {
         // 外层列不滚动：底部按钮常驻。屏幕很矮时只有中间的码可以滑动，不会把按钮挤出去。

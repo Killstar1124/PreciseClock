@@ -20,9 +20,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -129,6 +133,7 @@ fun BackupPage(
     val styles = appTextStyles()
     val ctx = LocalContext.current
     val res = LocalResources.current
+    val scope = rememberCoroutineScope()
     var showImportDialog by remember { mutableStateOf(false) }
     // 重置现在会连事件、校准与自定义源一起清（不可恢复），先弹一次确认
     var showResetDialog by remember { mutableStateOf(false) }
@@ -162,15 +167,22 @@ fun BackupPage(
     }
 
     // 导出为文件：走系统文件保存选择器（SAF），让用户自选保存位置落盘，不拉起分享面板。
+    // prefs.export() 会读字体/图标文件做 Base64，几 MB 的字体在主线程做会明显卡顿，
+    // 所以序列化与写盘全放到 IO 线程，主线程只发结果 Toast。
     val exportToFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        runCatching {
-            val json = JSONObject(prefs.export()).toString(2)
-            ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
-            toast(ctx, res.getString(R.string.backup_exported_file))
-        }.onFailure { toast(ctx, res.getString(R.string.backup_export_failed)) }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = JSONObject(prefs.export()).toString(2)
+                    ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                    true
+                }.getOrDefault(false)
+            }
+            toast(ctx, res.getString(if (ok) R.string.backup_exported_file else R.string.backup_export_failed))
+        }
     }
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
@@ -182,11 +194,14 @@ fun BackupPage(
                 startAction = { LeadingIcon(AppIcons.database) },
                 onClick = {
                     // schema/app_version 也写进备份：以后字段变了能按版本决定怎么读，
-                    // 用户拿着备份也能看出这是哪个版本导出的
-                    val json = JSONObject(prefs.export()).toString(2)
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("precise_clock_config", json))
-                    toast(ctx, res.getString(R.string.backup_copied))
+                    // 用户拿着备份也能看出这是哪个版本导出的。
+                    // 同保存到文件：export() 读文件 + Base64 + JSON 格式化放 IO 线程，避免点击卡顿。
+                    scope.launch {
+                        val json = withContext(Dispatchers.IO) { JSONObject(prefs.export()).toString(2) }
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("precise_clock_config", json))
+                        toast(ctx, res.getString(R.string.backup_copied))
+                    }
                 }
             )
             },

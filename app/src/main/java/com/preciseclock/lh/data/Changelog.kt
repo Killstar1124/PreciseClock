@@ -31,6 +31,25 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.22", "2026-12-18", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "修复备份导出卡顿：序列化、字体/图标编码与写盘改为后台执行，点击不再卡住界面",
+                "Fix: moved backup export off the main thread so serializing, font/icon encoding and file writing no longer freeze the UI",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "开启壁纸取色时，赞赏弹窗的标题与「感谢您的支持」文字跟随壁纸主色",
+                "Improved: with wallpaper colors on, the donate dialog title and the \"Thanks for your support\" text follow the wallpaper primary color",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Changed,
+                "版本代码回归日期标准：2.22 为 26121801（2026-12-18 第 1 次编译），此前 2.20/2.21 将版本号误填入日期位。因新代码低于 2.21，无法直接覆盖安装，请先导出配置备份并卸载旧版",
+                "Changed: versionCode returns to the date format — 2.22 is 26121801 (2026-12-18, 1st build); 2.20/2.21 had the version number in the date field. As this code is lower than 2.21, overwrite updates won't work — export a backup and uninstall the old version first",
+            ),
+        ),
+    ),
+    ChangelogVersion(
         "2.21", "2026-12-18", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,
