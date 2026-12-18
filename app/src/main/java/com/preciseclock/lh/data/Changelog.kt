@@ -31,6 +31,30 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.21", "2026-12-18", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "应用内下载 APK 时优化进度条刷新，避免频繁更新导致的进度条跳动",
+                "Fix: smoothed APK download progress updates so the bar no longer jitters",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "捐赠名单改为从仓库实时拉取，不再内置写死的名单；显示的都是真实拉取到的数据",
+                "Improved: the donor list is now fetched live from the repository instead of a bundled hard-coded list",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "捐赠名单改为每天首次打开 App 时自动刷新一次，同一天重复打开不再请求；拉取失败时显示上次成功获取的内容",
+                "Improved: the donor list refreshes once a day on first open; later opens that day skip the request and a failed fetch keeps the last successful list",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "增加多个下载镜像，提升捐赠名单在国内网络的拉取成功率",
+                "Improved: added more mirrors so the donor list loads more reliably on domestic networks",
+            ),
+        ),
+    ),
+    ChangelogVersion(
         "2.20", "2026-12-18", listOf(
             ChangelogEntry(
                 ChangelogCategory.Added,

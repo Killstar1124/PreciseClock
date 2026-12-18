@@ -53,8 +53,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // 版本名只显示主版本，形如 2.20；日期序号只留在 versionCode 里用于递增，不再对外展示。
-        versionCode = 26122001
-        versionName = "2.20"
+        versionCode = 26122101
+        versionName = "2.21"
     }
 
     signingConfigs {

@@ -127,7 +127,8 @@
     <string name="donation_list_thanks">Thanks to every supporter</string>
     <string name="donation_list_summary">Supporters: %1$d · total %2$s</string>
     <string name="donation_anonymous">Anonymous</string>
-    <string name="donation_empty">No donations yet</string>
+    <string name="donation_loading">Loading the latest list…</string>
+    <string name="donation_load_failed">Failed to load the list. Check your connection and retry.</string>
 
     <!-- About page -->
     <string name="about_developer">Developer</string>

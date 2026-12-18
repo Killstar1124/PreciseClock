@@ -90,12 +90,24 @@ fun UpdateDialog(
         val url = shown.apkUrl ?: return
         showDownload = true
         dlState = DlState.Downloading(0)
+        // 进度节流：下载每读 64KB 就回调一次，Miuix 进度条对 progress 变化带平滑动画，
+        // 高频更新会让动画不断被打断重定向、看起来"抽搐"。这里只在百分比真正变化
+        // 且距上次更新超过 120ms 时才写状态，兼顾流畅与刷新感。
+        var lastPercent = -1
+        var lastAt = 0L
         downloadJob = scope.launch {
             val res = runCatching {
                 Updater.downloadApk(ctx, url, { p ->
-                    dlState = DlState.Downloading(if (p < 0) 0 else p)
+                    val percent = if (p < 0) 0 else p
+                    val now = System.currentTimeMillis()
+                    if (percent != lastPercent && now - lastAt >= 120L) {
+                        lastPercent = percent
+                        lastAt = now
+                        dlState = DlState.Downloading(percent)
+                    }
                 }, shown.apkSha256)
             }
+            // 下载完成/失败时强制写一次最终态，确保进度条到 100% 或显示失败。
             res.onSuccess { dlState = DlState.Ready(it) }
             // 主动取消后 job 已非 active，不再回写失败态、不弹错误提示。
             res.onFailure {

@@ -5,6 +5,10 @@ import com.preciseclock.lh.data.Prefs
 import com.preciseclock.lh.time.AutoSync
 import com.preciseclock.lh.time.Clock
 import com.preciseclock.lh.time.Sources
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * 进程入口。
@@ -15,6 +19,9 @@ import com.preciseclock.lh.time.Sources
  * 放到 Application 后，只要进程活着就会按间隔同步。
  */
 class PreciseClockApp : Application() {
+
+    /** 进程级后台任务作用域（捐赠名单每日刷新等一次性 IO）。 */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -27,6 +34,11 @@ class PreciseClockApp : Application() {
         step("events") { com.preciseclock.lh.data.Events.load(this, normalize = false) }
         // 读回上次的一言：首页冷启动直接显示缓存句，缓存期内不再联网，避免几秒后跳变。
         step("poem") { com.preciseclock.lh.data.PoemStore.init(this) }
+        // 捐赠名单：恢复磁盘缓存供页面立即显示，并在每天首次打开时异步拉取一次。
+        step("donors") {
+            com.preciseclock.lh.data.Donors.init(this)
+            scope.launch { com.preciseclock.lh.data.Donors.refreshIfNewDay() }
+        }
         // 系统「应用 → 语言」优先：用户在系统里显式选过语言就采用它。
         // 系统里没有显式选择时 systemLang 返回空串，此时绝不能回写 prefs——
         // 老版本用户的站内设置会被静默清成「跟随系统」。

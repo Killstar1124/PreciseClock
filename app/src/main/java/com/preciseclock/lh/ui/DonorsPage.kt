@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,11 +36,10 @@ fun DonorsPage(
 ) {
     val scheme = appColors()
     val styles = appTextStyles()
-    // 每次进入本页自动拉一次最新名单；失败回退本地内置（fetch 内部处理）。
-    var donors by remember { mutableStateOf(Donors.recentFirst()) }
-    LaunchedEffect(Unit) {
-        donors = Donors.fetch().first
-    }
+    // 名单由 App 启动时每天刷新一次（Donors.refreshIfNewDay），页面只订阅结果只读显示。
+    // 不再每次进入页面都拉，避免一天内重复请求；列表为空说明还没拉到过（失败或首次）。
+    val donors by Donors.list.collectAsState()
+    val loading = donors.isEmpty()
     val tThanks = stringResource(R.string.donation_list_thanks)
     val tList = stringResource(R.string.donation_list)
     // 统计基于当前展示的名单，而不是写死本地常量，网络名单更新后人数/金额同步。
@@ -65,12 +62,14 @@ fun DonorsPage(
 
         groupTitle(tList)
         groupCard {
-            if (donors.isEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
-                    Text(text = stringResource(R.string.donation_empty), style = styles.body2, color = scheme.onSurfaceVariantSummary)
+            when {
+                loading -> Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
+                    Text(text = stringResource(R.string.donation_loading), style = styles.body2, color = scheme.onSurfaceVariantSummary)
                 }
-            } else {
-                donors.forEachIndexed { index, donor ->
+                donors.isEmpty() -> Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
+                    Text(text = stringResource(R.string.donation_load_failed), style = styles.body2, color = scheme.onSurfaceVariantSummary)
+                }
+                else -> donors.forEachIndexed { index, donor ->
                     DonorRow(donor, tAnonymous, scheme, styles)
                     if (index != donors.lastIndex) DonorDivider()
                 }
