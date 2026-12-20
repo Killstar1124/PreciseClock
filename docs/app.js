@@ -74,6 +74,17 @@
     });
   }, { passive: true });
 
+  // ---------- 双主题切换 ----------
+  var themeBtns = document.querySelectorAll('.theme-btn');
+  var themePreview = document.getElementById('theme-preview');
+  each(themeBtns, function (btn) {
+    btn.addEventListener('click', function () {
+      each(themeBtns, function (b) { b.className = 'theme-btn'; });
+      btn.className = 'theme-btn active';
+      if (themePreview) themePreview.setAttribute('data-mode', btn.getAttribute('data-theme'));
+    });
+  });
+
   // ---------- 平滑锚点 ----------
   each(document.querySelectorAll('a[href^="#"]'), function (a) {
     a.addEventListener('click', function (e) {
