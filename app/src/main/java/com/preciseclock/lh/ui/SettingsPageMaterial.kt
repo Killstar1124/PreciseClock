@@ -175,13 +175,12 @@ fun SettingsPageMaterial(
             ),
         )
 
-        // 运行：后台保活（电池优化 / 自启动），从「显示」页移来。
+        // 运行：后台保活（电池优化 / 自启动），两行放进同一个 SegmentedColumn，
+        // 共享 16dp 大圆角外壳，不再拆成两个独立小圆角卡片。
         SegmentedColumn(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
             title = stringResource(R.string.group_survival),
-            content = listOf(
-                { SurvivalRowsMaterial() },
-            ),
+            content = survivalRowsMaterial(),
         )
     }
 }

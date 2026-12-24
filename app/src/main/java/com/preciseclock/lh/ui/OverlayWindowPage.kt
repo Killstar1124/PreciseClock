@@ -13,6 +13,8 @@ import com.preciseclock.lh.overlay.OverlayController
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import com.preciseclock.lh.ui.MArrowPreference as ArrowPreference
+import com.preciseclock.lh.ui.MDropdownPreference as DropdownPreference
+import com.preciseclock.lh.ui.MSliderPreference as SliderPreference
 import com.preciseclock.lh.ui.MSwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -35,6 +37,11 @@ fun OverlayWindowPage(
     val tAppearance = stringResource(R.string.group_appearance)
     val tInteraction = stringResource(R.string.group_interaction)
     val tPosition = stringResource(R.string.group_position)
+    val deletePosLabels = listOf(
+        stringResource(R.string.delete_pos_0),
+        stringResource(R.string.delete_pos_1),
+        stringResource(R.string.delete_pos_2),
+    )
 
     PageList(contentPadding = contentPadding, scrollBehavior = scrollBehavior) {
         groupTitle(tWindow)
@@ -122,6 +129,68 @@ fun OverlayWindowPage(
                 startAction = { LeadingIcon(AppIcons.close) },
                 onCheckedChange = { prefs.dragToDelete = it }
             )
+            },
+            {
+                DropdownPreference(
+                    title = stringResource(R.string.delete_pos_title),
+                    summary = stringResource(R.string.delete_pos_summary),
+                    startAction = { LeadingIcon(AppIcons.move) },
+                    items = deletePosLabels,
+                    selectedIndex = prefs.deleteTargetPos,
+                    onSelectedIndexChange = { prefs.deleteTargetPos = it }
+                )
+            },
+            {
+                SliderPreference(
+                    title = stringResource(R.string.shatter_count_title),
+                    summary = stringResource(R.string.shatter_count_summary),
+                    value = prefs.shatterCount.toFloat(),
+                    onValueChange = { prefs.shatterCount = it.toInt() },
+                    valueText = "${prefs.shatterCount}",
+                    startAction = { LeadingIcon(AppIcons.layers) },
+                    valueRange = 24f..96f,
+                    steps = 11,
+                    showKeyPoints = false,
+                )
+            },
+            {
+                SliderPreference(
+                    title = stringResource(R.string.shatter_speed_title),
+                    summary = stringResource(R.string.shatter_speed_summary),
+                    value = prefs.shatterSpeed.toFloat(),
+                    onValueChange = { prefs.shatterSpeed = it.toInt() },
+                    valueText = "${prefs.shatterSpeed}%",
+                    startAction = { LeadingIcon(AppIcons.refresh) },
+                    valueRange = 50f..200f,
+                    steps = 14,
+                    showKeyPoints = false,
+                )
+            },
+            {
+                SliderPreference(
+                    title = stringResource(R.string.shatter_duration_title),
+                    summary = stringResource(R.string.shatter_duration_summary),
+                    value = prefs.shatterDuration.toFloat(),
+                    onValueChange = { prefs.shatterDuration = it.toInt() },
+                    valueText = "${prefs.shatterDuration}ms",
+                    startAction = { LeadingIcon(AppIcons.timer) },
+                    valueRange = 300f..1200f,
+                    steps = 8,
+                    showKeyPoints = false,
+                )
+            },
+            {
+                SliderPreference(
+                    title = stringResource(R.string.delete_snap_title),
+                    summary = stringResource(R.string.delete_snap_summary),
+                    value = prefs.deleteSnapScale.toFloat(),
+                    onValueChange = { prefs.deleteSnapScale = it.toInt() },
+                    valueText = "${prefs.deleteSnapScale}%",
+                    startAction = { LeadingIcon(AppIcons.tune) },
+                    valueRange = 120f..240f,
+                    steps = 11,
+                    showKeyPoints = false,
+                )
             },
         )
 

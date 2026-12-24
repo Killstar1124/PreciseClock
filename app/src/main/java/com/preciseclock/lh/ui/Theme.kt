@@ -165,27 +165,6 @@ fun AppTheme(
         } else ThemeController(schemeMode)
     }
 
-    val md3Colors: ColorScheme = remember(
-        monet, dark, amoled, accentSeed, colorSpec, paletteStyle
-    ) {
-        val scheme = ksuColorScheme(ctx, dark, monet, amoled)
-        if (monet && accentSeed != 0) {
-            // 用户选了强调色：覆盖 primary 系列（本 compose 版本无 seed→完整色板 API）。
-            // 容器色必须是实色：以前用 alpha 压出来的 primaryContainer 是半透明的，
-            // FAB、卡片这类「容器」一叠上去就透成背景色，图标看起来孤零零换了形状。
-            val seed = Color(accentSeed)
-            val container = if (dark) seed.blend(Color.White, 0.16f) else seed.blend(Color.White, 0.78f)
-            fun onColor(c: Color): Color =
-                if (c.luminance() > 0.5f) Color(0xFF1B1B1B) else Color.White
-            scheme.copy(
-                primary = seed,
-                onPrimary = onColor(seed),
-                primaryContainer = container,
-                onPrimaryContainer = onColor(container),
-            )
-        } else scheme
-    }
-
     val base = LocalDensity.current
     val scaled = remember(base, uiScale) {
         Density(density = base.density * uiScale, fontScale = base.fontScale)
@@ -197,25 +176,24 @@ fun AppTheme(
         }
     }
 
-    if (material) {
-        // Material（Mount）：用 KSU 同款 MaterialExpressiveTheme + materialkolor 动态色板，
-        // 不再用普通 MaterialTheme + 手写静态色板（那是观感差很多的根因）。
-        com.preciseclock.lh.ui.theme.KsuMaterialTheme(
-            dark = dark,
-            amoled = amoled,
-            seed = accentSeed,
-            paletteKey = paletteStyle,
-            spec2025 = colorSpec != "2021",
+    // 关键：两种风格必须走完全相同的组合树（只是 LocalUiStyle 与配色值不同）。
+    // 以前 if (material) { KsuMaterialTheme { ... } } else { MiuixTheme { ... } }
+    // 在切换 uiStyle 时会改变调用层级，导致其下的 AppRoot / NavDisplay 被整体 dispose 重建，
+    // NavDisplay 的预测返回回调在重建瞬间触发一次 onBack，表现就是「切风格直接弹回首页」。
+    // 统一套 KsuMaterialTheme + MiuixTheme，树结构恒定，切换只更新 CompositionLocal。
+    com.preciseclock.lh.ui.theme.KsuMaterialTheme(
+        dark = dark,
+        amoled = amoled,
+        seed = accentSeed,
+        paletteKey = paletteStyle,
+        spec2025 = colorSpec != "2021",
+    ) {
+        CompositionLocalProvider(
+            top.yukonga.miuix.kmp.theme.LocalContentColor provides
+                if (material) MaterialTheme.colorScheme.onSurface
+                else MiuixTheme.colorScheme.onBackground
         ) {
-            // 页面里仍有 Miuix 组件（弹窗宿主等），它们的默认文字色取自 Miuix 的
-            // LocalContentColor；同步成 M3 的 onSurface，避免一页两套底色。
-            CompositionLocalProvider(
-                top.yukonga.miuix.kmp.theme.LocalContentColor provides MaterialTheme.colorScheme.onSurface
-            ) {
-                MiuixTheme(controller = controller) { body() }
-            }
+            MiuixTheme(controller = controller) { body() }
         }
-    } else {
-        MiuixTheme(controller = controller) { body() }
     }
 }

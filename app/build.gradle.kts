@@ -53,8 +53,12 @@ android {
         minSdk = 26
         targetSdk = 37
         // 版本名只显示主版本，形如 2.20；日期序号只留在 versionCode 里用于递增，不再对外展示。
-        versionCode = 26121802
-        versionName = "2.22"
+        versionCode = 26122403
+        versionName = "2.30"
+        // 只打主流真机 ABI，去掉 x86/x86_64 模拟器库，减小安装包体积。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -107,7 +111,21 @@ android {
     }
 
     packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        resources {
+            // 依赖库各自带的许可证文件，内容重复且 App 内「引用项目」页已用 AboutLibraries 展示，
+            // 打包进去纯占体积，统一排除。
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/**/LICENSE"
+            excludes += "META-INF/**/LICENSE.txt"
+            excludes += "META-INF/**/NOTICE"
+            excludes += "META-INF/**/NOTICE.txt"
+            // Kotlin 模块元数据、依赖签名，运行时不需要。
+            excludes += "META-INF/*.kotlin_module"
+            excludes += "META-INF/*.version"
+            excludes += "META-INF/DEPENDENCIES"
+        }
+        // 只保留真机主流 ABI：x86/x86_64 仅模拟器用，去掉省体积。
+        jniLibs.excludes += listOf("x86", "x86_64")
     }
 
     // ---------- lint ----------
@@ -117,6 +135,8 @@ android {
         // 自适应图标必须放在 anydpi-v26，aapt2 不接受无版本限定符的 adaptive-icon；
         // minSdk 已是 26，这条目录提示属于工具口径，不构成真问题
         disable += setOf("ObsoleteSdkInt")
+        // 主动只打 arm ABI 以减小体积，ChromeOS 的 x86_64 提示不适用
+        disable += setOf("ChromeOsAbiSupport")
         // 图标是满幅设计稿，老式裁切提示不适用
         disable += setOf("IconLauncherShape")
         warningsAsErrors = true

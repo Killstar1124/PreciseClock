@@ -4,7 +4,8 @@ package com.preciseclock.lh.ui
 // 上游有两套完全不同的页面：
 //   - ColorPaletteScreenMiuix：GlassTopAppBar + 横版 2:1 预览卡 + 下拉配色；
 //   - ColorPaletteScreenMaterial：LargeFlexibleTopAppBar + 整机比例预览卡 + 色板按钮横排 + 4 段模式按钮。
-// 这里各自独立实现，不共用一套自适应代码。KSU 特有的导航手势/页面缩放/模块行数不搬。
+// 这里各自独立实现，不共用一套自适应代码。KSU 特有的导航手势/模块行数不搬；
+// 页面缩放已按上游 ColorPaletteScreen 的无极调节补齐（0.8–1.1 连续滑块 + 关键点吸附）。
 // 两套页面都自带顶栏，作为独立 NavDisplay entry 渲染（见 MainActivity 的 route == AppRoute.Theme）。
 
 import android.os.Build
@@ -176,6 +177,7 @@ private fun isDarkMode(prefs: Prefs): Boolean = when (prefs.themeMode) {
 @Composable
 private fun ThemePageMiuix(prefs: Prefs, onBack: () -> Unit, onHome: () -> Unit) {
     val context = LocalContext.current
+    var showScaleInput by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val enableBlur = prefs.blurEnabled && Build.VERSION.SDK_INT >= 33
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
@@ -328,20 +330,30 @@ private fun ThemePageMiuix(prefs: Prefs, onBack: () -> Unit, onHome: () -> Unit)
                         startAction = { LeadingIcon(AppIcons.blinds) },
                         onCheckedChange = { prefs.blurEnabled = it }
                     )
-                    val scaleIdx = scaleIndexOf(prefs.uiScale)
-                    MSliderPreference(
-                        value = scaleIdx.toFloat(),
-                        onValueChange = { v ->
-                            val i = v.roundToInt().coerceIn(0, UI_SCALES.lastIndex)
-                            prefs.uiScale = UI_SCALES[i]
-                        },
+                    // 对齐上游 KSU：整行 ArrowPreference 点击弹输入框，行下方滑块无极调节。
+                    var sliderValue by remember(prefs.uiScale) { mutableStateOf(prefs.uiScale) }
+                    MArrowPreference(
                         title = stringResource(R.string.settings_scale_title),
                         summary = stringResource(R.string.settings_scale_summary),
-                        valueText = "${(UI_SCALES[scaleIdx] * 100).roundToInt()}%",
+                        endActions = {
+                            Text(
+                                text = "${sliderValue.times(100).toInt()}%",
+                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = { showScaleInput = true },
+                        holdDownState = showScaleInput,
                         startAction = { LeadingIcon(AppIcons.textScale) },
-                        valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
-                        steps = UI_SCALES.size - 2,
-                        showKeyPoints = false,
+                        bottomAction = {
+                            top.yukonga.miuix.kmp.basic.Slider(
+                                value = sliderValue,
+                                onValueChange = { sliderValue = it },
+                                onValueChangeFinished = { prefs.uiScale = sliderValue },
+                                valueRange = UI_SCALE_MIN..UI_SCALE_MAX,
+                                showKeyPoints = true,
+                                keyPoints = UI_SCALE_KEY_POINTS,
+                            )
+                        },
                     )
                 }
             }
@@ -389,6 +401,22 @@ private fun ThemePageMiuix(prefs: Prefs, onBack: () -> Unit, onHome: () -> Unit)
                 }
             }
         }
+        // 界面缩放：点击百分比可精确输入（对齐上游 KSU 的 ScaleDialog）
+        InputDialog(
+            show = showScaleInput,
+            title = stringResource(R.string.settings_scale_title),
+            initial = (prefs.uiScale * 100).roundToInt().toString(),
+            label = stringResource(R.string.settings_scale_input_label),
+            summary = "80% - 110%",
+            onDismiss = { showScaleInput = false },
+            onConfirm = { text ->
+                val pct = text.trim().toIntOrNull()
+                if (pct == null) false else {
+                    prefs.uiScale = (pct.coerceIn(80, 110) / 100f)
+                    true
+                }
+            }
+        )
     }
 }
 
@@ -499,6 +527,7 @@ private fun MiuixIllustration(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemePageMaterial(prefs: Prefs, onBack: () -> Unit, onHome: () -> Unit) {
+    var showScaleInput by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val dark = isDarkMode(prefs)
     val amoled = prefs.amoled && dark
@@ -663,25 +692,39 @@ private fun ThemePageMaterial(prefs: Prefs, onBack: () -> Unit, onHome: () -> Un
              }
              // 页面缩放（KSU Material 主题页：手势之后、模块行数之前的 page scale 滑块）
              item {
-                 val scaleIdx = scaleIndexOf(prefs.uiScale)
                  MSliderPreference(
-                     value = scaleIdx.toFloat(),
-                     onValueChange = { v ->
-                         val i = v.roundToInt().coerceIn(0, UI_SCALES.lastIndex)
-                         prefs.uiScale = UI_SCALES[i]
-                     },
+                     value = prefs.uiScale,
+                     onValueChange = { v -> prefs.uiScale = v },
                      title = stringResource(R.string.settings_scale_title),
                      summary = stringResource(R.string.settings_scale_summary),
-                     valueText = "${(UI_SCALES[scaleIdx] * 100).roundToInt()}%",
+                     valueText = "${(prefs.uiScale * 100).roundToInt()}%",
+                     onValueTextClick = { showScaleInput = true },
                      startAction = { LeadingIcon(AppIcons.textScale) },
-                     valueRange = 0f..UI_SCALES.lastIndex.toFloat(),
-                     steps = UI_SCALES.size - 2,
-                     showKeyPoints = false,
+                     valueRange = UI_SCALE_MIN..UI_SCALE_MAX,
+                     steps = 0,
+                     showKeyPoints = true,
+                     keyPoints = UI_SCALE_KEY_POINTS,
                      modifier = Modifier.padding(horizontal = 16.dp),
                  )
              }
             item { Spacer(Modifier.height(16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) }
         }
+        // 界面缩放：点击百分比可精确输入（对齐上游 KSU 的 ScaleDialog）
+        InputDialog(
+            show = showScaleInput,
+            title = stringResource(R.string.settings_scale_title),
+            initial = (prefs.uiScale * 100).roundToInt().toString(),
+            label = stringResource(R.string.settings_scale_input_label),
+            summary = "80% - 110%",
+            onDismiss = { showScaleInput = false },
+            onConfirm = { text ->
+                val pct = text.trim().toIntOrNull()
+                if (pct == null) false else {
+                    prefs.uiScale = (pct.coerceIn(80, 110) / 100f)
+                    true
+                }
+            }
+        )
     }
 }
 

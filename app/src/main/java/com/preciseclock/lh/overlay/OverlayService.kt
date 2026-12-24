@@ -7,9 +7,12 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import androidx.core.graphics.get
+import androidx.core.graphics.withTranslation
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.text.SpannableString
 import android.text.SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.style.ForegroundColorSpan
 import android.graphics.drawable.GradientDrawable
@@ -45,7 +48,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * 悬浮时钟：前台服务 + WindowManager 直接添加原生 View（比 ComposeView 稳，不依赖 LifecycleOwner）。
@@ -221,7 +227,7 @@ class OverlayService : Service() {
      * 拖到它上面松手即删除；落入时放大变红提示。类似 dsh-go 宠物拖动时才出现 ×。
      * 纯展示窗口：FLAG_NOT_TOUCHABLE 让点击穿透到底下应用，不抢焦点、不吃触摸。
      */
-    private var deleteTarget: TextView? = null
+    private var deleteTarget: DeleteTargetView? = null
     private var deleteTargetParams: WindowManager.LayoutParams? = null
     /** 删除目标在屏幕上的矩形，拖动时判断胶囊中心是否落入。 */
     private var deleteTargetRect: android.graphics.Rect? = null
@@ -230,47 +236,98 @@ class OverlayService : Service() {
     /** 删除目标的落入动画进度 0..1：0=默认，1=放大变红。用动画器平滑推进，避免大小瞬间跳变。 */
     private var deleteHighlightProgress = 0f
     private var deleteHighlightAnim: android.animation.ValueAnimator? = null
+
+    /** 悬浮窗当前解析出的配色，供拖入删除时生成同色碎片（不含 ✕ 的红色）。 */
+    private var resolvedOutlineColor: Int = Color.argb(200, 255, 190, 60)
+    private var resolvedTextColor: Int = Color.WHITE
+    private var resolvedMsColor: Int = Color.WHITE
+    private var resolvedBgColor: Int = Color.TRANSPARENT
+    /** 碎片发散层与动画器，退出/销毁时统一清理。 */
+    private var shatterView: ShatterView? = null
+    private var shatterAnim: android.animation.ValueAnimator? = null
+    /** 1/2：收敛阶段动画与"正在退场"标志，退场期间屏蔽触摸、detach 时一并取消。 */
+    private var convergeAnim: android.animation.ValueAnimator? = null
+    private var shatterClosing = false
+    /** 拖动合帧：一帧内多个 MOVE 只做一次 updateViewLayout，减少跨进程 IPC。 */
+    private var dragPending = false
+    private var dragTargetX = 0
+    private var dragTargetY = 0
+    private val dragFrameCallback = Choreographer.FrameCallback {
+        dragPending = false
+        val v = root ?: return@FrameCallback
+        val p = params ?: return@FrameCallback
+        if (p.x == dragTargetX && p.y == dragTargetY) return@FrameCallback
+        p.x = dragTargetX
+        p.y = dragTargetY
+        runCatching { wm.updateViewLayout(v, p) }
+        syncCloseHandlePosition()
+        if ((prefs.dragToDelete || moveUnlockUntilElapsed > SystemClock.elapsedRealtime()) &&
+            !prefs.pierceMode
+        ) {
+            highlightDeleteTarget(droppedOnDeleteTarget(p, v))
+            applyDragApproach(p, v)
+        }
+    }
+    /** 6：删除圆呼吸动画。3：淡入动画存引用，快速开关拖动时Cancel避免打架。 */
+    private var deleteBreathAnim: android.animation.ValueAnimator? = null
+    private var deleteAppearAnim: android.animation.ValueAnimator? = null
+    /** 6：锁定态回弹动画，detach 时取消。 */
+    private var reboundAnim: android.animation.ValueAnimator? = null
     /** 上一帧写入视图的主文字，内容相同则跳过 setValue，减少逐帧重绘。 */
     private var lastMainText: String? = null
+    /** 副行文字守卫，避免逐帧 setText 触发重排。 */
+    private var lastSubText: String? = null
+    /** 1：复用 Spannable 与 Span，避免每帧 new 对象。 */
+    private val mainSpanned = android.text.SpannableStringBuilder()
+    private var msSpan = ForegroundColorSpan(Color.WHITE)
+    private var msSpanColor = Color.WHITE
     /** 上一次 ✕ 定位时的文字，独立于文字更新判据，保证穿透模式每次文字变化都重新定位。 */
     private var lastHandleText: String? = null
 
-    /** 目标中心坐标与直径（px），随高亮放大一起更新。 */
-    private fun applyDeleteTargetLayout(w: Int, h: Int) {
+    /** 2：按当前屏幕尺寸与位置设置，重算删除圆窗口坐标与判定矩形（旋转/分屏后调用）。 */
+    private fun placeDeleteTarget() {
         val p = deleteTargetParams ?: return
-        val margin = (DELETE_TARGET_MARGIN_DP * resources.displayMetrics.density).toInt()
-        val sh = resources.displayMetrics.heightPixels
-        val sw = resources.displayMetrics.widthPixels
-        p.width = w
-        p.height = h
-        p.x = (sw - w) / 2
-        p.y = sh - margin - h
-        deleteTargetRect = android.graphics.Rect(p.x, p.y, p.x + w, p.y + h)
-        deleteTarget?.let { runCatching { wm.updateViewLayout(it, p) } }
-    }
-
-    /** 开始拖动时才挂上删除按钮。 */
-    private fun showDeleteTarget() {
-        if (deleteTarget != null) return
-        if (!prefs.dragToDelete || !Settings.canDrawOverlays(this)) return
+        val v = deleteTarget ?: return
         val dp = resources.displayMetrics.density
-        val size = (DELETE_TARGET_SIZE_DP * dp).toInt()
-        val label = TextView(this).apply {
-            text = "✕"
-            setTextColor(Color.WHITE)
-            textSize = 22f
-            gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0x99000000.toInt())
-                setStroke((1.5f * dp).toInt(), 0x66FFFFFF.toInt())
-            }
-            // 淡入：从透明渐变到半透明底
-            alpha = 0f
-        }
         val margin = (DELETE_TARGET_MARGIN_DP * dp).toInt()
         val sh = resources.displayMetrics.heightPixels
         val sw = resources.displayMetrics.widthPixels
+        val baseRadius = DELETE_TARGET_SIZE_DP * dp / 2f
+        val centerY = sh - margin - baseRadius
+        val centerX = when (prefs.deleteTargetPos) {
+            1 -> margin + baseRadius
+            2 -> sw - margin - baseRadius
+            else -> sw / 2f
+        }
+        p.x = (centerX - p.width / 2f).toInt()
+        p.y = (centerY - p.height / 2f).toInt()
+        runCatching { wm.updateViewLayout(v, p) }
+        updateDeleteTargetRect()
+    }
+
+    /** 固定删除圆的视觉中心与当前判定矩形（半径取自画布实际绘制值，与视觉完全一致）。 */
+    private fun updateDeleteTargetRect() {
+        val p = deleteTargetParams ?: return
+        val v = deleteTarget ?: return
+        val cx = p.x + p.width / 2f
+        val cy = p.y + p.height / 2f
+        val half = v.visualRadius()
+        deleteTargetRect = android.graphics.Rect(
+            (cx - half).toInt(), (cy - half).toInt(),
+            (cx + half).toInt(), (cy + half).toInt(),
+        )
+    }
+
+    /** 开始拖动时才挂上删除按钮。 */
+    private fun showDeleteTarget(force: Boolean = false) {
+        if (deleteTarget != null) return
+        if (!force && !prefs.dragToDelete) return
+        if (!Settings.canDrawOverlays(this)) return
+        val dp = resources.displayMetrics.density
+        // 窗口给足画布余量（160dp），圆心画在窗口正中，半径由 Canvas 按动画直接算，永不裁边。
+        val size = (160f * dp).toInt()
+        val baseRadius = DELETE_TARGET_SIZE_DP * dp / 2f
+        val view = DeleteTargetView(this, baseRadius, dp).apply { appear = 0f }
         val lp = WindowManager.LayoutParams(
             size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -278,28 +335,58 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = (sw - size) / 2
-            y = sh - margin - size
-        }
-        deleteTargetRect = android.graphics.Rect(lp.x, lp.y, lp.x + size, lp.y + size)
+        ).apply { gravity = Gravity.TOP or Gravity.START }
         try {
-            wm.addView(label, lp)
-            deleteTarget = label
+            wm.addView(view, lp)
+            deleteTarget = view
             deleteTargetParams = lp
             overDeleteTarget = false
             deleteHighlightProgress = 0f
-            // 淡入：从透明渐显 + 从小到大，出现更连贯
-            label.scaleX = 0.7f
-            label.scaleY = 0.7f
-            label.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            placeDeleteTarget()
+            // 3：淡入动画存引用，避免与后续呼吸/新删除圆打架。
+            deleteAppearAnim?.cancel()
+            android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 180L
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { anim ->
+                    view.appear = anim.animatedValue as Float
+                    updateDeleteTargetRect()
+                }
+                deleteAppearAnim = this
+                start()
+            }
+            // 6：静止拖动时轻微呼吸（±3%），提示可拖过来；落入高亮时暂停复用。
+            startDeleteBreath()
         } catch (e: Exception) {
             deleteTarget = null
             deleteTargetParams = null
             deleteTargetRect = null
             com.preciseclock.lh.CrashReporter.note(this, "overlay/delete-target", e)
+        }
+    }
+
+    /** 8：创建并复用删除圆呼吸动画（淡入结束后启动，落入高亮时 pause/resume）。 */
+    private fun startDeleteBreath() {
+        val v = deleteTarget ?: return
+        // 7：快速反复拖动时若淡入尚未结束，先取消它再启动呼吸，避免争抢 appear。
+        deleteAppearAnim?.cancel()
+        deleteAppearAnim = null
+        v.appear = 1f
+        deleteBreathAnim?.cancel()
+        android.animation.ValueAnimator.ofFloat(0.97f, 1.03f).apply {
+            startDelay = 200L
+            duration = 1100L
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                if (!overDeleteTarget) {
+                    v.appear = anim.animatedValue as Float
+                    updateDeleteTargetRect()
+                }
+            }
+            deleteBreathAnim = this
+            start()
         }
     }
 
@@ -311,11 +398,24 @@ class OverlayService : Service() {
     private fun highlightDeleteTarget(on: Boolean) {
         if (overDeleteTarget == on) return
         overDeleteTarget = on
-        // 落入时给一下震动，明确告诉用户松手就删
-        if (on && prefs.haptic) {
-            (deleteTarget ?: root)?.performHapticFeedback(
-                HapticFeedbackConstants.KEYBOARD_TAP
-            )
+        if (on) {
+            // 4/7：进入吸附圈——暂停复用中的呼吸动画、恢复满尺寸、轻震提示松手即删
+            deleteBreathAnim?.pause()
+            deleteTarget?.appear = 1f
+            updateDeleteTargetRect()
+            if (prefs.haptic) {
+                (deleteTarget ?: root)?.performHapticFeedback(
+                    HapticFeedbackConstants.KEYBOARD_TAP
+                )
+            }
+        } else {
+            // 8：离开吸附圈优先 resume 已有呼吸动画，不重建对象
+            val existing = deleteBreathAnim
+            if (existing != null && existing.isRunning) {
+                existing.resume()
+            } else {
+                startDeleteBreath()
+            }
         }
         deleteHighlightAnim?.cancel()
         val target = if (on) 1f else 0f
@@ -331,29 +431,54 @@ class OverlayService : Service() {
         }
     }
 
-    /** 按落入进度 0..1 更新删除目标的大小、颜色与描边，供动画逐帧调用。 */
+    /** 按落入进度 0..1 更新删除圆的绘制半径与配色（Canvas 直接画，永不裁边）。 */
     private fun applyDeleteTargetStyle(p: Float) {
         val v = deleteTarget ?: return
-        val dp = resources.displayMetrics.density
-        val size = (DELETE_TARGET_SIZE_DP * (1f + 0.35f * p) * dp).toInt()
-        applyDeleteTargetLayout(size, size)
-        val bg = v.background as? GradientDrawable ?: return
-        // 底色：0x99000000（半透明黑）→ 0xFFD32F2F（不透明红）
-        bg.setColor(blendArgb(0x99000000.toInt(), 0xFFD32F2F.toInt(), p))
-        bg.setStroke(((1.5f + 0.5f * p) * dp).toInt(), blendArgb(0x66FFFFFF.toInt(), 0xAAFFFFFF.toInt(), p))
-        v.textSize = 22f + 2f * p
+        v.progress = p
+        updateDeleteTargetRect()
     }
 
-    /** 两个 ARGB 颜色按 t 线性插值。 */
-    private fun blendArgb(from: Int, to: Int, t: Float): Int {
-        val a = (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t).toInt()
-        val r = (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt()
-        val g = (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt()
-        val b = (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt()
+    /** 6：从悬浮窗真实绘制像素采样颜色，碎片完全还原当前实际外观（含流光渐变）。 */
+    private fun sampleHostColors(host: View): List<Int>? {
+        val w = host.width
+        val h = host.height
+        if (w <= 0 || h <= 0) return null
+        return runCatching {
+            val sw = w.coerceAtMost(64)
+            val sh = h.coerceAtMost(64)
+            val bmp = androidx.core.graphics.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.scale(sw / w.toFloat(), sh / h.toFloat())
+            host.draw(canvas)
+            val out = LinkedHashSet<Int>()
+            // 沿水平中线采样（文字/轮廓/流光集中处），以及四角边缘（描边）。
+            for (i in 0 until 16) {
+                val x = (i * (sw - 1) / 15f).toInt()
+                for (y in listOf(sh / 2, 2, sh - 3)) {
+                    val c = bmp[x, y.coerceIn(0, sh - 1)]
+                    if (Color.alpha(c) > 80) out.add(c)
+                }
+            }
+            bmp.recycle()
+            out.toList().take(8)
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 碎片用色提亮：低透明或不仿射的暗描边色向白色提一档，保留色相但保证可见。 */
+    private fun brightenForShard(color: Int): Int {
+        val a = Color.alpha(color).coerceAtLeast(230)
+        val toWhite = 0.38f
+        val r = (Color.red(color) + (255 - Color.red(color)) * toWhite).toInt()
+        val g = (Color.green(color) + (255 - Color.green(color)) * toWhite).toInt()
+        val b = (Color.blue(color) + (255 - Color.blue(color)) * toWhite).toInt()
         return Color.argb(a, r, g, b)
     }
 
     private fun hideDeleteTarget() {
+        deleteAppearAnim?.cancel()
+        deleteAppearAnim = null
+        deleteBreathAnim?.cancel()
+        deleteBreathAnim = null
         deleteHighlightAnim?.cancel()
         deleteHighlightAnim = null
         deleteTarget?.let { v -> runCatching { wm.removeView(v) } }
@@ -365,36 +490,250 @@ class OverlayService : Service() {
     }
 
     /**
-     * 落入删除目标后的退场：让 ✕ 从当前（放大变红）状态再放大一点并淡出，
-     * 动画结束才真正移除窗口并收起悬浮窗。这样"松手→删除"有连续反馈，不会卡一下。
+     * 落入删除目标后的「碎片发散」退场：悬浮窗本体立即隐藏，在原位生成一组以
+     * 轮廓色为主的细碎光屑，向四周炸开、旋转、缩小淡出；✕ 同步放大淡出（红色只属于 ✕）。
+     * 全部结束后才真正 closeWindowOnly。
      */
-    private fun animateDeleteThenClose(onEnd: () -> Unit) {
-        val v = deleteTarget
-        if (v == null) {
+    private fun animateShatterThenClose(
+        onEnd: () -> Unit,
+        burstCenter: Pair<Float, Float>? = null,
+        burstRadius: Float? = null,
+    ) {
+        val host = root
+        val p = params
+        if (host == null || p == null) {
             hideDeleteTarget()
             onEnd()
             return
         }
-        deleteHighlightAnim?.cancel()
-        v.animate().cancel()
-        v.animate()
-            .scaleX(1.35f).scaleY(1.35f)
-            .alpha(0f)
-            .setDuration(160L)
-            .setInterpolator(android.view.animation.AccelerateInterpolator())
-            .withEndAction {
-                hideDeleteTarget()
-                onEnd()
+        // 爆点优先取显式传入（穿透模式的独立 ✕ 小窗），否则取 ✕ 删除圆中心。
+        val dr = deleteTargetRect
+        val dp = resources.displayMetrics.density
+        val deleteCx = burstCenter?.first ?: dr?.centerX()?.toFloat()
+            ?: (resources.displayMetrics.widthPixels / 2f)
+        val deleteCy = burstCenter?.second ?: dr?.centerY()?.toFloat()
+            ?: (resources.displayMetrics.heightPixels - 56f * dp)
+        val ringRadius = burstRadius ?: (dr?.width()?.toFloat()
+            ?: (DELETE_TARGET_SIZE_DP * 1.35f * dp)) * 0.5f
+
+        // 6：收敛前先采样真实像素色（收敛会改 alpha，之后采样会偏暗）。
+        val sampledColors = sampleHostColors(host)
+        // 1：穿透模式的独立 ✕ 小窗先隐藏，由碎片接替退场。
+        if (prefs.pierceMode) closeHandle?.visibility = View.INVISIBLE
+        // 2：退场期间屏蔽触摸，避免与拖动打架；7：松手删除给一次稍重震。
+        shatterClosing = true
+        if (prefs.haptic) {
+            val feedback = if (android.os.Build.VERSION.SDK_INT >= 30)
+                HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+            (deleteTarget ?: host).performHapticFeedback(feedback)
+        }
+        // 1：收敛动画存引用，detachViews 可取消，避免中途销毁后回调再加碎片窗。
+        convergeAnim?.cancel()
+        val startX = p.x
+        val startY = p.y
+        val hostCx = startX + host.width / 2f
+        val hostCy = startY + host.height / 2f
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 120L
+            interpolator = android.view.animation.AccelerateInterpolator()
+            addUpdateListener { anim ->
+                val c = anim.animatedValue as Float
+                val np = params ?: return@addUpdateListener
+                np.x = (startX + (deleteCx - hostCx) * c).toInt()
+                np.y = (startY + (deleteCy - hostCy) * c).toInt()
+                runCatching { wm.updateViewLayout(host, np) }
+                host.scaleX = 1f - 0.45f * c
+                host.scaleY = 1f - 0.45f * c
+                host.alpha = 1f - 0.8f * c
             }
-            .start()
+            addListener(object : android.animation.Animator.AnimatorListener {
+                override fun onAnimationCancel(a: android.animation.Animator) {
+                    convergeAnim = null
+                    // 3：中断时把窗口坐标与缩放一起回滚，避免停在收敛半路。
+                    val np = params
+                    if (np != null) {
+                        np.x = startX; np.y = startY
+                        runCatching { wm.updateViewLayout(host, np) }
+                    }
+                    host.scaleX = 1f; host.scaleY = 1f; host.alpha = 1f
+                }
+                override fun onAnimationStart(a: android.animation.Animator) {}
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    convergeAnim = null
+                    if (root == null) return // 已被 detach，不再加碎片窗
+                    launchShatter(host, deleteCx, deleteCy, ringRadius, dp, sampledColors, onEnd)
+                }
+                override fun onAnimationRepeat(a: android.animation.Animator) {}
+            })
+            convergeAnim = this
+            start()
+        }
     }
 
-    /** 松手时胶囊中心是否落入删除目标。 */
+    /** 收敛结束后的碎片炸开：起势弹入 + 三批层次 + 20% 径向光条。 */
+    private fun launchShatter(
+        host: View,
+        deleteCx: Float,
+        deleteCy: Float,
+        ringRadius: Float,
+        dp: Float,
+        sampledColors: List<Int>?,
+        onEnd: () -> Unit,
+    ) {
+        host.visibility = View.INVISIBLE
+        shatterAnim?.cancel()
+        val sampled = sampledColors
+        val palette = if (!sampled.isNullOrEmpty()) {
+            // 6：优先用真实像素色，亮化保底后循环取用。
+            sampled.map { brightenForShard(it) }
+        } else {
+            buildList {
+                val brightOutline = brightenForShard(resolvedOutlineColor)
+                repeat(6) { add(brightOutline) }
+                repeat(2) { add(resolvedTextColor) }
+                repeat(2) { add(resolvedMsColor) }
+            }
+        }
+        val shardCount = prefs.shatterCount
+        val shards = List(shardCount) { idx ->
+            // 3：三批层次——内圈近快、主圈标准、外圈远慢。
+            val layer = idx % 3
+            val life = when (layer) { 0 -> 0.72f; 1 -> 0.9f; else -> 1f }
+            val speedMul = when (layer) { 0 -> 0.55f; 1 -> 1f; else -> 1.45f }
+            val sizeMul = when (layer) { 0 -> 0.75f; 1 -> 1f; else -> 1.25f }
+            val ringMul = when (layer) { 0 -> 0.72f; 1 -> 0.95f; else -> 1.12f }
+            val angleDeg = (idx * (360f / shardCount) + (Math.random() - 0.5) * 9f).toFloat()
+            val angle = (angleDeg * (PI / 180f)).toFloat()
+            val r0 = ringRadius * (ringMul + Math.random() * 0.14f).toFloat()
+            val ca = cos(angle).toFloat()
+            val sa = sin(angle).toFloat()
+            val ox = deleteCx + ca * r0
+            val oy = deleteCy + sa * r0
+            val speed = (60f + Math.random() * 95f).toFloat() * dp * speedMul * (prefs.shatterSpeed / 100f)
+            val tangent = ((Math.random() - 0.5) * 0.22).toFloat()
+            ShatterView.Shard(
+                x0 = ox, y0 = oy,
+                vx = (ca - sa * tangent) * speed,
+                vy = (sa + ca * tangent) * speed,
+                rot0 = angleDeg,
+                vRot = ((Math.random() - 0.5) * 260f).toFloat(),
+                size = (3.2f + Math.random() * 4.0f).toFloat() * dp * sizeMul,
+                color = palette[idx % palette.size],
+                life = life,
+                streak = (idx % 5 == 0), // 5：约 20% 细长径向光条
+            )
+        }
+        val view = ShatterView(this, shards).apply { alpha = 0f; burst = 0f }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try {
+            wm.addView(view, lp)
+            shatterView = view
+        } catch (e: Exception) {
+            com.preciseclock.lh.CrashReporter.note(this, "overlay/shatter-add", e)
+            host.visibility = View.VISIBLE
+            hideDeleteTarget()
+            onEnd()
+            return
+        }
+
+        // ✕ 同步放大淡出（Canvas 直接画，窗口有余量，永不裁圆）。
+        deleteHighlightAnim?.cancel()
+        val dt = deleteTarget
+        if (dt != null) {
+            android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 300L
+                interpolator = android.view.animation.AccelerateInterpolator()
+                addUpdateListener { anim ->
+                    val t = anim.animatedValue as Float
+                    dt.exitScale = 1f + 0.35f * t
+                    dt.exitAlpha = 1f - t
+                }
+                start()
+            }
+        }
+
+        // 1：起势——70ms 内从圆周内侧 0.6× 弹到 1× 并拉满亮度。
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 70L
+            interpolator = android.view.animation.OvershootInterpolator(1.2f)
+            addUpdateListener { anim ->
+                view.burst = (anim.animatedValue as Float).coerceIn(0f, 1f)
+            }
+            start()
+        }
+
+        shatterAnim?.cancel()
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = prefs.shatterDuration.toLong()
+            interpolator = android.view.animation.DecelerateInterpolator(1.2f)
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                view.alpha = 1f
+                view.progress = t
+            }
+            addListener(object : android.animation.Animator.AnimatorListener {
+                override fun onAnimationCancel(a: android.animation.Animator) = clearShatter()
+                override fun onAnimationStart(a: android.animation.Animator) {}
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    clearShatter()
+                    hideDeleteTarget()
+                    shatterClosing = false
+                    onEnd()
+                }
+                override fun onAnimationRepeat(a: android.animation.Animator) {}
+            })
+            shatterAnim = this
+            start()
+        }
+    }
+
+    /** 清理碎片层与动画器，兜底不留残窗。 */
+    private fun clearShatter() {
+        convergeAnim?.cancel()
+        convergeAnim = null
+        shatterAnim?.cancel()
+        shatterAnim = null
+        shatterView?.let { v -> runCatching { wm.removeView(v) } }
+        shatterView = null
+        shatterClosing = false
+    }
+
+    /** 6：拖动接近 ✕ 时，悬浮窗本体轻微缩小(1→0.94)、变淡(1→0.8)，给出"被吸住"的预感。 */
+    private fun applyDragApproach(p: WindowManager.LayoutParams, v: View) {
+        val r = deleteTargetRect
+        if (r == null || !prefs.dragToDelete || prefs.pierceMode) {
+            v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
+            return
+        }
+        val cx = p.x + v.width / 2f
+        val cy = p.y + v.height / 2f
+        val dx = cx - r.centerX()
+        val dy = cy - r.centerY()
+        val dist = kotlin.math.sqrt(dx * dx.toDouble() + dy * dy.toDouble()).toFloat()
+        val range = 220f * resources.displayMetrics.density
+        val approach = (1f - (dist / range).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+        val s = 1f - 0.06f * approach
+        v.scaleX = s; v.scaleY = s
+        v.alpha = 1f - 0.20f * approach
+    }
+
+    /** 4：吸附圈判定——胶囊中心进入 1.6× 删除圆半径即算落入，松手即删。 */
     private fun droppedOnDeleteTarget(p: WindowManager.LayoutParams, v: View): Boolean {
         val r = deleteTargetRect ?: return false
-        val cx = p.x + v.width / 2
-        val cy = p.y + v.height / 2
-        return cx in r.left..r.right && cy in r.top..r.bottom
+        val cx = p.x + v.width / 2f
+        val cy = p.y + v.height / 2f
+        val dx = cx - r.centerX()
+        val dy = cy - r.centerY()
+        val snapRadius = r.width() / 2f * (prefs.deleteSnapScale / 100f)
+        return dx * dx + dy * dy <= snapRadius * snapRadius
     }
 
     override fun onCreate() {
@@ -439,6 +778,13 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFY_ID, buildNotification())
+        // 3：碎片收尾中途若收到新的显示/移动指令，先立即结束退场，避免新旧窗口与碎片重叠。
+        if (shatterClosing) {
+            clearShatter()
+            hideDeleteTarget()
+            detachViews()
+            com.preciseclock.lh.data.Prefs.get(applicationContext).overlayWindowDismissed = false
+        }
         if (intent?.action == ACTION_SYNC) {
             // 通知栏「立即同步」：先挂好通知（后台启动服务必须尽快 startForeground），再发起校准。
             OverlayController.syncNow(this)
@@ -448,6 +794,8 @@ class OverlayService : Service() {
             // 通知栏「移动位置」：临时解除位置锁定，提示期间可拖动调整位置。
             moveUnlockUntilElapsed =
                 SystemClock.elapsedRealtime() + MOVE_UNLOCK_MS
+            // 7：移动位置模式也显示删除圆，给明确的拖动/删除反馈。
+            if (!prefs.pierceMode) showDeleteTarget(force = true)
             return START_STICKY
         }
         if (root == null) {
@@ -488,8 +836,15 @@ class OverlayService : Service() {
      */
     private fun detachViews() {
         attachPending = false
+        if (dragPending) {
+            Choreographer.getInstance().removeFrameCallback(dragFrameCallback)
+            dragPending = false
+        }
+        reboundAnim?.cancel()
+        reboundAnim = null
         handler.removeCallbacks(attachClear)
-        // 悬浮窗收起时把底部常驻删除目标一起摘掉
+        // 悬浮窗收起时把碎片层与底部删除目标一起摘掉，避免动画途中销毁留残窗
+        clearShatter()
         hideDeleteTarget()
         root?.let { v -> runCatching { wm.removeView(v) } }
         closeHandle?.let { v ->
@@ -736,6 +1091,11 @@ class OverlayService : Service() {
         // 开了光效时，描边统一交给流光层（主边 + 柔晕），本体背景不再重复描边，避免贴边三道叠加显厚；
         // 关了光效才由本体背景自己描一圈淡边。
         val strokeW = if (flowOn) 0 else (1 * dp).toInt()
+        // 存下当前轮廓/文字/毫秒/底色，供「拖入删除」生成同色碎片。
+        resolvedOutlineColor = if (flowOn) resolvedFlowColor else strokeColor
+        resolvedTextColor = resolvedText
+        resolvedMsColor = resolvedMs
+        resolvedBgColor = resolvedBg
 
         when (style) {
             "pill" -> {
@@ -866,12 +1226,15 @@ class OverlayService : Service() {
         val dot = raw.lastIndexOf('.')
         if (dot < 0 || dot == raw.lastIndex) return raw
         if (!raw[dot + 1].isDigit()) return raw
-        val span = SpannableString(raw)
-        span.setSpan(
-            ForegroundColorSpan(resolvedMs),
-            dot + 1, raw.length, SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        return span
+        // 1：复用 builder 与 Span，只改内容/颜色/区间，零逐帧分配。
+        mainSpanned.clear()
+        mainSpanned.append(raw)
+        if (msSpanColor != resolvedMs) {
+            msSpan = ForegroundColorSpan(resolvedMs)
+            msSpanColor = resolvedMs
+        }
+        mainSpanned.setSpan(msSpan, dot + 1, raw.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+        return mainSpanned
     }
 
     /** 朝白色提亮一点，用于玻璃卡片顶部高光；保留原透明度。 */
@@ -927,8 +1290,14 @@ class OverlayService : Service() {
                 visibility = View.INVISIBLE
                 // 不画底、不描边：看起来就是胶囊里原有的那个 ✕
                 setOnClickListener {
-                    // 穿透样式的独立 ✕ 小窗同样只关悬浮窗，不动超级岛。
-                    closeWindowOnly()
+                    // 1：穿透样式的独立 ✕ 小窗同样走碎片退场，爆点取 ✕ 小窗中心。
+                    val cp = closeParams
+                    val center = if (cp != null) (cp.x + cp.width / 2f) to (cp.y + cp.height / 2f) else null
+                    animateShatterThenClose(
+                        onEnd = { closeWindowOnly() },
+                        burstCenter = center,
+                        burstRadius = (size / 2f) * 1.2f,
+                    )
                 }
             }
         }
@@ -1058,7 +1427,10 @@ class OverlayService : Service() {
             if (prefs.showRtt) parts.add("${Clock.rttMs}ms")
             parts.joinToString("  ")
         }
-        subText?.text = subTextLine
+        if (subTextLine != lastSubText) {
+            subText?.text = subTextLine
+            lastSubText = subTextLine
+        }
         // 精简态压暗边框流光，恢复时还原；只在状态变化时改，避免逐帧设置。
         if (inCompact != lastCompact) {
             lastCompact = inCompact
@@ -1128,7 +1500,15 @@ class OverlayService : Service() {
         // 于是应用内的悬浮钮会被这颗"隐身"的胶囊挡住而点不动。
         // 收起时额外加 FLAG_NOT_TOUCHABLE，把窗口整块变成穿透，点击照常落到应用上。
         val vis = if (AppGate.visible) View.INVISIBLE else View.VISIBLE
-        if (r.visibility != vis) r.visibility = vis
+        if (r.visibility != vis) {
+            r.visibility = vis
+            // 父 View 变 INVISIBLE 不会触发 BorderFlowView.onVisibilityChanged，
+            // 流光的 30fps handler 会一直空转；随门控一起启停，前台期间真正零绘制。
+            if (prefs.borderFlowOn) {
+                if (vis == View.VISIBLE) borderFlow?.startAnimation()
+                else borderFlow?.stopAnimation()
+            }
+        }
         RuntimeState.overlayVisible = vis == View.VISIBLE
         closeHandle?.let { if (it.visibility != vis) it.visibility = vis }
         // 底部删除目标随胶囊一起隐现：应用在前台时不该留一个 × 在屏幕上
@@ -1215,6 +1595,7 @@ class OverlayService : Service() {
     // ---------------- 触摸 ----------------
 
     private fun onTouch(ev: MotionEvent): Boolean {
+        if (shatterClosing) return true   // 2：退场动画期间屏蔽触摸
         val p = params ?: return false
         val v = root ?: return false
         val slop = 8f * resources.displayMetrics.density
@@ -1236,51 +1617,77 @@ class OverlayService : Service() {
                     dragged = true
                     // 真正开始拖动才弹出删除按钮；单纯点击不会出现
                     // 穿透模式收不到触摸，这里再守一道
-                    if (prefs.dragToDelete && !prefs.pierceMode) showDeleteTarget()
+                    if ((prefs.dragToDelete || moveUnlockUntilElapsed > SystemClock.elapsedRealtime()) &&
+                        !prefs.pierceMode
+                    ) showDeleteTarget()
                 }
                 // 通知栏「移动位置」触发后临时解除锁定，解锁窗口内可拖动。
                 val moveUnlocked =
                     moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
+                val deleteEnabled = (prefs.dragToDelete || moveUnlocked) && !prefs.pierceMode
                 // 开了「拖到底部删除」后，即使锁定了也允许拖动（拖到 × 松手即删），
                 // 否则锁定时根本没法把胶囊拖到删除目标。若松手时没落在删除目标，UP 里会回弹。
-                val canDrag = !prefs.lockPosition || moveUnlocked ||
-                    (prefs.dragToDelete && !prefs.pierceMode)
+                val canDrag = !prefs.lockPosition || moveUnlocked || deleteEnabled
                 if (dragged && canDrag) {
-                    p.x = startX + dx.toInt()
-                    p.y = startY + dy.toInt()
-                    clampPosition(p, v)
-                    try {
-                        wm.updateViewLayout(v, p)
-                    } catch (e: Exception) {
-                        com.preciseclock.lh.CrashReporter.note(this@OverlayService, "overlay/layout-drag", e)
+                    // 合帧：用临时坐标算 clamp，下一帧只做一次 updateViewLayout。
+                    val tmp = WindowManager.LayoutParams().apply {
+                        x = startX + dx.toInt()
+                        y = startY + dy.toInt()
                     }
-                    syncCloseHandlePosition()
-                    if (prefs.dragToDelete && !prefs.pierceMode) {
-                        highlightDeleteTarget(droppedOnDeleteTarget(p, v))
+                    clampPosition(tmp, v)
+                    dragTargetX = tmp.x
+                    dragTargetY = tmp.y
+                    if (!dragPending) {
+                        dragPending = true
+                        Choreographer.getInstance().postFrameCallback(dragFrameCallback)
                     }
                 }
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // 合帧尚有未落地的目标坐标时立即同步，保证松手判定用的是最终位置。
+                if (dragPending) {
+                    Choreographer.getInstance().removeFrameCallback(dragFrameCallback)
+                    dragFrameCallback.doFrame(SystemClock.elapsedRealtime())
+                }
+                val moveUnlockedNow = moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
+                val deleteEnabled = (prefs.dragToDelete || moveUnlockedNow) && !prefs.pierceMode
                 val drop = ev.action == MotionEvent.ACTION_UP && dragged &&
-                    prefs.dragToDelete && !prefs.pierceMode && droppedOnDeleteTarget(p, v)
+                    deleteEnabled && droppedOnDeleteTarget(p, v)
                 if (drop) {
-                    // 落入删除：先给 ✕ 一个放大淡出的确认动画，动画结束再收窗，
-                    // 避免瞬间 removeView 造成"卡一下"的突兀感。
-                    animateDeleteThenClose { closeWindowOnly() }
+                    // 落入删除：悬浮窗碎成轮廓色光屑向四周发散，✕ 同步收尾，结束再收窗。
+                    animateShatterThenClose(onEnd = { closeWindowOnly() })
                     return true
                 }
-                // 没落进删除目标：立即撤掉删除按钮
+                // 没落进删除目标：恢复本体缩放/透明度并撤掉删除按钮
+                v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f
                 hideDeleteTarget()
-                // 锁定状态下刚才允许拖动只是为了让「拖到 × 删除」可行；
-                // 没落在删除目标就弹回按下时的位置，保持锁定语义。
-                val moveUnlockedNow = moveUnlockUntilElapsed > SystemClock.elapsedRealtime()
+                // 6：锁定态未落入删除目标时，用轻微过冲的弹簧动画平滑弹回原位。
                 if (dragged && prefs.lockPosition && !moveUnlockedNow && !drop) {
-                    p.x = startX
-                    p.y = startY
-                    runCatching { wm.updateViewLayout(v, p) }
-                    syncCloseHandlePosition()
+                    val fromX = p.x
+                    val fromY = p.y
+                    reboundAnim?.cancel()
+                    android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 220L
+                        interpolator = android.view.animation.OvershootInterpolator(0.8f)
+                        addUpdateListener { anim ->
+                            val t = anim.animatedValue as Float
+                            val np = params ?: return@addUpdateListener
+                            np.x = (fromX + (startX - fromX) * t).toInt()
+                            np.y = (fromY + (startY - fromY) * t).toInt()
+                            runCatching { wm.updateViewLayout(v, np) }
+                            syncCloseHandlePosition()
+                        }
+                        addListener(object : android.animation.Animator.AnimatorListener {
+                            override fun onAnimationCancel(a: android.animation.Animator) { reboundAnim = null }
+                            override fun onAnimationStart(a: android.animation.Animator) {}
+                            override fun onAnimationEnd(a: android.animation.Animator) { reboundAnim = null }
+                            override fun onAnimationRepeat(a: android.animation.Animator) {}
+                        })
+                        reboundAnim = this
+                        start()
+                    }
                 }
                 if (!dragged) {
                     // 抬手未拖动算一次点击：先走 performClick，无障碍服务才能把这次点击识别成 click 动作
@@ -1398,6 +1805,14 @@ class OverlayService : Service() {
             .build()
 
     // ---------------- 生命周期 ----------------
+
+    /** 2：旋转/分屏时重定位删除圆与判定矩形，避免拖动中坐标失效。 */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (deleteTarget != null) placeDeleteTarget()
+        applyStyle()
+        syncGate(rebuild = false)
+    }
 
     override fun onDestroy() {
         RuntimeState.overlayServiceAlive = false
@@ -1600,5 +2015,137 @@ private class ContentSizedFrame(ctx: Context, var padPx: Int) : FrameLayout(ctx)
         content.layout(pad, pad, pad + cw, pad + ch)
         val flow = getChildAt(1) ?: return
         flow.layout(0, 0, cw + 2 * pad, ch + 2 * pad)
+    }
+}
+
+/**
+ * 悬浮窗拖入删除时的碎片发散层：全屏透明 View，onDraw 按进度 t(0..1) 绘制
+ * 悬浮窗轮廓色为主的细碎光屑，向外炸开、旋转、缩小淡出。
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+private class ShatterView(
+    ctx: android.content.Context,
+    private val shards: List<Shard>,
+) : View(ctx) {
+
+    data class Shard(
+        val x0: Float, val y0: Float,
+        val vx: Float, val vy: Float,
+        val rot0: Float, val vRot: Float,
+        val size: Float,
+        val color: Int,
+        val life: Float,      // 相对生命周期 0..1，内圈短、外圈长
+        val streak: Boolean,  // 细长径向光条
+    )
+
+    var progress: Float = 0f
+        set(value) { field = value; invalidate() }
+    /** 1：起势弹入 0..1，控制碎片从圆周内侧 0.6× 弹到 1× 并快速拉满亮度。 */
+    var burst: Float = 1f
+        set(value) { field = value; invalidate() }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    override fun onDraw(canvas: Canvas) {
+        val t = progress.coerceIn(0f, 1f)
+        val b = burst.coerceIn(0f, 1f)
+        val cx = width / 2f
+        val cy = height / 2f
+        for (s in shards) {
+            val st = (t / s.life).coerceIn(0f, 1.2f)
+            if (st >= 1f) continue
+            // 1：起势半径从 0.6× 弹到 1×；外扩位置按 t 走。
+            val bx = cx + (s.x0 - cx) * (0.6f + 0.4f * b)
+            val by = cy + (s.y0 - cy) * (0.6f + 0.4f * b)
+            val x = bx + s.vx * t
+            val y = by + s.vy * t
+            val size = s.size * (1f - 0.45f * st)
+            // 3：内圈 fade 更快，外圈更缓；1：起势阶段亮度快速拉满。
+            val fade = (1f - st * st * st).coerceIn(0f, 1f) * (0.35f + 0.65f * b)
+            val baseAlpha = Color.alpha(s.color).coerceAtLeast(225)
+            val a = (baseAlpha * fade).toInt().coerceIn(0, 255)
+            if (a <= 0) continue
+            paint.color = Color.argb(a, Color.red(s.color), Color.green(s.color), Color.blue(s.color))
+            canvas.withTranslation(x, y) {
+                // 5：每 3 片加一层同色低透明辉光，观感接近但绘制开销降 2/3。
+                if (s.streak || s.life > 0.95f) {
+                    val rg = size * 1.4f
+                    paint.color = Color.argb((a * 0.22f).toInt(), Color.red(s.color), Color.green(s.color), Color.blue(s.color))
+                    drawCircle(0f, 0f, rg, paint)
+                }
+                paint.color = Color.argb(a, Color.red(s.color), Color.green(s.color), Color.blue(s.color))
+                rotate(s.rot0 + s.vRot * t)
+                if (s.streak) {
+                    // 5：细长径向光条，长边沿径向。
+                    val halfW = size * 0.22f
+                    val halfH = size * 1.6f
+                    drawRoundRect(-halfW, -halfH, halfW, halfH, halfW, halfW, paint)
+                } else {
+                    val half = size / 2f
+                    drawRoundRect(-half, -half, half, half, half * 0.35f, half * 0.35f, paint)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 删除目标圆：自定义 View 在 Canvas 里直接画圆，窗口给足余量，圆半径按动画直接算，
+ * 不依赖 View.scale / updateViewLayout，彻底避免放大时被窗口边界裁剪。
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+private class DeleteTargetView(
+    ctx: android.content.Context,
+    private val baseRadiusPx: Float,
+    private val dp: Float,
+) : View(ctx) {
+
+    var progress: Float = 0f
+        set(value) { field = value; invalidate() }
+    var appear: Float = 0f
+        set(value) { field = value; invalidate() }
+    var exitScale: Float = 1f
+        set(value) { field = value; invalidate() }
+    var exitAlpha: Float = 1f
+        set(value) { field = value; invalidate() }
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+    }
+
+    /** 当前视觉半径，供落点判定与碎片圆周使用。 */
+    fun visualRadius(): Float = baseRadiusPx * (1f + 0.35f * progress) * appear * exitScale
+
+    private fun mixArgb(from: Int, to: Int, t: Float): Int = Color.argb(
+        (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t).toInt(),
+        (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+        (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+        (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt(),
+    )
+
+    override fun onDraw(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = visualRadius()
+        if (r <= 0f) return
+        val p = progress.coerceIn(0f, 1f)
+        val ea = exitAlpha.coerceIn(0f, 1f)
+        fillPaint.color = mixArgb(0x99000000.toInt(), 0xFFD32F2F.toInt(), p).let {
+            Color.argb((Color.alpha(it) * ea).toInt(), Color.red(it), Color.green(it), Color.blue(it))
+        }
+        strokePaint.color = mixArgb(0x66FFFFFF.toInt(), 0xAAFFFFFF.toInt(), p).let {
+            Color.argb((Color.alpha(it) * ea).toInt(), Color.red(it), Color.green(it), Color.blue(it))
+        }
+        strokePaint.strokeWidth = (1.5f + 0.5f * p) * dp
+        canvas.drawCircle(cx, cy, r - strokePaint.strokeWidth / 2f, fillPaint)
+        canvas.drawCircle(cx, cy, r - strokePaint.strokeWidth / 2f, strokePaint)
+        textPaint.color = Color.argb((255 * ea).toInt(), 255, 255, 255)
+        textPaint.textSize = (22f + 2f * p) * dp * appear * exitScale
+        val fm = textPaint.fontMetrics
+        val baseline = cy - (fm.ascent + fm.descent) / 2f
+        canvas.drawText("✕", cx, baseline, textPaint)
     }
 }

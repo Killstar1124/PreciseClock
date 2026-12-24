@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  指针「扫入归位」：从 -120°（约 9:30 方向）扫到 0°，
+  0° 正是原 logo 的 1:30 斜针（M14.5,10.5 l-2.5,2.5，pivot 12,13），
+  终点与静态图标逐像素一致；外圈、表冠、侧键全程静止。
+  40ms 起手，240ms 扫入，fast_out_slow_in 起手快、末段减速锁定，不回弹。
+-->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="rotation"
+    android:duration="240"
+    android:startDelay="40"
+    android:valueFrom="-120"
+    android:valueTo="0"
+    android:interpolator="@android:interpolator/fast_out_slow_in" />

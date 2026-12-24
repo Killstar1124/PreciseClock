@@ -31,6 +31,75 @@ data class ChangelogVersion(
  */
 val CHANGELOG: List<ChangelogVersion> = listOf(
     ChangelogVersion(
+        "2.30", "2026-12-24", listOf(
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "校时历史新增偏差趋势图：按时间画出偏差折线，带 0ms 基准线、失败标记与偏差统计，点击查看详情",
+                "New: an offset trend chart in sync history with a 0ms baseline, failure markers and offset stats; tap a point for details",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "新增沉浸式全屏时钟：长按首页时钟卡进入，圆环进度表盘配圆心校准时间与毫秒，秒支持数字翻转与指针扫秒；四套皮肤无封闭外圈，翻页秒采用真实四层 split-flap 上翻",
+                "New: an immersive fullscreen clock opened by long-pressing the home clock card, with a ring-progress dial, calibrated time and live milliseconds, flipping digits or a sweeping hand, open-rim skins and a true four-layer split-flap second flip",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "显示页新增「全屏时钟」设置，与悬浮窗／超级岛并列并实时预览：表盘样式、极光刻度、背景动效、配色、显示内容与行为分组，支持静态精简、闲置自动退出与 30/60 FPS",
+                "New: fullscreen clock settings in the Display page alongside the floating window and island, with live preview, grouped into dial style, aurora ticks, background & effects, colors, content and behavior, plus static simple mode, idle auto-exit and 30/60 FPS",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗删除效果可调：删除圆位置、碎片数量／速度／时长与磁吸范围",
+                "New: overlay delete-effect controls for delete-circle position, shard count, speed, duration and magnetic snap range",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Added,
+                "悬浮窗拖到 ✕ 新增碎片发散退场动画：接近时本体缩小变淡、✕ 呼吸提示与磁吸判定，两段震动先向 ✕ 收敛再碎成三层取真实像素色的辉光细屑，Canvas 绘制删除圆消除裁边，穿透与移动模式同样接入",
+                "New: a shatter exit animation when dragging the overlay onto ✕ — the capsule shrinks and fades as it nears ✕, the circle breathes with a magnetic snap zone, two-stage haptics lead to a converge and a burst of three layers of glow shards sampled from the overlay's own pixels, with a Canvas-drawn delete circle and support for pierce and move-position modes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "启动遮罩适配系统深浅色：日间纯白底配深线，夜间纯黑底配亮线，状态栏图标同步切换，不再深色下发白；描边更纤细，指针扫入归位，API31+ 保底 320ms 播完动画",
+                "Fix: the splash screen follows system light/dark with pure white and dark lines or pure black and bright lines, matching status-bar icon tint, a slimmer stroke and a hand sweep into place, held for at least 320ms on API31+ so the animation finishes",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "全屏时钟交互收敛为轻点切换控制条／返回键退出／锁定冻结动效，锁定仅留解锁按钮并禁用返回键；移除双击精简、上下滑锁定与键栏自动淡出",
+                "Fix: fullscreen clock interaction is now tap to toggle the bar, Back to exit and lock to freeze animations, with only an Unlock button in locked mode; removed double-tap simplify, swipe lock and auto-hiding bar",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Fixed,
+                "悬浮窗交互细节：收敛中断回滚坐标、锁定松手未落入删除 220ms 回弹、删除圆呼吸前取消未完成淡入；前台隐藏时同步停掉流光动画",
+                "Fix: overlay interaction details — roll back coordinates if converge is cancelled, 220ms spring-back on locked release, cancel pending fade-in before the delete circle breathes, and stop the border glow animation while hidden in the foreground",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "主题页界面缩放升级为 80%–110% 无极滑块，点击百分比可精确输入",
+                "Improved: theme-page UI scale is now a continuous 80%–110% slider with exact percentage input",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "全屏时钟观感打磨：圆形表盘入口图标、对称淡入淡出、十位个位独立翻转、指针模式单行时间、图标去重、毫秒色三端共用",
+                "Improved: fullscreen clock polish — round dial entry icon, symmetric fade, independent tens/ones flipping, single-line hand-mode time, distinct icons and one shared millisecond color",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "全屏时钟后台省电：后台或锁屏停帧循环并暂停闲置计时，锁屏常亮改 1fps 刷秒，锁定冻结动效并注销视差传感器",
+                "Improved: fullscreen clock power saving — stops the frame loop and idle timer when backgrounded or locked, uses a 1fps live clock on the lock screen, and freezes animations and unregisters the tilt sensor when locked",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "性能与流畅度：悬浮窗拖动 Choreographer 合帧并复用 Span，全屏时钟零重组、秒边界即时翻数、日期每分钟检查",
+                "Improved: smoother performance — overlay dragging coalesces via Choreographer with Span reuse, and the fullscreen clock avoids recomposition, flips at exact second boundaries and checks the date once a minute",
+            ),
+            ChangelogEntry(
+                ChangelogCategory.Improved,
+                "全屏时钟设置重排与稳定性：刻度等比缩放、挖孔屏与锁屏常亮适配、风格切换不跳首页、设置按钮修复、设置直达保留返回栈",
+                "Improved: reorganized fullscreen clock settings and stability — proportional tick scaling, cutout and show-when-locked support, no jump to Home on style switch, fixed Settings button, and Settings shortcut preserving the back stack",
+            ),
+        ),
+    ),
+    ChangelogVersion(
         "2.22", "2026-12-18", listOf(
             ChangelogEntry(
                 ChangelogCategory.Fixed,

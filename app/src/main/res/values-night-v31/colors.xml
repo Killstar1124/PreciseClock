@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ 深色 Monet：取系统浅一档强调色，深底上清晰 -->
-    <color name="splash_icon_tint">@android:color/system_accent1_200</color>
+    <!-- 深色系统：纯黑启动窗、无托底；表盘 accent1_200、指针/表冠 accent3_200 -->
+    <color name="splash_background">#FF000000</color>
+    <color name="splash_dial_tint">@android:color/system_accent1_200</color>
+    <color name="splash_hand_tint">@android:color/system_accent3_200</color>
 </resources>

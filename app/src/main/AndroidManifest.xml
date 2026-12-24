@@ -60,6 +60,12 @@
             android:exported="false"
             android:theme="@style/Theme.PreciseClock" />
 
+        <!-- 沉浸式全屏时钟：从首页入口打开，点击/返回退出 -->
+        <activity
+            android:name=".FullscreenClockActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PreciseClock" />
+
         <service
             android:name=".overlay.OverlayService"
             android:exported="false"

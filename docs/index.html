@@ -6,7 +6,7 @@
   <title>精准时间 PreciseClock — 毫秒级校时 · 抢购悬浮时钟</title>
   <meta name="description" content="精准时间 PreciseClock：毫秒级网络校时、悬浮窗与超级岛双显示的抢购秒杀时钟，免费开源。" />
   <link rel="icon" type="image/png" href="images/icon.png" />
-  <link rel="stylesheet" href="style.css?v=20261220c" />
+  <link rel="stylesheet" href="style.css?v=20261221k" />
 </head>
 <body>
   <!-- 顶部导航 -->
@@ -14,7 +14,7 @@
     <div class="nav-inner">
       <a class="brand" href="#top"><img src="images/icon.png" alt="精准时间" /><span>精准时间</span></a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="#sync">校时</a><a href="#overlay">悬浮窗</a><a href="#island">超级岛</a><a href="#gallery">图库</a>
+        <a href="#sync">校时</a><a href="#overlay">悬浮窗</a><a href="#island">超级岛</a><a href="#theme">双主题</a><a href="#gallery">图库</a>
       </nav>
       <a class="nav-cta" href="https://github.com/Killstar1124/PreciseClock/releases/latest">下载</a>
     </div>
@@ -36,54 +36,50 @@
       <div class="scroll-hint">向下滚动 <span>↓</span></div>
     </section>
 
-    <!-- 校时：一屏大图 -->
-    <section class="story" id="sync">
-      <div class="story-inner">
-        <div class="story-copy reveal">
-          <span class="kicker">01 / 校时</span>
-          <h2>毫秒级<br />网络校时</h2>
-          <p>系统时间、电商、银行、NTP 与自定义接口，多源统一管理。按往返延迟补偿，把真实时间算到毫秒。</p>
-          <ul class="points"><li>多源加权采样，抑制网络抖动</li><li>校时历史与质量实时可见</li><li>开机与网络恢复后自动重校</li></ul>
-        </div>
-        <div class="story-visual phone-reveal reveal">
-          <div class="phone-shell">
-            <img src="images/time.png" alt="校时界面" />
-          </div>
+    <!-- 三个功能页：一屏一个，可左右滑动切换 -->
+    <section class="swipe-section" id="features">
+      <div class="swipe-head reveal"><span class="swipe-hint">← 左右滑动切换 →</span></div>
+      <div class="swipe-viewport" id="swipe-viewport">
+        <div class="swipe-track" id="swipe-track">
+          <article class="swipe-slide" id="sync">
+            <div class="story-inner">
+              <div class="story-copy">
+                <span class="kicker">01 / 校时</span>
+                <h2>毫秒级<br />网络校时</h2>
+                <p>系统时间、电商、银行、NTP 与自定义接口，多源统一管理。按往返延迟补偿，把真实时间算到毫秒。</p>
+                <ul class="points"><li>多源加权采样，抑制网络抖动</li><li>校时历史与质量实时可见</li><li>开机与网络恢复后自动重校</li></ul>
+              </div>
+              <div class="story-visual"><div class="phone-shell"><img src="images/time.png" alt="校时界面" /></div></div>
+            </div>
+          </article>
+          <article class="swipe-slide" id="overlay">
+            <div class="story-inner">
+              <div class="story-visual"><div class="phone-shell"><img src="images/display_page.png" alt="悬浮窗显示" /></div></div>
+              <div class="story-copy">
+                <span class="kicker">02 / 悬浮窗</span>
+                <h2>浮在任意<br />应用之上</h2>
+                <p>透明穿透胶囊、深色玻璃胶囊、5×7 点阵数字三种样式，可拖拽、可锁定、位置记忆，毫秒段与副行独立配色。</p>
+                <ul class="points"><li>三态样式，适配各类壁纸</li><li>字号字重、自定义字体、流光边</li><li>液态玻璃浮钮一键开关</li></ul>
+              </div>
+            </div>
+          </article>
+          <article class="swipe-slide" id="island">
+            <div class="story-inner">
+              <div class="story-copy">
+                <span class="kicker">03 / 超级岛</span>
+                <h2>状态栏里的<br />第二块屏</h2>
+                <p>推广常驻通知收进状态栏胶囊，显示到秒；毫秒交给悬浮窗。图标即通知 smallIcon，左右内容自由定制。</p>
+                <ul class="points"><li>到秒显示，与悬浮窗同源归零</li><li>图标与左右内容自定义</li><li>双显示协同</li></ul>
+              </div>
+              <div class="story-visual"><div class="phone-shell"><img src="images/island_page.png" alt="超级岛" /></div></div>
+            </div>
+          </article>
         </div>
       </div>
-    </section>
-
-    <!-- 悬浮窗：左右翻转 -->
-    <section class="story alt" id="overlay">
-      <div class="story-inner">
-        <div class="story-visual phone-reveal reveal">
-          <div class="phone-shell">
-            <img src="images/display_page.png" alt="悬浮窗显示" />
-          </div>
-        </div>
-        <div class="story-copy reveal">
-          <span class="kicker">02 / 悬浮窗</span>
-          <h2>浮在任意<br />应用之上</h2>
-          <p>透明穿透胶囊、深色玻璃胶囊、5×7 点阵数字三种样式，可拖拽、可锁定、位置记忆，毫秒段与副行独立配色。</p>
-          <ul class="points"><li>三态样式，适配各类壁纸</li><li>字号字重、自定义字体、流光边</li><li>液态玻璃浮钮一键开关</li></ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- 超级岛 -->
-    <section class="story" id="island">
-      <div class="story-inner">
-        <div class="story-copy reveal">
-          <span class="kicker">03 / 超级岛</span>
-          <h2>状态栏里的<br />第二块屏</h2>
-          <p>推广常驻通知收进状态栏胶囊，显示到秒；毫秒交给悬浮窗。图标即通知 smallIcon，左右内容自由定制。</p>
-          <ul class="points"><li>到秒显示，与悬浮窗同源归零</li><li>图标与左右内容自定义</li><li>双显示协同</li></ul>
-        </div>
-        <div class="story-visual phone-reveal reveal">
-          <div class="phone-shell">
-            <img src="images/island_page.png" alt="超级岛" />
-          </div>
-        </div>
+      <div class="swipe-controls">
+        <button class="swipe-arrow" id="swipe-prev" type="button" aria-label="上一个">‹</button>
+        <div class="swipe-dots" id="swipe-dots"><span class="on"></span><span></span><span></span></div>
+        <button class="swipe-arrow" id="swipe-next" type="button" aria-label="下一个">›</button>
       </div>
     </section>
 
@@ -106,14 +102,8 @@
         </div>
         <div class="theme-visual reveal">
           <div class="theme-shell">
-            <div class="theme-preview" id="theme-preview" data-mode="miuix">
-              <div class="tp-top"><span class="tp-title">精准时间</span><span class="tp-dots">⋯</span></div>
-              <div class="tp-clock">12:00<span>.000</span></div>
-              <div class="tp-source">◈ NTP 自动校时</div>
-              <div class="tp-card"><span>时间源</span><b>电商 · HTTP</b></div>
-              <div class="tp-card"><span>校时质量</span><b>稳定 · 波动 3ms</b></div>
-              <div class="tp-bar"><span class="tp-bar-i">⌂</span><span class="tp-bar-i on">◷</span><span class="tp-bar-i">⚙</span></div>
-            </div>
+            <img class="theme-preview-img is-active" id="theme-preview-miuix" src="images/theme-miuix.jpg?v=20261221k" alt="Miuix 风格真实界面" />
+            <img class="theme-preview-img" id="theme-preview-md3" src="images/theme-md3.jpg?v=20261221k" alt="Material 3 风格真实界面" />
           </div>
         </div>
       </div>
@@ -171,6 +161,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=20261220c"></script>
+  <script src="app.js?v=20261221k"></script>
 </body>
 </html>

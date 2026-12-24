@@ -5,8 +5,9 @@
     <color name="ic_launcher_background">#FFF2F3F6</color>
     <!-- 前景描边色：深灰蓝 -->
     <color name="ic_launcher_foreground">#FF2B3346</color>
-    <color name="splash_background">#FFF2F3F6</color>
 
-    <!-- 启动遮罩图标描边色：浅色主题下用深色（低版本兜底） -->
-    <color name="splash_icon_tint">#FF2B3346</color>
+    <!-- 启动遮罩 API<31 兜底：纯白底 + Catppuccin 蓝表盘 / 薰衣草紫指针 -->
+    <color name="splash_background">#FFFFFFFF</color>
+    <color name="splash_dial_tint">#FF8AADF4</color>
+    <color name="splash_hand_tint">#FFB7BDF8</color>
 </resources>

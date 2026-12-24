@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  启动窗专用图标：Tabler stopwatch SVG（stopwatch.svg，桌面图标同款）。
-  原始 SVG: viewBox 0 0 24 24, stroke-width 2
-    M5 13a7 7 0 1 0 14 0a7 7 0 0 0 -14 0
-    M14.5 10.5l-2.5 2.5 / M17 8l1 -1 / M14 3h-4
-
-  108dp 视口（桌面自适应图标同规格）。内容中心约 (12, 11.5)，
-  scale 1.65 → 直径 14×1.65≈23，占视口 21%（比之前的 27% 收拢约 22%，启动不再显大）。
-  translate = 54 − 1.65×12 = 34.2 (x)，54 − 1.65×11.5 = 35.03 (y)，使内容精确居中。
-  缩放后内容包围盒完全落在 [0,108] 内，不会裁剪。
+  启动窗专用图标：Tabler stopwatch 线稿，圆形安全区内 scale 1.8、strokeWidth 1.8。
+  分层动态取色（Monet accent1 / accent3）：
+    dial  表盘圆环（accent1，trimPathEnd 0→1 描边生长）
+    crown 表冠 + stem 侧键（accent3，短促按下回弹）
+    hand  表针（accent3，独立 group 扫一圈 0°→360°）
+  静态变换放在外层 root group，动画目标在内层，结束后严格回到原版居中位置与大小。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -16,16 +13,58 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="1.65"
-        android:scaleY="1.65"
-        android:translateX="34.2"
-        android:translateY="35.03">
-        <path
-            android:pathData="M5,13 a7,7 0 1,0 14,0 a7,7 0 0,0 -14,0 M14.5,10.5 l-2.5,2.5 M17,8 l1,-1 M14,3 h-4"
-            android:fillColor="@android:color/transparent"
-            android:strokeColor="@color/splash_icon_tint"
-            android:strokeWidth="2"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+        android:scaleX="1.8"
+        android:scaleY="1.8"
+        android:translateX="32.4"
+        android:translateY="33.3">
+        <group
+            android:name="logo"
+            android:pivotX="12"
+            android:pivotY="11.5">
+            <path
+                android:name="dial"
+                android:fillColor="@android:color/transparent"
+                android:strokeColor="@color/splash_dial_tint"
+                android:strokeWidth="1.8"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:pathData="M5,13 a7,7 0 1,0 14,0 a7,7 0 0,0 -14,0" />
+            <group
+                android:name="stem"
+                android:pivotX="17.5"
+                android:pivotY="7.5">
+                <path
+                    android:fillColor="@android:color/transparent"
+                    android:strokeColor="@color/splash_hand_tint"
+                    android:strokeWidth="1.8"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:pathData="M17,8 l1,-1" />
+            </group>
+            <group
+                android:name="crown"
+                android:pivotX="12"
+                android:pivotY="3">
+                <path
+                    android:fillColor="@android:color/transparent"
+                    android:strokeColor="@color/splash_hand_tint"
+                    android:strokeWidth="1.8"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:pathData="M14,3 h-4" />
+            </group>
+            <group
+                android:name="hand"
+                android:pivotX="12"
+                android:pivotY="13">
+                <path
+                    android:fillColor="@android:color/transparent"
+                    android:strokeColor="@color/splash_hand_tint"
+                    android:strokeWidth="1.8"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:pathData="M14.5,10.5 l-2.5,2.5" />
+            </group>
+        </group>
     </group>
 </vector>

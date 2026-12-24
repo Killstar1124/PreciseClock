@@ -81,31 +81,41 @@ internal fun SurvivalRowsMiuix() {
     )
 }
 
-/** Material 设置页的「运行」组两行（分段卡片内容，由调用方放进 SegmentedColumn）。 */
+/**
+ * Material 设置页的「运行」组：把两行作为同一个 SegmentedColumn 的两个独立项，
+ * 共享同一个大圆角容器（第一行上大圆角、第二行下大圆角），而不是两个各自大圆角的小卡片。
+ * 点击逻辑与权限状态由 [rememberSurvivalActions] 共享。
+ */
 @Composable
-internal fun SurvivalRowsMaterial() {
+internal fun survivalRowsMaterial(): List<@Composable () -> Unit> {
     val a = rememberSurvivalActions()
-    com.preciseclock.lh.ui.material.SegmentedListItem(
-        onClick = a.onBattery,
-        headlineContent = {
-            Text(stringResource(R.string.about_battery_title),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    return listOf(
+        {
+            com.preciseclock.lh.ui.material.SegmentedListItem(
+                onClick = a.onBattery,
+                headlineContent = {
+                    Text(stringResource(R.string.about_battery_title),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                },
+                supportingContent = {
+                    Text(if (a.batteryOk) stringResource(R.string.about_battery_on) else stringResource(R.string.about_battery_off))
+                },
+                leadingContent = { Icon(AppIcons.brightness, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            )
         },
-        supportingContent = {
-            Text(if (a.batteryOk) stringResource(R.string.about_battery_on) else stringResource(R.string.about_battery_off))
+        {
+            com.preciseclock.lh.ui.material.SegmentedListItem(
+                onClick = a.onAutostart,
+                headlineContent = {
+                    Text(stringResource(R.string.about_autostart_title),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                },
+                supportingContent = { Text(stringResource(R.string.about_autostart_summary)) },
+                leadingContent = { Icon(AppIcons.settings, null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            )
         },
-        leadingContent = { Icon(AppIcons.brightness, null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-    )
-    com.preciseclock.lh.ui.material.SegmentedListItem(
-        onClick = a.onAutostart,
-        headlineContent = {
-            Text(stringResource(R.string.about_autostart_title),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        },
-        supportingContent = { Text(stringResource(R.string.about_autostart_summary)) },
-        leadingContent = { Icon(AppIcons.settings, null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
 }
 

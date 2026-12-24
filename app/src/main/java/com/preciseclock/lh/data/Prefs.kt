@@ -166,11 +166,11 @@ class Prefs private constructor(ctx: Context) {
 
     /**
      * 界面缩放：1.0 表示完全跟随系统（默认）。
-     * 高 dpi 屏上如果觉得偏大，可以在「主题 → 界面缩放」里调小。
+     * 对齐上游 KSU 主题页的无极调节，连续范围 80%–110%，松手/拖动即时生效。
      */
     var uiScale: Float
         get() = f("ui_scale", 1.0f)
-        set(v) = put("ui_scale", v)
+        set(v) = put("ui_scale", v.coerceIn(0.8f, 1.1f))
 
     /** 底栏样式：false（默认）= OS4 贴底导航栏；true = iOS 悬浮胶囊底栏。 */
     var floatingBar: Boolean
@@ -492,6 +492,31 @@ class Prefs private constructor(ctx: Context) {
         get() = b("drag_to_delete", true)
         set(v) = put("drag_to_delete", v)
 
+    /** 删除圆位置：0=底部居中 1=左下 2=右下 */
+    var deleteTargetPos: Int
+        get() = i("delete_target_pos", 0).let { if (it in 0..2) it else 0 }
+        set(v) = put("delete_target_pos", if (v in 0..2) v else 0)
+
+    /** 删除碎片数量 24..96 */
+    var shatterCount: Int
+        get() = i("shatter_count", 66).coerceIn(24, 96)
+        set(v) = put("shatter_count", v.coerceIn(24, 96))
+
+    /** 删除碎片速度倍率 50..200（百分比） */
+    var shatterSpeed: Int
+        get() = i("shatter_speed", 100).coerceIn(50, 200)
+        set(v) = put("shatter_speed", v.coerceIn(50, 200))
+
+    /** 删除碎片时长毫秒 300..1200 */
+    var shatterDuration: Int
+        get() = i("shatter_duration", 620).coerceIn(300, 1200)
+        set(v) = put("shatter_duration", v.coerceIn(300, 1200))
+
+    /** 删除磁吸圈倍率（百分比 120..240，即 1.2×..2.4× 删除圆半径） */
+    var deleteSnapScale: Int
+        get() = i("delete_snap_scale", 160).coerceIn(120, 240)
+        set(v) = put("delete_snap_scale", v.coerceIn(120, 240))
+
     /**
      * 穿透模式：整窗 FLAG_NOT_TOUCHABLE，点击落到底下应用；不能移动，
      * 改由独立的小 ✕ 窗口关闭。与外观样式独立，任意样式都能开。
@@ -558,6 +583,171 @@ class Prefs private constructor(ctx: Context) {
     var autoCheckUpdate: Boolean
         get() = b("auto_check_update", true)
         set(v) = put("auto_check_update", v)
+
+    // ---- 全屏时钟表盘（可视化自定义） ----
+
+    /** 极光配色方案：0 默认(主色/青/紫/粉) 1 青紫 2 暖橙 3 冰蓝 */
+    var dialPalette: Int
+        get() = i("dial_palette", 0).coerceIn(0, 3)
+        set(v) = put("dial_palette", v.coerceIn(0, 3))
+
+    /** 彗星拖尾长度（刻度数），越大拖尾越长 */
+    var dialTrail: Int
+        get() = i("dial_trail", 7).coerceIn(2, 20)
+        set(v) = put("dial_trail", v.coerceIn(2, 20))
+
+    /** 表盘刻度数：30 / 60 / 120 */
+    var dialTicks: Int
+        get() = i("dial_ticks", 60).let { if (it in listOf(30, 60, 120)) it else 60 }
+        set(v) = put("dial_ticks", if (v in listOf(30, 60, 120)) v else 60)
+
+    /** 背景脉动强度 0..100 */
+    var dialPulse: Int
+        get() = i("dial_pulse", 60).coerceIn(0, 100)
+        set(v) = put("dial_pulse", v.coerceIn(0, 100))
+
+    /** 秒字字号 sp */
+    var dialSecSize: Int
+        get() = i("dial_sec_size", 96).coerceIn(56, 128)
+        set(v) = put("dial_sec_size", v.coerceIn(56, 128))
+
+    /** 背景极光是否缓慢旋转 */
+    var dialRotate: Boolean
+        get() = b("dial_rotate", true)
+        set(v) = put("dial_rotate", v)
+
+    /** 末端发光点是否显示 */
+    var dialGlow: Boolean
+        get() = b("dial_glow", true)
+        set(v) = put("dial_glow", v)
+
+    /** 圆心是否显示时分 */
+    var dialShowHm: Boolean
+        get() = b("dial_show_hm", true)
+        set(v) = put("dial_show_hm", v)
+
+    /** 圆心是否显示毫秒 */
+    var dialShowMs: Boolean
+        get() = b("dial_show_ms", true)
+        set(v) = put("dial_show_ms", v)
+
+    /** 刻度线宽 1..6dp */
+    var dialTickWidth: Int
+        get() = i("dial_tick_width", 3).coerceIn(1, 6)
+        set(v) = put("dial_tick_width", v.coerceIn(1, 6))
+
+    /** 全屏时钟背景跟随壁纸取色：开=用主题 surface 渐变，关=用固定暗/亮底色 */
+    var dialWallpaperBg: Boolean
+        get() = b("dial_wallpaper_bg", true)
+        set(v) = put("dial_wallpaper_bg", v)
+
+    /** 闲置自动退出分钟数：0=不自动退出；5/10/15/30 */
+    var dialIdleMinutes: Int
+        get() = i("dial_idle_minutes", 0).let { if (it in listOf(0, 5, 10, 15, 30)) it else 0 }
+        set(v) = put("dial_idle_minutes", if (v in listOf(0, 5, 10, 15, 30)) v else 0)
+
+    /** 表盘刷新节流毫秒：16≈60fps / 33≈30fps */
+    var dialFrameMs: Int
+        get() = i("dial_frame_ms", 16).let { if (it in listOf(16, 33)) it else 16 }
+        set(v) = put("dial_frame_ms", if (v in listOf(16, 33)) v else 16)
+
+    /** 秒显示方式：0=数字翻页 1=指针扫秒；两种模式共用同一套外圈刻度与时布局 */
+    var dialHandsMode: Int
+        get() = i("dial_hands_mode", 0).let { if (it in 0..1) it else 0 }
+        set(v) = put("dial_hands_mode", if (v in 0..1) v else 0)
+
+
+    /** 时段配色：0=关闭(用所选方案) 1=自动(晨/昼/昏/夜) */
+    var dialTimePalette: Int
+        get() = i("dial_time_palette", 0).let { if (it in 0..1) it else 0 }
+        set(v) = put("dial_time_palette", if (v in 0..1) v else 0)
+
+    /** OLED 防烧屏：开启后表盘整体做缓慢像素漂移 */
+    var dialBurnIn: Boolean
+        get() = b("dial_burn_in", false)
+        set(v) = put("dial_burn_in", v)
+
+    /** 旧开关，已不参与运行逻辑；仅用于兼容旧备份导入 */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
+    var dialLongPressExit: Boolean
+        get() = b("dial_long_press_exit", false)
+        set(v) = put("dial_long_press_exit", v)
+
+    /** 旧配置，已不参与运行逻辑；仅用于兼容旧备份导入 */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
+    var dialExitMode: Int
+        get() = i("dial_exit_mode", 0).let { if (it in 0..1) it else 0 }
+        set(v) = put("dial_exit_mode", if (v in 0..1) v else 0)
+
+    /** 旧配置，当前控制条常驻且由点击切换，仅用于兼容旧备份导入 */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
+    var dialBarEnabled: Boolean
+        get() = b("dial_bar_enabled", true)
+        set(v) = put("dial_bar_enabled", v)
+
+    /** 旧配置，控制条固定居中，仅用于兼容旧备份导入 */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
+    var dialBarPosition: Int
+        get() = i("dial_bar_position", 0).let { if (it in 0..2) it else 0 }
+        set(v) = put("dial_bar_position", if (v in 0..2) v else 0)
+
+    /** 精简模式保留内容：0=仅秒 1=秒+毫秒 2=秒+时分 */
+    var dialCompactMode: Int
+        get() = i("dial_compact_mode", 0).let { if (it in 0..2) it else 0 }
+        set(v) = put("dial_compact_mode", if (v in 0..2) v else 0)
+
+    /** 圆心显示日期/星期一行 */
+    var dialShowDate: Boolean
+        get() = b("dial_show_date", false)
+        set(v) = put("dial_show_date", v)
+
+    /** 整点光效提示 */
+    var dialHourEffect: Boolean
+        get() = b("dial_hour_effect", false)
+        set(v) = put("dial_hour_effect", v)
+
+    /** 显示电量 */
+    var dialShowBattery: Boolean
+        get() = b("dial_show_battery", false)
+        set(v) = put("dial_show_battery", v)
+
+    /** 极光粒子背景：表盘周围缓慢飘动的发光粒子 */
+    var dialParticles: Boolean
+        get() = b("dial_particles", false)
+        set(v) = put("dial_particles", v)
+
+    /** 3D 视差表盘：跟随加速度传感器做轻微视差偏移 */
+    var dialParallax: Boolean
+        get() = b("dial_parallax", false)
+        set(v) = put("dial_parallax", v)
+
+    /** 全屏时钟手势演示是否已看过（只在本机首次进入时显示一次） */
+    var dialGestureHintShown: Boolean
+        get() = b("dial_gesture_hint_shown", false)
+        set(v) = put("dial_gesture_hint_shown", v)
+
+    /** 全屏时钟表盘皮肤：0=极光刻度（默认）、1=罗马数字、2=极简刻度、3=星轨 */
+    var dialSkin: Int
+        get() = i("dial_skin", 0).coerceIn(0, 3)
+        set(v) = put("dial_skin", v.coerceIn(0, 3))
+
+    /** 全屏时钟手势震动反馈 */
+    /** 旧配置，已移除手势震动，仅用于兼容旧备份导入 */
+    @Deprecated("保留仅为备份兼容，不再参与运行逻辑")
+    var dialHaptic: Boolean
+        get() = b("dial_haptic", true)
+        set(v) = put("dial_haptic", v)
+
+    /**
+     * 首页滚动偏移的轻量持久化：进入全屏时钟前写一次，返回后还原现场。
+     * 直接读写 sp、不走 tracked/put，避免触发全局重组。
+     */
+    fun saveHomeScroll(index: Int, offset: Int) {
+        sp.edit { putInt("home_scroll_index", index).putInt("home_scroll_offset", offset) }
+    }
+
+    fun restoreHomeScroll(): Pair<Int, Int> =
+        sp.getInt("home_scroll_index", 0) to sp.getInt("home_scroll_offset", 0)
 
     /** 首次启动引导是否已走完；只在本机记录，不随备份迁移（换机重新引导一次）。 */
     var onboardingShown: Boolean
@@ -660,6 +850,11 @@ class Prefs private constructor(ctx: Context) {
          "click_to_app" to clickToApp,
          "long_press_sync" to longPressSync,
          "drag_to_delete" to dragToDelete,
+         "delete_target_pos" to deleteTargetPos,
+         "shatter_count" to shatterCount,
+         "shatter_speed" to shatterSpeed,
+         "shatter_duration" to shatterDuration,
+         "delete_snap_scale" to deleteSnapScale,
          "pierce_mode" to pierceMode,
          "lock_position" to lockPosition,
         "remember_position" to rememberPosition,
@@ -669,6 +864,29 @@ class Prefs private constructor(ctx: Context) {
         "haptic" to haptic,
         "hide_recents" to hideFromRecents,
         "auto_check_update" to autoCheckUpdate,
+        "dial_palette" to dialPalette,
+        "dial_trail" to dialTrail,
+        "dial_ticks" to dialTicks,
+        "dial_pulse" to dialPulse,
+        "dial_sec_size" to dialSecSize,
+        "dial_rotate" to dialRotate,
+        "dial_glow" to dialGlow,
+        "dial_show_hm" to dialShowHm,
+         "dial_show_ms" to dialShowMs,
+         "dial_tick_width" to dialTickWidth,
+         "dial_wallpaper_bg" to dialWallpaperBg,
+         "dial_idle_minutes" to dialIdleMinutes,
+         "dial_frame_ms" to dialFrameMs,
+         "dial_hands_mode" to dialHandsMode,
+         "dial_time_palette" to dialTimePalette,
+         "dial_burn_in" to dialBurnIn,
+         "dial_compact_mode" to dialCompactMode,
+         "dial_show_date" to dialShowDate,
+         "dial_hour_effect" to dialHourEffect,
+         "dial_show_battery" to dialShowBattery,
+         "dial_particles" to dialParticles,
+         "dial_parallax" to dialParallax,
+        "dial_skin" to dialSkin,
         "island_mode" to islandMode,
         "island_icon" to islandIcon,
         "island_icon_path" to islandIconPath,
@@ -713,7 +931,7 @@ class Prefs private constructor(ctx: Context) {
         (map["enable_predictive_back"] as? Boolean)?.let { enablePredictiveBack = it }
         (map["enable_swipe_dismiss"] as? Boolean)?.let { enableSwipeDismiss = it }
         (map["pager_interception_mode"] as? Number)?.let { pagerInterceptionMode = it.toInt() }
-        (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.75f, 1.1f) }
+        (map["ui_scale"] as? Number)?.let { uiScale = it.toFloat().coerceIn(0.8f, 1.1f) }
         (map["floating_bar"] as? Boolean)?.let { floatingBar = it }
         (map["fab_enabled"] as? Boolean)?.let { fabEnabled = it }
         (map["show_home_poetry"] as? Boolean)?.let { showHomePoetry = it }
@@ -794,6 +1012,11 @@ class Prefs private constructor(ctx: Context) {
         (map["click_to_app"] as? Boolean)?.let { clickToApp = it }
         (map["long_press_sync"] as? Boolean)?.let { longPressSync = it }
         (map["drag_to_delete"] as? Boolean)?.let { dragToDelete = it }
+        (map["delete_target_pos"] as? Number)?.let { deleteTargetPos = it.toInt() }
+        (map["shatter_count"] as? Number)?.let { shatterCount = it.toInt() }
+        (map["shatter_speed"] as? Number)?.let { shatterSpeed = it.toInt() }
+        (map["shatter_duration"] as? Number)?.let { shatterDuration = it.toInt() }
+        (map["delete_snap_scale"] as? Number)?.let { deleteSnapScale = it.toInt() }
         (map["pierce_mode"] as? Boolean)?.let { pierceMode = it }
         (map["lock_position"] as? Boolean)?.let { lockPosition = it }
         (map["remember_position"] as? Boolean)?.let { rememberPosition = it }
@@ -803,6 +1026,29 @@ class Prefs private constructor(ctx: Context) {
         (map["haptic"] as? Boolean)?.let { haptic = it }
         (map["hide_recents"] as? Boolean)?.let { hideFromRecents = it }
         (map["auto_check_update"] as? Boolean)?.let { autoCheckUpdate = it }
+        (map["dial_palette"] as? Number)?.let { dialPalette = it.toInt() }
+        (map["dial_trail"] as? Number)?.let { dialTrail = it.toInt() }
+        (map["dial_ticks"] as? Number)?.let { dialTicks = it.toInt() }
+        (map["dial_pulse"] as? Number)?.let { dialPulse = it.toInt() }
+        (map["dial_sec_size"] as? Number)?.let { dialSecSize = it.toInt() }
+        (map["dial_rotate"] as? Boolean)?.let { dialRotate = it }
+        (map["dial_glow"] as? Boolean)?.let { dialGlow = it }
+        (map["dial_show_hm"] as? Boolean)?.let { dialShowHm = it }
+        (map["dial_show_ms"] as? Boolean)?.let { dialShowMs = it }
+        (map["dial_tick_width"] as? Number)?.let { dialTickWidth = it.toInt() }
+        (map["dial_wallpaper_bg"] as? Boolean)?.let { dialWallpaperBg = it }
+        (map["dial_idle_minutes"] as? Number)?.let { dialIdleMinutes = it.toInt() }
+        (map["dial_frame_ms"] as? Number)?.let { dialFrameMs = it.toInt() }
+        (map["dial_hands_mode"] as? Number)?.let { dialHandsMode = it.toInt() }
+        (map["dial_time_palette"] as? Number)?.let { dialTimePalette = it.toInt() }
+        (map["dial_burn_in"] as? Boolean)?.let { dialBurnIn = it }
+        (map["dial_compact_mode"] as? Number)?.let { dialCompactMode = it.toInt() }
+        (map["dial_show_date"] as? Boolean)?.let { dialShowDate = it }
+        (map["dial_hour_effect"] as? Boolean)?.let { dialHourEffect = it }
+        (map["dial_show_battery"] as? Boolean)?.let { dialShowBattery = it }
+        (map["dial_particles"] as? Boolean)?.let { dialParticles = it }
+        (map["dial_parallax"] as? Boolean)?.let { dialParallax = it }
+        (map["dial_skin"] as? Number)?.let { dialSkin = it.toInt() }
         map["island_mode"]?.let { islandMode = it.toString() }
         map["island_icon"]?.let { islandIcon = it.toString() }
         map["island_icon_path"]?.let { islandIconPath = it.toString() }

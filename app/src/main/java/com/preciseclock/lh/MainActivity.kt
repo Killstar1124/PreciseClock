@@ -93,6 +93,7 @@ import com.preciseclock.lh.ui.MainNav
 import com.preciseclock.lh.ui.OnboardingOverlay
 import com.preciseclock.lh.ui.OverlayAppearancePage
 import com.preciseclock.lh.ui.OverlayPage
+import com.preciseclock.lh.ui.VisualCustomPage
 import com.preciseclock.lh.ui.ChangelogPage
 import com.preciseclock.lh.ui.DonorsPage
 import com.preciseclock.lh.ui.OverlayWindowPage
@@ -141,13 +142,29 @@ class MainActivity : ComponentActivity() {
         com.preciseclock.lh.data.OpenRequest.eventId.value = id
     }
 
+    /** 全屏时钟「设置」直达请求：必须是 Compose State，onNewIntent 写入后才能触发 setContent 重组。 */
+    private val pendingOpenDialSettings = mutableStateOf(false)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeOpenIntent(intent)
+        if (intent.getBooleanExtra(FullscreenClockActivity.EXTRA_OPEN_DIAL_SETTINGS, false)) {
+            intent.removeExtra(FullscreenClockActivity.EXTRA_OPEN_DIAL_SETTINGS)
+            pendingOpenDialSettings.value = true
+        }
     }
 
+    /** 启动窗动画最短展示到这个单调时刻；记在 attachBaseContext，贴近系统开始绘制启动窗的时间。 */
+    private var splashReadyElapsed = 0L
+
     override fun attachBaseContext(newBase: Context) {
+        // 系统启动窗 AVD 从绘制时就开始播，计时放在 Activity 最早入口，
+        // 避免从 onCreate 起算导致「动画播完还静止一两百毫秒」。
+        splashReadyElapsed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            android.os.SystemClock.elapsedRealtime() + 320L
+        } else 0L
+        // 启动遮罩只跟随系统深浅色（DayNight 资源 + Monet），不按应用内主题覆盖。
         // 按应用内所选语言包裹上下文；"" 时原样跟随系统。
         // 这里在 onCreate 之前跑，出错同样会「一打开就崩」，所以每一步都兜住：
         // 取不到语言就用系统语言，包裹失败就用原 Context。
@@ -158,9 +175,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 系统启动窗：与首屏同一底色，冷启动不再白屏闪一下（放 super 之前，符合 SplashScreen 的调用约定）
-        runCatching { installSplashScreen() }
-            .onFailure { CrashReporter.note(this, "MainActivity/splash", it) }
+        // 系统启动窗：与首屏同一底色，冷启动不再白屏闪一下（放 super 之前，符合 SplashScreen 的调用约定）。
+        // 首屏常比 320ms 动画先就绪，提前撤窗会让指针扫入归位只播一半；API31+ 用
+        // keepOnScreenCondition 保底撑到动画播完，API<31 无 AVD 动画则首屏就绪即退。
+        runCatching {
+            val splash = installSplashScreen()
+            if (splashReadyElapsed > 0L) {
+                splash.setKeepOnScreenCondition {
+                    android.os.SystemClock.elapsedRealtime() < splashReadyElapsed
+                }
+            }
+        }.onFailure { CrashReporter.note(this, "MainActivity/splash", it) }
         super.onCreate(savedInstanceState)
         // 开屏这段整体兜住：坏在这里以前就是「一打开就闪退」，连日志都看不到。
         // 现在出错就把栈直接铺在界面上，并且落盘，用户复制或截图就能把现场发回来。
@@ -188,16 +213,22 @@ class MainActivity : ComponentActivity() {
         showLastCrashIfAny()
         consumeOpenIntent(intent)
         val prefs = Prefs.get(this)
-        com.preciseclock.lh.time.Sources.loadCustom(this)
-        com.preciseclock.lh.data.Events.load(this)
-
-        // 只用超级岛时不需要悬浮窗权限，所以按「悬浮窗」开关判断
-        if (prefs.overlayOn) {
-            val needOverlay = prefs.overlayWindow
-            val hasOverlay = Settings.canDrawOverlays(this)
-            if (!needOverlay || hasOverlay || prefs.islandOn) {
-                OverlayController.apply(this)
-            }
+        // 启动窗退场后再做非首屏必需的初始化（自定义时间源 / 事件 / 悬浮窗恢复），
+        // 让首屏更快绘制，splash → 主界面过渡更顺；这些工作仍在 UI 线程，
+        // 但不再阻塞 installSplashScreen 的退出条件。
+        window.decorView.post {
+            runCatching {
+                com.preciseclock.lh.time.Sources.loadCustom(this)
+                com.preciseclock.lh.data.Events.load(this)
+                // 只用超级岛时不需要悬浮窗权限，所以按「悬浮窗」开关判断
+                if (prefs.overlayOn) {
+                    val needOverlay = prefs.overlayWindow
+                    val hasOverlay = Settings.canDrawOverlays(this)
+                    if (!needOverlay || hasOverlay || prefs.islandOn) {
+                        OverlayController.apply(this)
+                    }
+                }
+            }.onFailure { CrashReporter.note(this, "MainActivity/postInit", it) }
         }
 
         val activity = this
@@ -211,13 +242,28 @@ class MainActivity : ComponentActivity() {
             val accentSeed = remember(rev) { prefs.accentSeed }
             val colorSpec = remember(rev) { prefs.colorSpec }
             val paletteStyle = remember(rev) { prefs.paletteStyle }
+            // uiStyle 切换（Miuix ↔ Material）时 AppTheme 分支结构变化，
+            // 若 AppRoot 是其直接子节点会被当作新节点重建，导致导航栈归零、跳回首页。
+            // 把 backStack 提到 Activity 级保存，切换风格时仍是同一个实例，留在当前页。
+            val openDialSettings = intent?.getBooleanExtra(
+                FullscreenClockActivity.EXTRA_OPEN_DIAL_SETTINGS, false
+            ) == true
+            val rootBackStack = rememberNavBackStack<AppRoute>(
+                if (openDialSettings) AppRoute.VisualCustom else AppRoute.Shell
+            )
             AppTheme(
                 mode = mode, monet = monet, uiScale = scale, uiStyle = style,
                 amoled = amoled, accentSeed = accentSeed, colorSpec = colorSpec,
                 paletteStyle = paletteStyle
             ) {
+                if (openDialSettings) {
+                    intent?.removeExtra(FullscreenClockActivity.EXTRA_OPEN_DIAL_SETTINGS)
+                }
                 AppRoot(
                     prefs,
+                    backStack = rootBackStack,
+                    pendingDialSettings = pendingOpenDialSettings.value,
+                    onDialSettingsConsumed = { pendingOpenDialSettings.value = false },
                     onLanguageChanged = { activity.recreate() }
                 )
             }
@@ -392,6 +438,7 @@ private enum class AppRoute(@StringRes val titleRes: Int) : NavKey {
     Fab(R.string.route_fab),
     Island(R.string.route_island),
     OverlayAppearance(R.string.route_appearance),
+    VisualCustom(R.string.route_visual_custom),
     Settings(R.string.nav_settings),
     Theme(R.string.settings_theme),
     About(R.string.nav_about),
@@ -418,9 +465,16 @@ private val rootRoutes = listOf(AppRoute.Time, AppRoute.Overlay, AppRoute.Settin
  * - 弹层由 Scaffold 的 MiuixPopupHost 承载，同样在录制层之外。
  */
 @Composable
-private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
+private fun AppRoot(
+    prefs: Prefs,
+    backStack: NavBackStack,
+    pendingDialSettings: Boolean = false,
+    onDialSettingsConsumed: () -> Unit = {},
+    onLanguageChanged: () -> Unit,
+) {
     val ctx = LocalContext.current
-    val backStack: NavBackStack = rememberNavBackStack<AppRoute>(AppRoute.Shell)
+    // 首页列表状态提升到壳层：进入全屏时钟前可读取滚动偏移，返回时由 TimePage 还原。
+    val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
     // 订阅 prefs：横移返回开关与手势模式改变时要重建 NavDisplay entry（KSU 同样在 builder 外读取）。
     val navPrefsRev by prefs.revision.collectAsState()
@@ -440,6 +494,13 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
             while (backStack.size > idx + 1) backStack.removeLastOrNull()
         } else {
             backStack.add(destination)
+        }
+    }
+    // 全屏时钟「设置」直达（热启动）：保留原返回栈与首页滚动位置，只把设置页压栈
+    LaunchedEffect(pendingDialSettings) {
+        if (pendingDialSettings) {
+            onDialSettingsConsumed()
+            open(AppRoute.VisualCustom)
         }
     }
     // 通知 / 岛要求打开事件页：消费一次就置空，避免反复跳转
@@ -607,10 +668,20 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     prefs = prefs,
                                     onOpenSources = { open(AppRoute.TimeSource) },
                                     onOpenEvents = { open(AppRoute.Event) },
+                                    onOpenFullscreen = {
+                                        // 离开前记下滚动位置，返回时还原（含进程被杀的兜底）。
+                                        prefs.saveHomeScroll(homeListState.firstVisibleItemIndex, homeListState.firstVisibleItemScrollOffset)
+                                        runCatching {
+                                            ctx.startActivity(
+                                                android.content.Intent(ctx, FullscreenClockActivity::class.java)
+                                            )
+                                        }
+                                    },
                                     overlayPermitted = overlayPermitted,
                                     onRequestOverlay = requestOverlay,
                                     contentPadding = pagePadding,
-                                    scrollBehavior = entryScrollBehavior
+                                    scrollBehavior = entryScrollBehavior,
+                                    listState = homeListState,
                                 )
                                 AppRoute.Event -> EventPage(
                                     focusEventId = focusedEventId,
@@ -623,6 +694,7 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     onOpenWindow = { open(AppRoute.OverlayWindow) },
                                     onOpenIsland = { open(AppRoute.Island) },
                                     onOpenFab = { open(AppRoute.Fab) },
+                                    onOpenVisual = { open(AppRoute.VisualCustom) },
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )
@@ -650,6 +722,11 @@ private fun AppRoot(prefs: Prefs, onLanguageChanged: () -> Unit) {
                                     prefs = prefs,
                                     fontMessage = fontMessage,
                                     onPickFont = pickFont,
+                                    contentPadding = pagePadding,
+                                    scrollBehavior = entryScrollBehavior
+                                )
+                                AppRoute.VisualCustom -> VisualCustomPage(
+                                    prefs = prefs,
                                     contentPadding = pagePadding,
                                     scrollBehavior = entryScrollBehavior
                                 )

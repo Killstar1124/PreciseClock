@@ -4,6 +4,9 @@
     <color name="ic_launcher_background">@android:color/system_accent1_100</color>
     <color name="ic_launcher_foreground">#FF1A1D24</color>
 
-    <!-- Android 12+（Monet）：启动遮罩图标取系统强调色，与 Mount/Material 壁纸取色一致 -->
-    <color name="splash_icon_tint">@android:color/system_accent1_600</color>
+    <!-- Android 12+ Monet 动态取色：纯白底（日间）、无圆形托底；
+         表盘 accent1_700（对比度保底）、指针/表冠 accent3_600（互补色跳出）。 -->
+    <color name="splash_background">#FFFFFFFF</color>
+    <color name="splash_dial_tint">@android:color/system_accent1_700</color>
+    <color name="splash_hand_tint">@android:color/system_accent3_600</color>
 </resources>

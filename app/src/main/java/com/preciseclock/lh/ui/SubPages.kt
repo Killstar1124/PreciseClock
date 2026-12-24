@@ -55,12 +55,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // ---------------- 主题与颜色 ----------------
 
-/** 界面缩放档位：数值用于 LocalDensity，档位名不展示，设置行只显示百分比 */
-internal val UI_SCALES = listOf(0.75f, 0.85f, 0.9f, 1.0f, 1.1f)
-
-/** 当前缩放值对应的档位下标 */
-internal fun scaleIndexOf(scale: Float): Int =
-    UI_SCALES.indexOfFirst { it == scale }.coerceAtLeast(0)
+/** 界面缩放范围：对齐上游 KSU 主题页的无极调节（80%–110% 连续可调）。 */
+internal const val UI_SCALE_MIN = 0.8f
+internal const val UI_SCALE_MAX = 1.1f
+/** 关键点：与上游 KSU 一致，吸附到 80% / 90% / 100% / 110%。 */
+internal val UI_SCALE_KEY_POINTS = listOf(0.8f, 0.9f, 1.0f, 1.1f)
 
 internal val THEME_KEYS = listOf("system", "light", "dark")
 

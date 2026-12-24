@@ -7,13 +7,13 @@
         <!-- 与启动遮罩同色，遮罩退场到首屏时无色差、不闪白 -->
         <item name="android:windowBackground">@color/splash_background</item>
     </style>
+    <!-- 启动遮罩完全跟随系统深浅色（DayNight 资源 + Monet 动态取色），不随应用内主题覆盖 -->
     <style name="Theme.PreciseClock.Splash" parent="Theme.SplashScreen">
-        <!-- 进程启动到 splash 绘制之间也保持不透明，避免启动瞬间透出桌面显得发虚 -->
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <!-- 专用的紧凑启动图标：沿用桌面图标的深灰蓝钟面，但缩小到 48dp 框内，
-             不再套自适应图标那层偏大的外框，遮罩视觉面积明显收拢 -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
+        <item name="windowSplashScreenAnimationDuration">320</item>
         <item name="postSplashScreenTheme">@style/Theme.PreciseClock</item>
     </style>
 </resources>

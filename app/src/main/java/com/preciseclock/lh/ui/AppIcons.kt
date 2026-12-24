@@ -185,6 +185,8 @@ object AppIcons {
     val timer: ImageVector get() = fTimer
     val alarm: ImageVector get() = fAlarm
     val globe: ImageVector get() = fGlobe
+    /** 圆形表盘时钟（WorldClock），用于全屏时钟入口 */
+    val worldClock: ImageVector get() = fGlobe
     val hourglass: ImageVector get() = fHourglass
     val flag: ImageVector get() = fFlag
     val refresh: ImageVector get() = fRefresh

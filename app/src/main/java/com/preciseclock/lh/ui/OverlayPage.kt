@@ -28,6 +28,7 @@ fun OverlayPage(
     onOpenWindow: () -> Unit,
     onOpenIsland: () -> Unit,
     onOpenFab: () -> Unit,
+    onOpenVisual: () -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior
 ) {
@@ -62,6 +63,14 @@ fun OverlayPage(
                     summary = stringResource(R.string.overlay_island_summary),
                     startAction = { LeadingIcon(AppIcons.timer) },
                     onClick = onOpenIsland
+                )
+            },
+            {
+                ArrowPreference(
+                    title = stringResource(R.string.route_visual_custom),
+                    summary = stringResource(R.string.visual_custom_summary),
+                    startAction = { LeadingIcon(AppIcons.worldClock) },
+                    onClick = onOpenVisual
                 )
             },
             {

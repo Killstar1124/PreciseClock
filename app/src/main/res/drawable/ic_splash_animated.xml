@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 亮色启动窗：仅指针扫入归位（40~280ms），外圈与表冠静止 -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash">
+    <target android:name="hand" android:animation="@animator/splash_hand_in" />
+</animated-vector>

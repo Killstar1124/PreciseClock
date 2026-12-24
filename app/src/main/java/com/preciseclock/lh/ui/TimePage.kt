@@ -2,6 +2,7 @@ package com.preciseclock.lh.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -9,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,7 +44,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -83,10 +97,13 @@ fun TimePage(
     prefs: Prefs,
     onOpenSources: () -> Unit,
     onOpenEvents: () -> Unit,
+    onOpenFullscreen: () -> Unit,
     overlayPermitted: Boolean,
     onRequestOverlay: () -> Unit,
     contentPadding: PaddingValues,
-    scrollBehavior: ScrollBehavior
+    scrollBehavior: ScrollBehavior,
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val ctx = LocalContext.current
     val res = LocalResources.current
@@ -203,7 +220,14 @@ fun TimePage(
     // 纪念句按天刷新：App 跨零点常驻时不会停在昨天的纪念语。
     val dateQuote = remember(today) { QuotesData.quoteFor(today) }
 
-    PageList(contentPadding = listPadding, scrollBehavior = scrollBehavior) {
+    // 从全屏时钟返回后还原滚动位置：首次组合滚到进入前保存的位置。
+    val restoredScroll = remember { prefs.restoreHomeScroll() }
+    LaunchedEffect(Unit) {
+        if (restoredScroll.first > 0 || restoredScroll.second > 0) {
+            listState.scrollToItem(restoredScroll.first, restoredScroll.second)
+        }
+    }
+    PageList(contentPadding = listPadding, scrollBehavior = scrollBehavior, listState = listState) {
         if (prefs.showHomePoetry) {
             groupCard {
                 val isDateSpecific = dateQuote != null
@@ -262,13 +286,17 @@ fun TimePage(
                         // 与 KSU 卡片内容边距一致；Miuix 仍用原来的 20/18dp。
                         Column(
                             Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = {
+                                        // 有事件时点整卡切倒计时；无事件时点整卡打开校时历史（原状态行点击行为）
+                                        if (active != null) showCountdown = !showCountdown
+                                        else showSyncHistory = true
+                                    },
+                                    onLongClick = onOpenFullscreen,
+                                )
                                 .padding(horizontal = if (isMaterial) 16.dp else 20.dp,
                                     vertical = if (isMaterial) 15.dp else 18.dp)
-                                .then(
-                                    if (active != null)
-                                        Modifier.clickable { showCountdown = !showCountdown }
-                                    else Modifier
-                                )
                         ) {
                             Text(
                                 text = mainText,
@@ -310,7 +338,6 @@ fun TimePage(
                                         Clock.lastErrorSourceId == Clock.currentId)
                                 }.orEmpty()
                                 Row(
-                                    modifier = Modifier.clickable { showSyncHistory = true },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // 旧校准不能继续显示为「正常」：超过时效用黄色提示重新同步
@@ -549,6 +576,8 @@ private fun SyncHistoryDialog(
                     color = appColors().onSurfaceVariantSummary
                 )
             } else {
+                SyncTrendChart(entries)
+                Spacer(Modifier.height(12.dp))
                 entries.forEachIndexed { index, entry ->
                     SyncHistoryRow(entry, dateFormat, index)
                 }
@@ -557,6 +586,270 @@ private fun SyncHistoryDialog(
     }
 }
 
+/**
+ * 校时偏差趋势图：把历史记录按时间正序（最新在右）画成折线。
+ * 成功记录画 offset 折线与数据点，失败记录在 0 轴画红叉；0 轴为虚线基准。
+ * Y 轴按成功点实际 min/max 自适应并铺满图高（偏差很接近时也能看出起伏）。
+ * 每个点可点击：选中后高亮并弹出偏差气泡，图下方显示该条详情；再点一次取消。
+ * 纯 Canvas 绘制，不引第三方图表库。
+ */
+@Composable
+private fun SyncTrendChart(entries: List<SyncHistoryEntry>) {
+    val colors = appColors()
+    val styles = appTextStyles()
+    // 时间正序：entries 最新在前，反转后最新落在最右，符合读图直觉
+    val ordered = entries.reversed()
+    val success = ordered.filter { it.success }
+    val minMs = success.minOfOrNull { it.offsetMs } ?: 0L
+    val maxMs = success.maxOfOrNull { it.offsetMs } ?: 0L
+    val lineColor = colors.primary
+    val errorColor = colors.error
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = styles.footnote2.copy(color = colors.onSurfaceVariantSummary)
+    var selectedIndex by remember(entries) { mutableIntStateOf(-1) }
+
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.sync_trend_title),
+            style = styles.body2,
+            color = colors.onSurface
+        )
+        Spacer(Modifier.height(6.dp))
+
+        if (success.isEmpty()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.sync_trend_no_success),
+                    style = styles.footnote2,
+                    color = colors.onSurfaceVariantSummary
+                )
+            }
+        } else {
+            val density = LocalDensity.current
+            val chartHeight = 150.dp
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(chartHeight)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(colors.surfaceContainer)
+            ) {
+                val wPx = with(density) { maxWidth.toPx() }
+                val hPx = with(density) { chartHeight.toPx() }
+                val padTop = with(density) { 16.dp.toPx() }
+                val padBottom = with(density) { 22.dp.toPx() }
+                val padLeft = with(density) { 16.dp.toPx() }
+                val padRight = with(density) { 16.dp.toPx() }
+                val usableH = hPx - padTop - padBottom
+                val usableW = wPx - padLeft - padRight
+
+                // Y 量程：按实际数据铺满；跨度太小给最小 10ms 跨度避免平线
+                var lo = minMs
+                var hi = maxMs
+                if (hi - lo < 10L) {
+                    val c = (hi + lo) / 2f
+                    lo = (c - 5f).toLong(); hi = (c + 5f).toLong()
+                } else {
+                    val margin = ((hi - lo) * 0.15f).toLong().coerceAtLeast(1L)
+                    lo -= margin; hi += margin
+                }
+                val span = (hi - lo).toFloat()
+                fun xOf(i: Int): Float =
+                    if (ordered.size == 1) wPx / 2f
+                    else padLeft + usableW * (i.toFloat() / (ordered.size - 1).toFloat())
+                fun yOf(ms: Long): Float =
+                    padTop + usableH - ((ms - lo).toFloat() / span) * usableH
+
+                Canvas(Modifier.fillMaxSize()) {
+                    drawTrend(
+                        ordered = ordered,
+                        lo = lo, hi = hi,
+                        lineColor = lineColor, axisColor = colors.outline, failColor = errorColor,
+                        measurer = textMeasurer, labelStyle = labelStyle,
+                        padLeft = padLeft, padRight = padRight, padTop = padTop,
+                        padBottom = padBottom, usableH = usableH,
+                        xOf = { xOf(it) }, yOf = { yOf(it) },
+                        selectedIndex = selectedIndex,
+                    )
+                }
+                // 点击命中：找最近的点（阈值 24dp）
+                val hitRadius = with(density) { 24.dp.toPx() }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(ordered) {
+                            detectTapGestures { tap ->
+                                var best = -1
+                                var bestDist = hitRadius
+                                ordered.forEachIndexed { i, entry ->
+                                    val px = xOf(i)
+                                    val py = if (entry.success) yOf(entry.offsetMs) else yOf(0L)
+                                    val d = kotlin.math.hypot((px - tap.x).toDouble(), (py - tap.y).toDouble()).toFloat()
+                                    if (d < bestDist) { bestDist = d; best = i }
+                                }
+                                selectedIndex = if (best >= 0 && best != selectedIndex) best else -1
+                            }
+                        }
+                )
+            }
+        }
+
+        // 选中点显示详情；否则显示摘要
+        val selected = if (selectedIndex in ordered.indices) ordered[selectedIndex] else null
+        if (selected != null) {
+            val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = timeFmt.format(Date(selected.at)),
+                    style = styles.footnote2,
+                    color = colors.onSurfaceVariantSummary
+                )
+                Text(
+                    text = if (selected.success) {
+                        stringResource(
+                            R.string.sync_trend_selected,
+                            TimeFmt.signed(selected.offsetMs),
+                            syncQualityLabel(selected.quality),
+                        )
+                    } else {
+                        stringResource(
+                            R.string.sync_history_failure_detail,
+                            selected.failure?.let { stringResource(it.labelRes) }
+                                ?: stringResource(R.string.sync_fail_unknown),
+                        )
+                    },
+                    style = styles.footnote2,
+                    color = if (selected.success) colors.primary else colors.error
+                )
+            }
+        } else if (success.isNotEmpty()) {
+            val latest = success.lastOrNull()?.offsetMs
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (latest != null) {
+                    Text(
+                        text = stringResource(R.string.sync_trend_latest, TimeFmt.signed(latest)),
+                        style = styles.footnote2,
+                        color = colors.onSurfaceVariantSummary
+                    )
+                    val min = success.minOf { it.offsetMs }
+                    val max = success.maxOf { it.offsetMs }
+                    Text(
+                        text = stringResource(R.string.sync_trend_range, TimeFmt.signed(min), TimeFmt.signed(max)),
+                        style = styles.footnote2,
+                        color = colors.onSurfaceVariantSummary
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 在 DrawScope 里画趋势：0 轴虚线 + 成功折线 + 数据点 + 失败红叉 + 选中高亮气泡。 */
+private fun DrawScope.drawTrend(
+    ordered: List<SyncHistoryEntry>,
+    lo: Long,
+    hi: Long,
+    lineColor: Color,
+    axisColor: Color,
+    failColor: Color,
+    measurer: TextMeasurer,
+    labelStyle: TextStyle,
+    padLeft: Float,
+    padRight: Float,
+    padTop: Float,
+    padBottom: Float,
+    usableH: Float,
+    xOf: (Int) -> Float,
+    yOf: (Long) -> Float,
+    selectedIndex: Int,
+) {
+    // 0 轴虚线（0 在量程内时）
+    if (lo <= 0L && hi >= 0L) {
+        val y0 = yOf(0L)
+        drawLine(
+            color = axisColor,
+            start = Offset(padLeft, y0),
+            end = Offset(size.width - padRight, y0),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
+        )
+    }
+
+    if (ordered.isEmpty()) return
+    // 成功点折线（只在相邻两条都成功时连线）
+    for (i in 1 until ordered.size) {
+        val prev = ordered[i - 1]
+        val cur = ordered[i]
+        if (prev.success && cur.success) {
+            drawLine(
+                color = lineColor,
+                start = Offset(xOf(i - 1), yOf(prev.offsetMs)),
+                end = Offset(xOf(i), yOf(cur.offsetMs)),
+                strokeWidth = 2.dp.toPx(),
+            )
+        }
+    }
+
+    // 数据点：成功画圆点，失败画红叉
+    val dotR = 4.dp.toPx()
+    ordered.forEachIndexed { i, entry ->
+        val x = xOf(i)
+        if (entry.success) {
+            val y = yOf(entry.offsetMs)
+            drawCircle(color = lineColor, radius = dotR, center = Offset(x, y))
+        } else {
+            val y = yOf(0L)
+            val arm = 4.dp.toPx()
+            drawLine(failColor, Offset(x - arm, y - arm), Offset(x + arm, y + arm), 2.dp.toPx())
+            drawLine(failColor, Offset(x - arm, y + arm), Offset(x + arm, y - arm), 2.dp.toPx())
+        }
+    }
+
+    // 选中点：外圈高亮 + 偏差气泡
+    if (selectedIndex in ordered.indices) {
+        val entry = ordered[selectedIndex]
+        val x = xOf(selectedIndex)
+        val y = if (entry.success) yOf(entry.offsetMs) else yOf(0L)
+        drawCircle(
+            color = axisColor, radius = dotR + 4.dp.toPx(), center = Offset(x, y),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+        )
+        val bubbleText = if (entry.success) TimeFmt.signed(entry.offsetMs) else "失败"
+        val bubble = measurer.measure(bubbleText, labelStyle)
+        val bx = (x - bubble.size.width / 2f).coerceIn(0f, (size.width - bubble.size.width).coerceAtLeast(0f))
+        val by = (y - dotR - bubble.size.height - 6.dp.toPx()).coerceAtLeast(0f)
+        drawRoundRect(
+            color = axisColor.copy(alpha = 0.18f),
+            topLeft = Offset(bx - 4.dp.toPx(), by - 3.dp.toPx()),
+            size = androidx.compose.ui.geometry.Size(bubble.size.width + 8.dp.toPx(), bubble.size.height + 6.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+        )
+        drawText(bubble, topLeft = Offset(bx, by))
+    }
+
+    // X 轴首/末时间标签
+    val timeFmt = java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
+    val firstLabel = measurer.measure(timeFmt.format(Date(ordered.first().at)), labelStyle)
+    val lastLabel = measurer.measure(timeFmt.format(Date(ordered.last().at)), labelStyle)
+    drawText(firstLabel, topLeft = Offset(padLeft, size.height - padBottom + 2.dp.toPx()))
+    drawText(
+        lastLabel,
+        topLeft = Offset(size.width - padRight - lastLabel.size.width, size.height - padBottom + 2.dp.toPx()),
+    )
+}
 @Composable
 private fun SyncHistoryRow(entry: SyncHistoryEntry, dateFormat: SimpleDateFormat, index: Int) {
     val styles = appTextStyles()

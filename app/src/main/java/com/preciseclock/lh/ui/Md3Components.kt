@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -138,6 +139,8 @@ fun MArrowPreference(
     startAction: (@Composable () -> Unit)? = null,
     endActions: (@Composable RowScope.() -> Unit)? = null,
     enabled: Boolean = true,
+    holdDownState: Boolean = false,
+    bottomAction: (@Composable () -> Unit)? = null,
 ) {
     if (isMd3) {
         com.preciseclock.lh.ui.material.SegmentedListItem(
@@ -166,7 +169,9 @@ fun MArrowPreference(
         top.yukonga.miuix.kmp.preference.ArrowPreference(
             title = title, summary = summary, modifier = modifier,
             onClick = onClick, enabled = enabled, startAction = startAction,
-            endActions = endActions ?: {}
+            endActions = endActions ?: {},
+            holdDownState = holdDownState,
+            bottomAction = bottomAction,
         )
     }
 }
@@ -247,6 +252,7 @@ fun MSliderPreference(
     modifier: Modifier = Modifier,
     summary: String? = null,
     valueText: String? = null,
+    onValueTextClick: (() -> Unit)? = null,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     showKeyPoints: Boolean = true,
@@ -307,7 +313,8 @@ fun MSliderPreference(
                 if (valueText != null) Text(
                     valueText, style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.alpha(contentAlpha),
+                    modifier = Modifier.alpha(contentAlpha)
+                        .then(if (onValueTextClick != null) Modifier.clickable(onClick = onValueTextClick) else Modifier),
                 )
             }
             androidx.compose.material3.Slider(
